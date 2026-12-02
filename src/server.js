@@ -1,0 +1,250 @@
+// EmiteJá local: servidor só no próprio computador (127.0.0.1) com a tela no navegador.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import UI from "../ui/index.html";
+import { montarNFe, agoraBelem, codigoUF, esc } from "./nfe.js";
+import * as sefaz from "./sefaz.js";
+import { danfeHtml } from "./danfe.js";
+import { criarStore } from "./store.js";
+
+const BASE = process.env.EMITEJA_BASE || path.dirname(fileURLToPath(import.meta.url));
+const store = criarStore(BASE);
+sefaz.carregarCAs(store.caExtraPath);
+const TOKEN = crypto.randomBytes(24).toString("hex");
+let cert = null; // fica só na memória enquanto o programa está aberto
+
+const dig = (s) => String(s ?? "").replace(/\D/g, "");
+const ambNome = (t) => (t === 1 ? "produção" : "homologação");
+
+function json(res, code, obj) {
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(obj));
+}
+function falha(res, e) {
+  if (e && e.usuario) return json(res, 400, { erro: e.message });
+  console.error(e);
+  return json(res, 502, { erro: (e && e.message) || "Erro inesperado." });
+}
+async function corpo(req) {
+  let s = "";
+  for await (const c of req) { s += c; if (s.length > 15e6) throw Object.assign(new Error("Envio grande demais."), { usuario: true }); }
+  return s ? JSON.parse(s) : {};
+}
+function usuario(msg) { return Object.assign(new Error(msg), { usuario: true }); }
+function exigirCert() { if (!cert) throw usuario("Abra o certificado digital antes (tela Configuração)."); }
+function tpAmbDe(v) { const t = Number(v); if (t !== 1 && t !== 2) throw usuario("Ambiente inválido."); return t; }
+
+function estado() {
+  const cfg = store.config();
+  const notas = store.notas();
+  return {
+    certificado: cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) },
+    empresa: cfg.empresa,
+    nfe: cfg.nfe,
+    pendentes: notas.filter((n) => n.status === "pendente").map((n) => n.chave),
+    pastaDados: store.DADOS,
+  };
+}
+
+// ---------- NF-e ----------
+async function emitirNFe(b) {
+  exigirCert();
+  const tpAmb = tpAmbDe(b.tpAmb);
+  if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
+  const cfg = store.config();
+  const emp = cfg.empresa;
+  if (dig(emp.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8) && cert.cnpj) {
+    throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
+  }
+  const pend = store.notas().find((n) => n.status === "pendente" && n.tpAmb === tpAmb);
+  if (pend) throw usuario(`A nota nº ${pend.numero} ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
+
+  const serie = cfg.nfe.serie[tpAmb], numero = cfg.nfe.proximo[tpAmb];
+  const nfe = montarNFe(emp, b.dados, { tpAmb, serie, numero });
+  const assinada = sefaz.assinar(nfe.xml, "infNFe", cert);
+  const reg = { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, cliente: b.dados.dest.nome, total: nfe.total, status: "pendente" };
+  store.salvarXml(reg, "assinada", assinada);
+  store.salvarNota(reg);
+
+  let r;
+  try {
+    r = await sefaz.autorizar(tpAmb, assinada, cert);
+  } catch (e) {
+    if (e.naoEnviado) {
+      Object.assign(reg, { status: "nao_enviada", motivo: `Sem conexão com a SEFAZ: ${e.message}. O número continua livre.` });
+      store.salvarNota(reg);
+      return reg;
+    }
+    return { ...reg, mensagem: `Não tive resposta da SEFAZ (${e.message}). A nota pode ter sido autorizada: use "Consultar" em Notas emitidas.` };
+  }
+  return registrarResultado(reg, r, cfg);
+}
+
+function avancarNumero(reg) {
+  const cfg = store.config();
+  if (cfg.nfe.proximo[reg.tpAmb] === reg.numero) { cfg.nfe.proximo[reg.tpAmb] = reg.numero + 1; store.salvarConfig(cfg); }
+}
+
+function registrarResultado(reg, r) {
+  if (r.autorizada) {
+    store.salvarXml(reg, "nfe", r.nfeProc);
+    Object.assign(reg, { status: "autorizada", nProt: r.nProt, dhRecbto: r.dhRecbto, cStat: r.cStat, motivo: r.xMotivo });
+    avancarNumero(reg);
+  } else if (["110", "301", "302", "303", "304", "305", "306"].includes(r.cStat)) {
+    Object.assign(reg, { status: "denegada", cStat: r.cStat, motivo: r.xMotivo });
+    avancarNumero(reg);
+  } else if (["204", "539"].includes(r.cStat)) {
+    Object.assign(reg, { status: "pendente", cStat: r.cStat, motivo: r.xMotivo + " Use Consultar." });
+  } else {
+    // Rejeição: o número não é usado e fica livre para a próxima tentativa.
+    Object.assign(reg, { status: "rejeitada", cStat: r.cStat, motivo: r.xMotivo });
+  }
+  store.salvarNota(reg);
+  return reg;
+}
+
+async function consultarNFe(b) {
+  exigirCert();
+  const reg = store.nota(String(b.chave));
+  if (!reg) throw usuario("Nota não encontrada.");
+  const r = await sefaz.consultar(reg.tpAmb, reg.chave, cert);
+  if (["100", "150"].includes(r.cStat) && reg.status !== "autorizada" && reg.status !== "cancelada") {
+    const assinada = store.lerXml(reg, "assinada");
+    const prot = (r.resposta.match(/<(?:\w+:)?protNFe[\s\S]*?<\/(?:\w+:)?protNFe>/) || [])[0];
+    if (assinada && prot) {
+      return registrarResultado(reg, { autorizada: true, cStat: r.cStat, xMotivo: r.xMotivo, nProt: r.nProt,
+        dhRecbto: sefaz.campo(prot, "dhRecbto"),
+        nfeProc: `<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">${assinada.replace(/^<\?xml[^>]*>/, "")}${prot.replace(/<(\/?)\w+:protNFe/g, "<$1protNFe")}</nfeProc>` });
+    }
+  }
+  if (["101", "151", "155"].includes(r.cStat)) Object.assign(reg, { status: "cancelada" });
+  else if (r.cStat === "217" && reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "A SEFAZ não recebeu esta nota. O número fica livre." });
+  else if (["110", "301", "302"].includes(r.cStat)) { Object.assign(reg, { status: "denegada" }); avancarNumero(reg); }
+  Object.assign(reg, { cStat: r.cStat, motivo: r.xMotivo });
+  store.salvarNota(reg);
+  return reg;
+}
+
+async function cancelarNFe(b) {
+  exigirCert();
+  const reg = store.nota(String(b.chave));
+  if (!reg || reg.status !== "autorizada") throw usuario("Só dá para cancelar nota autorizada.");
+  if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
+  const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
+  if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
+  const cfg = store.config();
+  const r = await sefaz.cancelar(reg.tpAmb, { chave: reg.chave, nProt: reg.nProt, cnpj: dig(cfg.empresa.cnpj), justificativa: esc(just),
+    dhEvento: agoraBelem().iso, cOrgao: codigoUF(cfg.empresa.uf || "PA") }, cert);
+  if (!r.cancelada) throw usuario(`A SEFAZ recusou o cancelamento: ${r.cStat} ${r.xMotivo}`);
+  const ret = (r.resposta.match(/<(?:\w+:)?retEvento[\s\S]*?<\/(?:\w+:)?retEvento>/) || [""])[0].replace(/<(\/?)\w+:/g, "<$1");
+  store.salvarXml(reg, "cancelamento", `<?xml version="1.0" encoding="UTF-8"?><procEventoNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">${r.eventoXml}${ret}</procEventoNFe>`);
+  Object.assign(reg, { status: "cancelada", motivo: r.xMotivo, protCancelamento: r.nProt });
+  store.salvarNota(reg);
+  return reg;
+}
+
+async function buscarCep(cep) {
+  cep = dig(cep);
+  if (cep.length !== 8) throw usuario("CEP inválido.");
+  let j;
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(8000) });
+    j = await r.json();
+  } catch { throw usuario("Não consegui buscar o CEP agora. Preencha o endereço e o código IBGE à mão."); }
+  if (j.erro) throw usuario("CEP não encontrado.");
+  return { logradouro: j.logradouro, bairro: j.bairro, municipio: j.localidade, uf: j.uf, cMun: j.ibge };
+}
+
+// ---------- servidor ----------
+const server = http.createServer(async (req, res) => {
+  try {
+    // Só aceita pedidos feitos para este computador (protege contra sites maliciosos).
+    const host = String(req.headers.host || "").replace(/:\d+$/, "");
+    if (host !== "127.0.0.1" && host !== "localhost") { res.writeHead(403); return res.end(); }
+    const url = new URL(req.url, "http://127.0.0.1");
+
+    if (req.method === "GET" && url.pathname === "/") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
+      return res.end(UI);
+    }
+    const tokenOk = req.headers["x-emiteja-token"] === TOKEN || url.searchParams.get("t") === TOKEN;
+    if (!tokenOk) { res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Abra o EmiteJá pelo atalho de novo."); }
+
+    if (req.method === "GET" && url.pathname.startsWith("/danfe/")) {
+      const reg = store.nota(url.pathname.slice(7));
+      const xml = reg && store.lerXml(reg, "nfe");
+      if (!xml) { res.writeHead(404); return res.end("DANFE indisponível."); }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(danfeHtml(xml, { cancelada: reg.status === "cancelada" }));
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
+      const reg = store.nota(url.pathname.slice(5));
+      const xml = reg && store.lerXml(reg, "nfe");
+      if (!xml) { res.writeHead(404); return res.end("XML indisponível."); }
+      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${reg.chave}-nfe.xml"` });
+      return res.end(xml);
+    }
+    if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
+    if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
+    if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
+
+    if (req.method === "POST") {
+      const b = await corpo(req);
+      switch (url.pathname) {
+        case "/api/certificado": {
+          if (b.pfxBase64) fs.writeFileSync(store.pfxPath, Buffer.from(b.pfxBase64, "base64"));
+          if (!fs.existsSync(store.pfxPath)) throw usuario("Escolha o arquivo .pfx do certificado.");
+          cert = sefaz.abrirCertificado(fs.readFileSync(store.pfxPath), String(b.senha || ""));
+          return json(res, 200, estado());
+        }
+        case "/api/empresa": {
+          const cfg = store.config();
+          cfg.empresa = { ...cfg.empresa, ...b.empresa };
+          if (b.nfe) {
+            for (const t of [1, 2]) {
+              const s = Number(b.nfe.serie?.[t]), p = Number(b.nfe.proximo?.[t]);
+              if (s >= 0 && s <= 889) cfg.nfe.serie[t] = s;
+              if (p >= 1) cfg.nfe.proximo[t] = p;
+            }
+          }
+          store.salvarConfig(cfg);
+          return json(res, 200, estado());
+        }
+        case "/api/sefaz/status": {
+          exigirCert();
+          const t = tpAmbDe(b.tpAmb);
+          return json(res, 200, await sefaz.status(t, codigoUF(store.config().empresa.uf || "PA"), cert));
+        }
+        case "/api/nfe/emitir": return json(res, 200, await emitirNFe(b));
+        case "/api/nfe/consultar": return json(res, 200, await consultarNFe(b));
+        case "/api/nfe/cancelar": return json(res, 200, await cancelarNFe(b));
+        case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
+      }
+    }
+    json(res, 404, { erro: "Não encontrado." });
+  } catch (e) { falha(res, e); }
+});
+
+function abrirNavegador(url) {
+  const cmd = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  try { spawn(cmd[0], cmd[1], { detached: true, stdio: "ignore", windowsHide: true }).unref(); } catch {}
+}
+
+function ouvir(porta, tentativas = 8) {
+  server.once("error", (e) => {
+    if (e.code === "EADDRINUSE" && tentativas > 0) return ouvir(porta + 1, tentativas - 1);
+    console.error(e); process.exit(1);
+  });
+  server.listen(porta, "127.0.0.1", () => {
+    const url = `http://127.0.0.1:${porta}/?t=${TOKEN}`;
+    console.log(`EmiteJá aberto em ${url}`);
+    console.log(`Pasta dos dados: ${store.DADOS}`);
+    console.log("Feche esta janela para encerrar o EmiteJá.");
+    if (!process.env.EMITEJA_NAO_ABRIR) abrirNavegador(url);
+  });
+}
+ouvir(Number(process.env.EMITEJA_PORTA || 8723));

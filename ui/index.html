@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EmiteJá</title>
+<style>
+:root{
+  --bg:#f5f6f3; --surface:#ffffff; --sunken:#eceee9; --line:#d9ddd4;
+  --fg:#1c231f; --muted:#5f6a63; --accent:#0d6b57; --accent-fg:#ffffff; --accent-soft:#dcefe8;
+  --warn:#9a5a00; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#f9e1de; --good:#1f7a3a; --good-soft:#dff1e3; --prod:#b3261e;
+  --font:"Segoe UI", system-ui, -apple-system, sans-serif; --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; --r:10px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#121614; --surface:#1a201d; --sunken:#151a17; --line:#2e3732;
+  --fg:#e6ebe7; --muted:#9aa69f; --accent:#4fc2a3; --accent-fg:#06231b; --accent-soft:#163a31;
+  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#183222; --prod:#f28b82; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 64px;display:grid;gap:18px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0}
+.brand span{color:var(--muted);font-size:13px}
+.env{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
+.env button{border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:6px 12px;border-radius:999px;cursor:pointer}
+.env button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}
+.banner{border-radius:var(--r);padding:12px 14px;font-size:14px;display:grid;gap:4px}
+.banner.info{background:var(--accent-soft)} .banner.warn{background:var(--warn-soft)} .banner.bad{background:var(--bad-soft)}
+.banner.prodline{background:var(--bad-soft);border:1px solid var(--prod)}
+nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs button{border:0;background:none;color:var(--muted);font:600 14px var(--font);padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+section.panel{display:grid;gap:18px}
+fieldset{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:14px 16px 16px;margin:0;display:grid;gap:12px;min-width:0}
+legend{font-weight:600;font-size:15px;padding:0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.grid .wide{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+label b{color:var(--fg);font-weight:500}
+input,select,textarea{font:15px var(--font);color:var(--fg);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+textarea{min-height:64px;resize:vertical}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:12px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 14px var(--font);padding:9px 14px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-size:15px;padding:12px 20px}
+.btn.prod{background:var(--prod);border-color:var(--prod);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.small{padding:6px 10px;font-size:13px}
+.item{border:1px dashed var(--line);border-radius:8px;padding:10px;display:grid;gap:10px}
+.item .grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.total{font-family:var(--mono);font-size:20px}
+.confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
+.confirm.isprod{border-color:var(--prod)}
+.confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
+.confirm dt{color:var(--muted);font-size:13px} .confirm dd{margin:0;overflow-wrap:anywhere}
+.result{border-radius:var(--r);padding:12px 14px;display:grid;gap:6px;overflow-wrap:anywhere}
+.result.ok{background:var(--good-soft)} .result.wait{background:var(--warn-soft)} .result.err{background:var(--bad-soft)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+td.val{font-family:var(--mono);white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}
+.pill.autorizada{background:var(--good-soft);color:var(--good)} .pill.pendente{background:var(--warn-soft);color:var(--warn)}
+.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada{text-decoration:line-through}
+.pill.h{background:var(--accent-soft);color:var(--accent)} .pill.p{background:var(--bad-soft);color:var(--prod)}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>EmiteJá</h1><span>NF-e direto na SEFAZ · Belém/PA</span></div>
+    <div class="row">
+      <div class="env" role="group" aria-label="Ambiente">
+        <button type="button" id="env-h" aria-pressed="true">Homologação (teste)</button>
+        <button type="button" id="env-p" class="prod" aria-pressed="false">Produção</button>
+      </div>
+      <button type="button" class="btn small" id="sair">Fechar EmiteJá</button>
+    </div>
+  </header>
+
+  <div id="aviso" class="banner info"><strong>Carregando…</strong></div>
+  <div id="prodline" class="banner prodline" hidden><strong>Produção: as notas emitidas aqui são reais e têm valor fiscal.</strong><span>O cancelamento de NF-e só é aceito até 24 horas depois da autorização.</span></div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" aria-selected="true" data-p="p-nfe">Emitir NF-e</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas emitidas</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
+  </nav>
+
+  <!-- NF-e -->
+  <section class="panel" id="p-nfe">
+    <fieldset>
+      <legend>Cliente (destinatário)</legend>
+      <div class="grid">
+        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" inputmode="numeric"></label>
+        <label class="wide"><b>Nome ou razão social</b><input id="n-nome"></label>
+        <label><b>Inscrição estadual</b><input id="n-ie" class="num" placeholder="vazio se não tiver"></label>
+        <label><b>E-mail</b><input id="n-email" type="email"></label>
+        <label><b>CEP</b><input id="n-cep" class="num" inputmode="numeric" placeholder="preenche o endereço"></label>
+        <label class="wide"><b>Logradouro</b><input id="n-log"></label>
+        <label><b>Número</b><input id="n-num"></label>
+        <label><b>Complemento</b><input id="n-comp"></label>
+        <label><b>Bairro</b><input id="n-bairro"></label>
+        <label><b>Município</b><input id="n-mun"></label>
+        <label><b>UF</b><input id="n-uf" maxlength="2"></label>
+        <label><b>Código IBGE</b><input id="n-cmun" class="num" placeholder="vem do CEP"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Produtos</legend>
+      <div id="n-items" style="display:grid;gap:10px"></div>
+      <div class="row"><button type="button" class="btn small" id="n-add">Adicionar produto</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>Pagamento e entrega</legend>
+      <div class="grid">
+        <label><b>Forma de pagamento</b>
+          <select id="n-pag"><option value="17">PIX</option><option value="01">Dinheiro</option><option value="03">Cartão de crédito</option><option value="04">Cartão de débito</option><option value="15">Boleto</option><option value="90">Sem pagamento</option><option value="99">Outros</option></select></label>
+        <label><b>Venda</b>
+          <select id="n-pres"><option value="1">Presencial</option><option value="2">Pela internet</option><option value="3">Por telefone</option><option value="9">Outros</option></select></label>
+        <label><b>Frete</b>
+          <select id="n-frete"><option value="9">Sem frete</option><option value="0">Por conta do emitente</option><option value="1">Por conta do destinatário</option></select></label>
+        <label><b>Total da nota</b><span class="total" id="n-total">R$ 0,00</span></label>
+        <label class="wide"><b>Observações na nota</b><textarea id="n-obs" placeholder="opcional"></textarea></label>
+      </div>
+    </fieldset>
+    <div class="row">
+      <button type="button" class="btn primary" id="n-go">Revisar e emitir NF-e</button>
+      <button type="button" class="btn" id="n-clear">Limpar</button>
+    </div>
+    <div id="n-confirm"></div>
+    <div id="n-result"></div>
+  </section>
+
+  <!-- Histórico -->
+  <section class="panel" id="p-hist" hidden>
+    <span class="hint" id="h-pasta"></span>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Emissão</th><th>Nº</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+      <tbody id="h-body"></tbody>
+    </table></div>
+    <div id="h-cancel"></div>
+  </section>
+
+  <!-- Configuração -->
+  <section class="panel" id="p-cfg" hidden>
+    <fieldset>
+      <legend>Certificado digital A1</legend>
+      <div id="c-status" class="hint"></div>
+      <div class="grid">
+        <label><b>Arquivo .pfx</b><input id="c-file" type="file" accept=".pfx,.p12"><span class="hint">Só na primeira vez. Ele fica guardado na pasta dados do EmiteJá.</span></label>
+        <label><b>Senha do certificado</b><input id="c-senha" type="password" autocomplete="off"><span class="hint">Pedida toda vez que abrir o EmiteJá. Não fica gravada.</span></label>
+      </div>
+      <div class="row"><button type="button" class="btn primary" id="c-abrir">Abrir certificado</button>
+        <button type="button" class="btn" id="c-status-sefaz">Testar conexão com a SEFAZ</button><span id="c-msg" class="hint"></span></div>
+    </fieldset>
+    <fieldset>
+      <legend>Empresa (emitente)</legend>
+      <div class="grid">
+        <label class="wide"><b>Razão social</b><input id="e-razao"></label>
+        <label><b>Nome fantasia</b><input id="e-fantasia"></label>
+        <label><b>CNPJ</b><input id="e-cnpj" class="num"></label>
+        <label><b>Inscrição estadual</b><input id="e-ie" class="num"></label>
+        <label><b>Regime (CRT)</b><select id="e-crt"><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>
+        <label><b>CEP</b><input id="e-cep" class="num"></label>
+        <label class="wide"><b>Logradouro</b><input id="e-logradouro"></label>
+        <label><b>Número</b><input id="e-numero"></label>
+        <label><b>Complemento</b><input id="e-complemento"></label>
+        <label><b>Bairro</b><input id="e-bairro"></label>
+        <label><b>Telefone</b><input id="e-fone" class="num"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Impostos padrão (confirme com o contador)</legend>
+      <div class="grid">
+        <label><b>Natureza da operação</b><input id="e-natOp"></label>
+        <label><b>CFOP dentro do PA</b><input id="e-cfop" class="num"><span class="hint">Fora do PA troca o 5 por 6</span></label>
+        <label><b>CSOSN (Simples)</b><select id="e-csosn"><option>102</option><option>103</option><option>300</option><option>400</option></select></label>
+        <label><b>CST ICMS (regime normal)</b><select id="e-cstIcms"><option>00</option><option>40</option><option>41</option><option>50</option></select></label>
+        <label><b>Alíquota ICMS (%)</b><input id="e-aliqIcms" class="num"></label>
+        <label><b>CST PIS</b><input id="e-cstPis" class="num"></label>
+        <label><b>Alíquota PIS (%)</b><input id="e-aliqPis" class="num"></label>
+        <label><b>CST COFINS</b><input id="e-cstCofins" class="num"></label>
+        <label><b>Alíquota COFINS (%)</b><input id="e-aliqCofins" class="num"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Numeração da NF-e</legend>
+      <div class="grid">
+        <label><b>Série (produção)</b><input id="x-s1" class="num"></label>
+        <label><b>Próximo número (produção)</b><input id="x-p1" class="num"><span class="hint">Se já emitia NF-e por outro sistema, continue de onde parou.</span></label>
+        <label><b>Série (homologação)</b><input id="x-s2" class="num"></label>
+        <label><b>Próximo número (homologação)</b><input id="x-p2" class="num"></label>
+      </div>
+    </fieldset>
+    <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configuração</button><span id="e-msg" class="hint"></span></div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const TOKEN = new URLSearchParams(location.search).get("t") || "";
+  const $ = (id) => document.getElementById(id);
+  let tpAmb = 2, estado = null;
+
+  // ---------- util ----------
+  const dig = (s) => String(s||"").replace(/\D/g,"");
+  const money = (s) => { s = String(s||"").trim(); if(!s) return NaN; if(s.includes(",")) s = s.replace(/\./g,"").replace(",","."); return Math.round(parseFloat(s)*10000)/10000; };
+  const brl = (n) => isFinite(n) ? Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "R$ —";
+  function el(tag, attrs, ...kids){ const e = document.createElement(tag); for(const [k,v] of Object.entries(attrs||{})){ if(k==="class") e.className=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v);} for(const k of kids){ if(k==null) continue; e.append(k.nodeType? k : document.createTextNode(String(k))); } return e; }
+  async function api(path, body){
+    const r = await fetch(path, { method: body===undefined ? "GET" : "POST", headers: { "Content-Type":"application/json", "X-EmiteJa-Token": TOKEN }, body: body===undefined ? undefined : JSON.stringify(body) });
+    let j = {}; try { j = await r.json(); } catch {}
+    if(!r.ok) throw new Error(j.erro || (r.status===403 ? "Sessão expirada. Feche esta aba e abra o EmiteJá pelo atalho." : "Erro "+r.status));
+    return j;
+  }
+  const link = (p) => p + "?t=" + encodeURIComponent(TOKEN);
+
+  // ---------- ambiente ----------
+  function setAmb(t){
+    tpAmb = t;
+    $("env-h").setAttribute("aria-pressed", t===2); $("env-p").setAttribute("aria-pressed", t===1);
+    $("prodline").hidden = t!==1;
+    $("n-go").className = "btn primary" + (t===1 ? " prod" : "");
+    $("n-confirm").replaceChildren();
+  }
+  $("env-h").onclick = () => setAmb(2);
+  $("env-p").onclick = () => setAmb(1);
+
+  // ---------- abas ----------
+  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x===b));
+    document.querySelectorAll("section.panel").forEach(p => p.hidden = p.id !== b.dataset.p);
+    if(b.dataset.p==="p-hist") renderHist();
+  });
+
+  // ---------- estado ----------
+  function aviso(cls, t, s){ const b=$("aviso"); b.className="banner "+cls; b.replaceChildren(el("strong",{},t), s?el("span",{},s):null); }
+  async function carregar(){
+    try { estado = await api("/api/estado"); } catch(e){ aviso("bad","Não consegui falar com o EmiteJá.", e.message); return; }
+    const emp = estado.empresa || {};
+    ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins"].forEach(k => { if(emp[k]!=null && $("e-"+k)) $("e-"+k).value = emp[k]; });
+    $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];
+    $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
+    $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
+    const c = estado.certificado;
+    $("c-status").textContent = c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.";
+    if(!dig(emp.cnpj)) aviso("warn","Comece pela Configuração.","Envie o certificado A1 e preencha os dados da empresa uma vez.");
+    else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configuração, clique em Abrir certificado.");
+    else if(estado.pendentes.length) aviso("warn","Há nota com situação incerta.","Abra Notas emitidas e clique em Consultar.");
+    else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologação para testar."); }
+  }
+
+  // ---------- configuração ----------
+  $("c-abrir").onclick = async () => {
+    $("c-msg").textContent = "Abrindo…";
+    try {
+      const body = { senha: $("c-senha").value };
+      const f = $("c-file").files[0];
+      if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
+      await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";
+      $("c-msg").textContent = "Certificado aberto."; carregar();
+    } catch(e){ $("c-msg").textContent = e.message; }
+  };
+  $("c-status-sefaz").onclick = async () => {
+    $("c-msg").textContent = `Consultando a SEFAZ (${tpAmb===1?"produção":"homologação"})…`;
+    try { const r = await api("/api/sefaz/status", { tpAmb }); $("c-msg").textContent = `SEFAZ respondeu: ${r.cStat} ${r.xMotivo}`; }
+    catch(e){ $("c-msg").textContent = e.message; }
+  };
+  $("e-save").onclick = async () => {
+    const empresa = {};
+    ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins"].forEach(k => empresa[k] = $("e-"+k).value.trim());
+    empresa.crt = Number(empresa.crt); empresa.cnpj = dig(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
+    try {
+      await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} } });
+      $("e-msg").textContent = "Salvo."; carregar();
+    } catch(e){ $("e-msg").textContent = e.message; }
+  };
+  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || $("e-logradouro").value) return; try { const r = await api("/api/cep/"+dig($("e-cep").value)); $("e-logradouro").value=r.logradouro||""; $("e-bairro").value=r.bairro||""; } catch {} };
+
+  // ---------- CEP do cliente ----------
+  $("n-cep").onblur = async () => {
+    if(dig($("n-cep").value).length!==8) return;
+    try { const r = await api("/api/cep/"+dig($("n-cep").value));
+      if(r.logradouro) $("n-log").value=r.logradouro; if(r.bairro) $("n-bairro").value=r.bairro;
+      $("n-mun").value=r.municipio||""; $("n-uf").value=r.uf||""; $("n-cmun").value=r.cMun||""; }
+    catch(e){ $("n-cmun").placeholder = e.message; }
+  };
+
+  // ---------- itens ----------
+  function addItem(){
+    const box = el("div",{class:"item"});
+    const inp = (key, label, cls, extra) => { const i = el("input", Object.assign({class:cls||"", "data-f":key}, extra||{})); i.oninput = calcTotal; return el("label",{}, el("b",{},label), i); };
+    box.append(el("div",{class:"grid"},
+      Object.assign(inp("descricao","Descrição"), {className:"wide"}),
+      inp("codigo","Código","num"), inp("ncm","NCM","num",{inputmode:"numeric",placeholder:"8 dígitos"}),
+      inp("unidade","Unidade","",{value:"UN"}), inp("qtd","Quantidade","num",{inputmode:"decimal",value:"1"}),
+      inp("vu","Valor unitário (R$)","num",{inputmode:"decimal",placeholder:"0,00"})),
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ box.remove(); calcTotal(); }},"Remover produto")));
+    $("n-items").append(box); calcTotal();
+  }
+  function itens(){ return [...$("n-items").children].map(b => { const o={}; b.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f]=i.value.trim()); return o; }); }
+  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); return t; }
+  $("n-add").onclick = addItem;
+
+  // ---------- emissão ----------
+  function dados(){
+    return {
+      dest: { doc: dig($("n-doc").value), nome: $("n-nome").value.trim(), ie: dig($("n-ie").value), email: $("n-email").value.trim(),
+        cep: dig($("n-cep").value), logradouro: $("n-log").value.trim(), numero: $("n-num").value.trim(), complemento: $("n-comp").value.trim(),
+        bairro: $("n-bairro").value.trim(), municipio: $("n-mun").value.trim(), uf: $("n-uf").value.trim().toUpperCase(), cMun: dig($("n-cmun").value) },
+      itens: itens().map(i => ({ ...i, ncm: dig(i.ncm), qtd: money(i.qtd), vu: money(i.vu) })),
+      pagamento: $("n-pag").value, presenca: Number($("n-pres").value), frete: Number($("n-frete").value), observacoes: $("n-obs").value.trim()
+    };
+  }
+  $("n-go").onclick = () => {
+    const d = dados(); const prod = tpAmb===1; const box = $("n-confirm"); $("n-result").replaceChildren();
+    const dl = el("dl",{});
+    [["Cliente", d.dest.nome || "—"],["Documento", d.dest.doc || "—"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Próximo número", estado ? estado.nfe.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    const chk = el("input",{type:"checkbox"});
+    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologação");
+    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = "Enviando à SEFAZ…";
+      try { const r = await api("/api/nfe/emitir", { tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrar(r); carregar(); }
+      catch(e){ $("n-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.textContent="Tentar de novo"; }
+    };
+    box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
+      el("strong",{}, prod ? "NF-e em PRODUÇÃO" : "NF-e em homologação (sem valor fiscal)"), dl,
+      prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+  };
+  function mostrar(r){
+    const cls = r.status==="autorizada" ? "ok" : r.status==="pendente" ? "wait" : "err";
+    const titulo = { autorizada:"NF-e autorizada", pendente:"Situação incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota não foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;
+    $("n-result").replaceChildren(el("div",{class:"result "+cls},
+      el("strong",{}, `${titulo} · nº ${r.numero}`),
+      r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
+      r.mensagem ? el("span",{}, r.mensagem) : null,
+      el("span",{class:"hint mono"}, "Chave: "+r.chave),
+      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"},"Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
+  }
+  $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
+
+  // ---------- histórico ----------
+  async function renderHist(){
+    const tb = $("h-body"); let h = [];
+    try { h = await api("/api/notas"); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }
+    tb.replaceChildren();
+    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhuma nota ainda. Emita a primeira em Emitir NF-e."))); return; }
+    for(const r of h){
+      const acoes = el("div",{class:"row"});
+      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"},"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"));
+      acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
+      if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
+      tb.append(el("tr",{},
+        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)} ${r.dhEmi.slice(11,16)}` : ""),
+        el("td",{class:"val"}, r.numero, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
+        el("td",{}, r.cliente||""),
+        el("td",{class:"val"}, brl(r.total)),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : null),
+        el("td",{}, acoes)));
+    }
+  }
+  function pedirCancel(r){
+    const j = el("textarea",{placeholder:"Motivo do cancelamento (15 a 255 caracteres)"});
+    const chk = el("input",{type:"checkbox"});
+    const go = el("button",{type:"button",class:"btn danger"},"Confirmar cancelamento");
+    if(r.tpAmb===1){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
+    go.onclick = async () => {
+      const t = j.value.trim(); if(t.length<15 || t.length>255){ j.focus(); return; }
+      go.disabled = true; go.textContent = "Cancelando…";
+      try { await api("/api/nfe/cancelar", { chave:r.chave, justificativa:t, confirmarProducao: r.tpAmb===1 }); $("h-cancel").replaceChildren(el("div",{class:"result ok"},`Nota nº ${r.numero} cancelada.`)); renderHist(); }
+      catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    $("h-cancel").replaceChildren(el("div",{class:"confirm isprod"},
+      el("strong",{}, `Cancelar a NF-e nº ${r.numero} de ${r.cliente} (${brl(r.total)})`),
+      el("label",{}, el("b",{},"Justificativa"), j),
+      r.tpAmb===1 ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Quero cancelar esta nota real.") : null,
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não cancelar"))));
+  }
+
+  $("sair").onclick = async () => { try { await api("/api/sair", {}); } catch {} document.body.replaceChildren(el("div",{class:"wrap"}, el("h1",{},"EmiteJá fechado"), el("p",{},"Pode fechar esta aba."))); };
+
+  addItem(); carregar();
+})();
+</script>
+</body>
+</html>
