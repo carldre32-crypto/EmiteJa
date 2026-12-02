@@ -1,0 +1,145 @@
+// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.01.
+// Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
+import https from "node:https";
+import zlib from "node:zlib";
+import { esc, agoraBelem } from "./nfe.js";
+import { assinar, caList } from "./sefaz.js";
+
+export const SEFIN = {
+  1: "https://sefin.nfse.gov.br/SefinNacional",
+  2: "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
+};
+const NS = "http://www.sped.fazenda.gov.br/nfse";
+const dig = (s) => String(s ?? "").replace(/\D/g, "");
+const txt = (s, max) => esc(String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max));
+const tag = (n, v) => (v === undefined || v === null || v === "" ? "" : `<${n}>${v}</${n}>`);
+const n2 = (v) => Number(v).toFixed(2);
+function erro(msg) { return Object.assign(new Error(msg), { usuario: true }); }
+
+export function idDps({ cLocEmi, cnpj, serie, nDPS }) {
+  return `DPS${String(cLocEmi).padStart(7, "0")}2${dig(cnpj).padStart(14, "0")}${String(serie).padStart(5, "0")}${String(nDPS).padStart(15, "0")}`;
+}
+
+/** emp: config.empresa; d: dados do formulário. Retorna { xml, id, total }. */
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
+  const faltas = [];
+  if (dig(emp.cnpj).length !== 14) faltas.push("CNPJ da empresa");
+  if (!dig(d.cTribNac || emp.cTribNac) || dig(d.cTribNac || emp.cTribNac).length !== 6) faltas.push("código de tributação nacional (6 dígitos)");
+  const doc = dig(d.toma?.doc);
+  if (doc && doc.length !== 11 && doc.length !== 14) faltas.push("CPF ou CNPJ do cliente");
+  if (doc && !d.toma?.nome) faltas.push("nome do cliente");
+  if (!d.descricao || String(d.descricao).trim().length < 3) faltas.push("descrição do serviço");
+  if (!(Number(d.valor) > 0)) faltas.push("valor do serviço");
+  if (Number(d.retencao) === 2 && !(Number(d.aliquota ?? emp.aliqIss) > 0)) faltas.push("alíquota do ISS (obrigatória quando o ISS é retido)");
+  if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
+
+  const t = agoraBelem(agora);
+  const cLocEmi = dig(emp.cMun || "1501402");
+  const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
+  const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
+
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  const prest = `<prest><CNPJ>${dig(emp.cnpj)}</CNPJ>${tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
+
+  let toma = "";
+  if (doc) {
+    const e = d.toma;
+    const end = dig(e.cMun).length === 7 && e.logradouro
+      ? `<end><endNac><cMun>${dig(e.cMun)}</cMun><CEP>${dig(e.cep)}</CEP></endNac>${tag("xLgr", txt(e.logradouro, 255))}${tag("nro", txt(e.numero || "S/N", 60))}${tag("xCpl", txt(e.complemento, 156))}${tag("xBairro", txt(e.bairro, 60))}</end>`
+      : "";
+    toma = `<toma>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${txt(e.nome, 300)}</xNome>${end}${tag("fone", dig(e.fone))}${tag("email", txt(e.email, 80))}</toma>`;
+  }
+
+  const cTribNac = dig(d.cTribNac || emp.cTribNac);
+  const cTribMun = dig(d.cTribMun || emp.cTribMun);
+  const cNBS = dig(d.cNBS || emp.cNBS);
+  const serv = `<serv><locPrest><cLocPrestacao>${dig(d.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest>` +
+    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ>${tag("cNBS", cNBS)}</cServ>` +
+    (d.observacoes ? `<infoCompl><xInfComp>${txt(d.observacoes, 2000)}</xInfComp></infoCompl>` : "") + `</serv>`;
+
+  const aliq = d.aliquota ?? emp.aliqIss;
+  const pAliq = opSimpNac !== 1 && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
+  const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao || 1)}</tpRetISSQN>${pAliq}</tribMun>`;
+  let totTrib;
+  if (opSimpNac === 1) totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
+  else if (Number(emp.pTotTribSN) > 0) totTrib = `<totTrib><pTotTribSN>${n2(emp.pTotTribSN)}</pTotTribSN></totTrib>`;
+  else totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
+  const valores = `<valores><vServPrest><vServ>${n2(d.valor)}</vServ></vServPrest><trib>${tribMun}${totTrib}</trib></valores>`;
+
+  const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
+    `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
+    `<tpEmit>1</tpEmit><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}</infDPS></DPS>`;
+  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso };
+}
+
+export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {
+  return `<pedRegEvento xmlns="${NS}" versao="1.01"><infPedReg Id="PRE${chave}101101"><tpAmb>${tpAmb}</tpAmb>` +
+    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${dig(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
+    `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${Number(cMotivo || 1)}</cMotivo><xMotivo>${txt(xMotivo, 255)}</xMotivo></e101101></infPedReg></pedRegEvento>`;
+}
+
+export const gz64 = (xml) => zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64");
+export const ungz64 = (b64) => zlib.gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
+
+function req(tpAmb, metodo, caminho, corpo, cert) {
+  const u = new URL(SEFIN[tpAmb] + caminho);
+  const dados = corpo === undefined ? undefined : JSON.stringify(corpo);
+  return new Promise((resolve, reject) => {
+    const r = https.request({
+      hostname: u.hostname, path: u.pathname + u.search, method: metodo,
+      key: cert.keyPem, cert: cert.chainPem || cert.certPem, ca: caList() || undefined,
+      headers: { Accept: "application/json", ...(dados ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(dados) } : {}) },
+      timeout: 40000,
+    }, (res) => {
+      let s = ""; res.setEncoding("utf8");
+      res.on("data", (c) => (s += c));
+      res.on("end", () => { let j = null; try { j = s ? JSON.parse(s) : null; } catch {} resolve({ status: res.statusCode, json: j, texto: s }); });
+    });
+    r.on("timeout", () => r.destroy(Object.assign(new Error("O Emissor Nacional não respondeu a tempo."), { code: "TIMEOUT" })));
+    r.on("error", (e) => {
+      e.naoEnviado = ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"].includes(e.code) || /certificate|CERT_|self.signed|unable to verify/i.test(e.message + (e.code || ""));
+      if (/certificate|CERT_|unable to verify/i.test(e.message)) e.message = "Não consegui validar o certificado do site do Emissor Nacional. (" + e.message + ")";
+      reject(e);
+    });
+    r.end(dados);
+  });
+}
+
+export function errosSefin(j, texto) {
+  const lista = (j && (j.erros || j.Erros || j.erro)) || [];
+  const arr = Array.isArray(lista) ? lista : [lista];
+  const msgs = arr.map((e) => [e.Codigo || e.codigo, e.Descricao || e.descricao, e.Complemento || e.complemento].filter(Boolean).join(" · ")).filter(Boolean);
+  if (!msgs.length && j && (j.message || j.mensagem)) msgs.push(j.message || j.mensagem);
+  if (!msgs.length && texto) msgs.push(String(texto).slice(0, 300));
+  return msgs;
+}
+
+export async function emitir(tpAmb, dpsXml, cert) {
+  const assinado = assinar(dpsXml, "infDPS", cert, "sha256");
+  const r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert);
+  if ((r.status === 200 || r.status === 201) && r.json && r.json.chaveAcesso) {
+    return { autorizada: true, chave: r.json.chaveAcesso, nfseXml: r.json.nfseXmlGZipB64 ? ungz64(r.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r.json.alertas || [] }), assinado };
+  }
+  return { autorizada: false, status: r.status, erros: errosSefin(r.json, r.texto), assinado };
+}
+
+/** Procura a NFS-e gerada a partir de uma DPS (para casos sem resposta). */
+export async function consultarDps(tpAmb, id, cert) {
+  const r = await req(tpAmb, "GET", `/dps/${id}`, undefined, cert);
+  if (r.status === 200 && r.json && r.json.chaveAcesso) return { encontrada: true, chave: r.json.chaveAcesso };
+  if (r.status === 404) return { encontrada: false };
+  throw new Error("Consulta da DPS falhou: " + errosSefin(r.json, r.texto).join("; "));
+}
+
+export async function consultarNfse(tpAmb, chave, cert) {
+  const r = await req(tpAmb, "GET", `/nfse/${chave}`, undefined, cert);
+  if (r.status === 200 && r.json && r.json.nfseXmlGZipB64) return { nfseXml: ungz64(r.json.nfseXmlGZipB64) };
+  throw new Error("Consulta da NFS-e falhou: " + errosSefin(r.json, r.texto).join("; "));
+}
+
+export async function cancelar(tpAmb, dados, cert) {
+  const ev = assinar(montarCancelamento({ tpAmb, ...dados }), "infPedReg", cert, "sha256");
+  const r = await req(tpAmb, "POST", `/nfse/${dados.chave}/eventos`, { pedidoRegistroEventoXmlGZipB64: gz64(ev) }, cert);
+  if ((r.status === 200 || r.status === 201) && r.json && r.json.eventoXmlGZipB64) return { cancelada: true, eventoXml: ungz64(r.json.eventoXmlGZipB64) };
+  return { cancelada: false, erros: errosSefin(r.json, r.texto) };
+}

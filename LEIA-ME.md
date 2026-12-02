@@ -1,0 +1,43 @@
+# EmiteJá
+
+O EmiteJá emite **NFS-e** (serviço) pelo Emissor Nacional e **NF-e** (produto) direto na SEFAZ, usando o certificado A1 da empresa. É um programa só: não precisa instalar nada, não tem mensalidade e não depende do Claude.
+
+## Abrir
+
+1. Baixe o **EmiteJa-windows.zip** mais recente em https://github.com/carldre32-crypto/EmiteJa/releases, entrando com a sua conta do GitHub.
+2. Clique com o botão direito no zip, escolha **Extrair tudo** e mova a pasta **EmiteJa** para **Documentos**.
+3. Dê dois cliques em **EmiteJa.exe**. Uma janela preta abre, e o EmiteJá aparece no navegador.
+   - Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o programa é novo e ainda não tem assinatura digital de fabricante.
+4. Para fechar, clique em **Fechar EmiteJá** ou feche a janela preta.
+
+Dica: clique com o botão direito em EmiteJa.exe e escolha **Enviar para → Área de trabalho (criar atalho)**.
+
+## Primeira vez: aba Configuração
+
+1. **Certificado A1:** escolha o arquivo .pfx, digite a senha e clique em **Abrir certificado**. Nas próximas vezes, basta digitar a senha, que nunca fica gravada.
+2. **Empresa:** razão social, CNPJ, inscrição estadual e endereço. Em "Regime", escolha **Simples Nacional**.
+3. **NFS-e:** inscrição municipal, código de tributação nacional (6 dígitos, do item da LC 116) e alíquota de ISS do Simples. Confira os valores com o contador.
+4. **NF-e:** CSOSN (normalmente 102), CFOP (normalmente 5102) e CST de PIS e COFINS. Também confira com o contador.
+5. **Numeração:** se a empresa já emitiu notas por outro sistema, continue a partir do próximo número.
+6. Clique em **Testar conexão com a SEFAZ**. A resposta deve ser "107 Serviço em Operação".
+
+## Teste antes de valer
+
+Com **Homologação (teste)** selecionado no topo:
+- a NFS-e vai para a "produção restrita" do Emissor Nacional;
+- a NF-e vai para a homologação da SEFAZ.
+
+Nenhuma dessas notas tem valor fiscal. Só mude para **Produção** depois que as notas de teste saírem autorizadas.
+
+## Onde ficam as notas
+
+Tudo fica na pasta `dados`, ao lado do EmiteJa.exe. Os XMLs estão em `dados\notas\AAAA-MM\`. **A lei pede que os XMLs sejam guardados por 5 anos**, então coloque a pasta `dados` no backup do OneDrive ou do Google Drive.
+
+O DANFE (NF-e) e o DANFSe (NFS-e) abrem no navegador. Para mandar ao cliente, use **Imprimir ou salvar em PDF**.
+
+## Se algo der errado
+
+- **"Situação incerta":** o governo não respondeu a tempo. Abra **Notas emitidas** e clique em **Consultar** nessa nota antes de emitir outra.
+- **"Recusou a nota":** aparece o código e o motivo. Corrija e emita de novo. O número não se perde.
+- **Erro sobre "certificado do site":** me avise.
+- **Cancelamento:** a NF-e só pode ser cancelada até 24 horas depois da autorização. Para a NFS-e, o prazo depende das regras do município.

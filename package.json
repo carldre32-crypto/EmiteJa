@@ -1,12 +1,12 @@
 {
   "name": "emiteja-local",
-  "version": "1.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "EmiteJá: emissor de NF-e direto na SEFAZ, rodando no computador",
   "scripts": {
-    "start": "node src/server.js",
-    "build": "esbuild src/server.js --bundle --platform=node --format=esm --target=node22 --loader:.html=text --outfile=dist/emiteja.mjs --banner:js=\"import{createRequire as __cr}from'module';const require=__cr(import.meta.url);\""
+    "start": "node dist/emiteja.cjs",
+    "build": "esbuild src/server.js --bundle --platform=node --format=cjs --target=node22 --loader:.html=text --loader:.pem=text --outfile=dist/emiteja.cjs"
   },
   "dependencies": {
     "node-forge": "1.3.1",

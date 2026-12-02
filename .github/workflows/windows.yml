@@ -1,0 +1,66 @@
+name: Gerar EmiteJa.exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Baixar raízes da ICP-Brasil
+        run: node scripts/baixar-icp.mjs
+
+      - name: Empacotar o código
+        run: npm run build
+
+      - name: Gerar o executável (Node SEA)
+        shell: pwsh
+        run: |
+          node --experimental-sea-config sea-config.json
+          node -e "require('fs').copyFileSync(process.execPath, 'dist/EmiteJa.exe')"
+          npx --yes postject@1.0.0-alpha.6 dist/EmiteJa.exe NODE_SEA_BLOB dist/sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+          New-Item -ItemType Directory -Force -Path pacote/EmiteJa | Out-Null
+          Copy-Item dist/EmiteJa.exe pacote/EmiteJa/
+          Copy-Item LEIA-ME.md pacote/EmiteJa/
+          Compress-Archive -Path pacote/EmiteJa -DestinationPath dist/EmiteJa-windows.zip -Force
+
+      - name: Testar se o executável abre
+        shell: pwsh
+        run: |
+          $env:EMITEJA_NAO_ABRIR = "1"
+          $env:EMITEJA_BASE = "$env:RUNNER_TEMP"
+          $p = Start-Process -FilePath dist/EmiteJa.exe -PassThru -NoNewWindow
+          Start-Sleep -Seconds 4
+          $r = Invoke-WebRequest -Uri http://127.0.0.1:8723/ -UseBasicParsing
+          if ($r.StatusCode -ne 200) { throw "A tela não abriu" }
+          Stop-Process -Id $p.Id
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmiteJa-windows
+          path: dist/EmiteJa-windows.zip
+
+      - name: Publicar na página de downloads (Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: EmiteJá (versão ${{ github.run_number }})
+          body: |
+            Baixe **EmiteJa-windows.zip**, extraia e dê dois cliques em **EmiteJa.exe**.
+            Instruções completas no LEIA-ME que vem dentro do zip.
+          files: dist/EmiteJa-windows.zip
+          make_latest: true

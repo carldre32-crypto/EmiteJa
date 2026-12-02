@@ -1,0 +1,5 @@
+{
+  "main": "dist/emiteja.cjs",
+  "output": "dist/sea-prep.blob",
+  "disableExperimentalSEAWarning": true
+}

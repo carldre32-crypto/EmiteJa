@@ -14,13 +14,14 @@ export function criarStore(base) {
   const gravar = (f, obj) => { const tmp = f + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj, null, 2)); fs.renameSync(tmp, f); };
 
   const padrao = { empresa: { uf: "PA", municipio: "Belem", cMun: "1501402", crt: 1, csosn: "102", cstIcms: "00", cstPis: "07", cstCofins: "07", cfop: "5102", natOp: "Venda de mercadoria" },
-    nfe: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } } };
+    nfe: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } },
+    nfse: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } } };
 
   return {
     DADOS,
     pfxPath: path.join(DADOS, "certificado.pfx"),
     caExtraPath: path.join(DADOS, "ca-extra.pem"),
-    config() { const c = ler(CONFIG, padrao); c.empresa = { ...padrao.empresa, ...c.empresa }; c.nfe = { ...padrao.nfe, ...c.nfe }; return c; },
+    config() { const c = ler(CONFIG, padrao); c.empresa = { ...padrao.empresa, ...c.empresa }; c.nfe = { ...padrao.nfe, ...c.nfe }; c.nfse = { ...padrao.nfse, ...c.nfse }; return c; },
     salvarConfig(c) { gravar(CONFIG, c); },
     notas() { return ler(INDICE, []); },
     nota(chave) { return this.notas().find((n) => n.chave === chave); },

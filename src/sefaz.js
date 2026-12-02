@@ -62,17 +62,18 @@ export function abrirCertificado(pfxBuffer, senha) {
 }
 
 // ---------- assinatura ----------
-export function assinar(xml, tagNome, cert) {
+export function assinar(xml, tagNome, cert, alg = "sha1") {
+  const sha256 = alg === "sha256";
   const sig = new SignedXml({
     privateKey: cert.keyPem,
     publicCert: cert.certPem,
-    signatureAlgorithm: "http://www.w3.org/2000/09/xmldsig#rsa-sha1",
+    signatureAlgorithm: sha256 ? "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" : "http://www.w3.org/2000/09/xmldsig#rsa-sha1",
     canonicalizationAlgorithm: "http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
   });
   sig.addReference({
     xpath: `//*[local-name(.)='${tagNome}']`,
     transforms: ["http://www.w3.org/2000/09/xmldsig#enveloped-signature", "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"],
-    digestAlgorithm: "http://www.w3.org/2000/09/xmldsig#sha1",
+    digestAlgorithm: sha256 ? "http://www.w3.org/2001/04/xmlenc#sha256" : "http://www.w3.org/2000/09/xmldsig#sha1",
   });
   sig.getKeyInfoContent = () => `<X509Data><X509Certificate>${cert.certB64}</X509Certificate></X509Data>`;
   sig.computeSignature(xml, { location: { reference: `//*[local-name(.)='${tagNome}']`, action: "after" } });
@@ -81,8 +82,9 @@ export function assinar(xml, tagNome, cert) {
 
 // ---------- transporte ----------
 let caExtra = null;
-export function carregarCAs(arquivoExtra) {
-  const lista = [...tls.rootCertificates];
+export const caList = () => caExtra;
+export function carregarCAs(arquivoExtra, embutidos = []) {
+  const lista = [...tls.rootCertificates, ...embutidos];
   try { if (typeof tls.getCACertificates === "function") lista.push(...tls.getCACertificates("system")); } catch {}
   try { if (arquivoExtra && fs.existsSync(arquivoExtra)) lista.push(fs.readFileSync(arquivoExtra, "utf8")); } catch {}
   caExtra = lista;

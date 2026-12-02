@@ -17,6 +17,7 @@
   --fg:#e6ebe7; --muted:#9aa69f; --accent:#4fc2a3; --accent-fg:#06231b; --accent-soft:#163a31;
   --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#183222; --prod:#f28b82; color-scheme:dark}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
 .wrap{max-width:900px;margin:0 auto;padding:20px 16px 64px;display:grid;gap:18px}
 header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
@@ -77,7 +78,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>EmiteJá</h1><span>NF-e direto na SEFAZ · Belém/PA</span></div>
+    <div class="brand"><h1>EmiteJá</h1><span>NF-e e NFS-e direto no governo · Belém/PA</span></div>
     <div class="row">
       <div class="env" role="group" aria-label="Ambiente">
         <button type="button" id="env-h" aria-pressed="true">Homologação (teste)</button>
@@ -88,16 +89,55 @@ a{color:var(--accent)}
   </header>
 
   <div id="aviso" class="banner info"><strong>Carregando…</strong></div>
-  <div id="prodline" class="banner prodline" hidden><strong>Produção: as notas emitidas aqui são reais e têm valor fiscal.</strong><span>O cancelamento de NF-e só é aceito até 24 horas depois da autorização.</span></div>
+  <div id="prodline" class="banner prodline" hidden><strong>Produção: as notas emitidas aqui são reais e têm valor fiscal.</strong><span>NF-e só pode ser cancelada até 24 horas depois da autorização.</span></div>
 
   <nav class="tabs" role="tablist">
-    <button type="button" role="tab" aria-selected="true" data-p="p-nfe">Emitir NF-e</button>
+    <button type="button" role="tab" aria-selected="true" data-p="p-nfse">Serviço (NFS-e)</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas emitidas</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
 
+  <!-- NFS-e -->
+  <section class="panel" id="p-nfse">
+    <fieldset>
+      <legend>Cliente (tomador)</legend>
+      <div class="grid">
+        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" inputmode="numeric"></label>
+        <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
+        <label><b>E-mail</b><input id="s-email" type="email"></label>
+        <label><b>Telefone</b><input id="s-fone" class="num"></label>
+        <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endereço"></label>
+        <label class="wide"><b>Logradouro</b><input id="s-log"></label>
+        <label><b>Número</b><input id="s-num"></label>
+        <label><b>Complemento</b><input id="s-comp"></label>
+        <label><b>Bairro</b><input id="s-bairro"></label>
+        <label><b>Código IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Serviço</legend>
+      <div class="grid">
+        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea></label>
+        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
+        <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
+        <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
+        <label><b>ISS</b><select id="s-ret"><option value="1">Não retido</option><option value="2">Retido pelo cliente</option></select></label>
+        <label><b>Competência</b><input id="s-comp-data" type="date"></label>
+        <label class="wide"><b>Informações complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>
+      </div>
+      <span class="hint">O código de tributação e a alíquota vêm da Configuração. Confirme com o contador.</span>
+    </fieldset>
+    <div class="row">
+      <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
+      <button type="button" class="btn" id="s-clear">Limpar</button>
+    </div>
+    <div id="s-confirm"></div>
+    <div id="s-result"></div>
+  </section>
+
   <!-- NF-e -->
-  <section class="panel" id="p-nfe">
+  <section class="panel" id="p-nfe" hidden>
     <fieldset>
       <legend>Cliente (destinatário)</legend>
       <div class="grid">
@@ -145,7 +185,7 @@ a{color:var(--accent)}
   <section class="panel" id="p-hist" hidden>
     <span class="hint" id="h-pasta"></span>
     <div class="tablewrap"><table>
-      <thead><tr><th>Emissão</th><th>Nº</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+      <thead><tr><th>Emissão</th><th>Nota</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
       <tbody id="h-body"></tbody>
     </table></div>
     <div id="h-cancel"></div>
@@ -180,7 +220,19 @@ a{color:var(--accent)}
       </div>
     </fieldset>
     <fieldset>
-      <legend>Impostos padrão (confirme com o contador)</legend>
+      <legend>NFS-e (Emissor Nacional)</legend>
+      <div class="grid">
+        <label><b>Inscrição municipal</b><input id="e-im" class="num"><span class="hint">Deixe vazio se o Emissor Nacional recusar.</span></label>
+        <label><b>Cód. tributação nacional</b><input id="e-cTribNac" class="num" placeholder="6 dígitos"></label>
+        <label><b>Cód. tributação municipal</b><input id="e-cTribMun" class="num" placeholder="opcional"></label>
+        <label><b>Código NBS</b><input id="e-cNBS" class="num" placeholder="opcional"></label>
+        <label><b>Alíquota ISS (%)</b><input id="e-aliqIss" class="num"><span class="hint">Do anexo do Simples. Obrigatória se o ISS for retido.</span></label>
+        <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num" placeholder="opcional"></label>
+        <label><b>E-mail da empresa</b><input id="e-email" type="email"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Impostos padrão da NF-e (confirme com o contador)</legend>
       <div class="grid">
         <label><b>Natureza da operação</b><input id="e-natOp"></label>
         <label><b>CFOP dentro do PA</b><input id="e-cfop" class="num"><span class="hint">Fora do PA troca o 5 por 6</span></label>
@@ -202,6 +254,15 @@ a{color:var(--accent)}
         <label><b>Próximo número (homologação)</b><input id="x-p2" class="num"></label>
       </div>
     </fieldset>
+    <fieldset>
+      <legend>Numeração da NFS-e (DPS)</legend>
+      <div class="grid">
+        <label><b>Série (produção)</b><input id="y-s1" class="num"></label>
+        <label><b>Próximo nº de DPS (produção)</b><input id="y-p1" class="num"></label>
+        <label><b>Série (teste)</b><input id="y-s2" class="num"></label>
+        <label><b>Próximo nº de DPS (teste)</b><input id="y-p2" class="num"></label>
+      </div>
+    </fieldset>
     <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configuração</button><span id="e-msg" class="hint"></span></div>
   </section>
 </div>
@@ -211,6 +272,7 @@ a{color:var(--accent)}
   const TOKEN = new URLSearchParams(location.search).get("t") || "";
   const $ = (id) => document.getElementById(id);
   let tpAmb = 2, estado = null;
+  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email"];
 
   // ---------- util ----------
   const dig = (s) => String(s||"").replace(/\D/g,"");
@@ -231,7 +293,8 @@ a{color:var(--accent)}
     $("env-h").setAttribute("aria-pressed", t===2); $("env-p").setAttribute("aria-pressed", t===1);
     $("prodline").hidden = t!==1;
     $("n-go").className = "btn primary" + (t===1 ? " prod" : "");
-    $("n-confirm").replaceChildren();
+    $("s-go").className = "btn primary" + (t===1 ? " prod" : "");
+    $("n-confirm").replaceChildren(); $("s-confirm").replaceChildren();
   }
   $("env-h").onclick = () => setAmb(2);
   $("env-p").onclick = () => setAmb(1);
@@ -248,9 +311,12 @@ a{color:var(--accent)}
   async function carregar(){
     try { estado = await api("/api/estado"); } catch(e){ aviso("bad","Não consegui falar com o EmiteJá.", e.message); return; }
     const emp = estado.empresa || {};
-    ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins"].forEach(k => { if(emp[k]!=null && $("e-"+k)) $("e-"+k).value = emp[k]; });
+    CAMPOS.forEach(k => { if(emp[k]!=null && $("e-"+k)) $("e-"+k).value = emp[k]; });
     $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
+    $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
+    $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
+    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || "";
     $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
     const c = estado.certificado;
     $("c-status").textContent = c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.";
@@ -278,10 +344,11 @@ a{color:var(--accent)}
   };
   $("e-save").onclick = async () => {
     const empresa = {};
-    ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins"].forEach(k => empresa[k] = $("e-"+k).value.trim());
+    CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
     empresa.crt = Number(empresa.crt); empresa.cnpj = dig(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
-      await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} } });
+      await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
+        nfse: { serie: {1: $("y-s1").value, 2: $("y-s2").value}, proximo: {1: $("y-p1").value, 2: $("y-p2").value} } });
       $("e-msg").textContent = "Salvo."; carregar();
     } catch(e){ $("e-msg").textContent = e.message; }
   };
@@ -339,17 +406,53 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  function mostrar(r){
+  function mostrar(r){ mostrarEm($("n-result"), r); }
+  function mostrarEm(alvo, r){
     const cls = r.status==="autorizada" ? "ok" : r.status==="pendente" ? "wait" : "err";
     const titulo = { autorizada:"NF-e autorizada", pendente:"Situação incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota não foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;
-    $("n-result").replaceChildren(el("div",{class:"result "+cls},
-      el("strong",{}, `${titulo} · nº ${r.numero}`),
+    const nome = r.tipo==="nfse" ? (r.nNFSe ? `NFS-e nº ${r.nNFSe}` : `DPS nº ${r.numero}`) : `nº ${r.numero}`;
+    alvo.replaceChildren(el("div",{class:"result "+cls},
+      el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`),
       r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
       r.mensagem ? el("span",{}, r.mensagem) : null,
-      el("span",{class:"hint mono"}, "Chave: "+r.chave),
-      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"},"Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
+      el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
+      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
+
+  // ---------- NFS-e ----------
+  $("s-cep").onblur = async () => {
+    if(dig($("s-cep").value).length!==8) return;
+    try { const r = await api("/api/cep/"+dig($("s-cep").value));
+      if(r.logradouro) $("s-log").value=r.logradouro; if(r.bairro) $("s-bairro").value=r.bairro; $("s-cmun").value=r.cMun||""; }
+    catch(e){ $("s-cmun").placeholder = e.message; }
+  };
+  function dadosNfse(){
+    return { toma: { doc: dig($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),
+        cep: dig($("s-cep").value), logradouro: $("s-log").value.trim(), numero: $("s-num").value.trim(), complemento: $("s-comp").value.trim(),
+        bairro: $("s-bairro").value.trim(), cMun: dig($("s-cmun").value) },
+      descricao: $("s-desc").value.trim(), valor: money($("s-valor").value), cTribNac: dig($("s-ctn").value),
+      aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),
+      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim() };
+  }
+  $("s-go").onclick = () => {
+    const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
+    const dl = el("dl",{});
+    [["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    const chk = el("input",{type:"checkbox"});
+    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
+    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = "Enviando ao Emissor Nacional…";
+      try { const r = await api("/api/nfse/emitir", { tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrarEm($("s-result"), r); carregar(); }
+      catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.textContent="Tentar de novo"; }
+    };
+    box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
+      el("strong",{}, prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)"), dl,
+      prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+  };
+  $("s-clear").onclick = () => { ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); };
 
   // ---------- histórico ----------
   async function renderHist(){
@@ -359,12 +462,12 @@ a{color:var(--accent)}
     if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhuma nota ainda. Emita a primeira em Emitir NF-e."))); return; }
     for(const r of h){
       const acoes = el("div",{class:"row"});
-      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"},"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"));
+      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"));
       acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
       if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
       tb.append(el("tr",{},
         el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)} ${r.dhEmi.slice(11,16)}` : ""),
-        el("td",{class:"val"}, r.numero, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
+        el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, r.cliente||""),
         el("td",{class:"val"}, brl(r.total)),
         el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : null),
@@ -373,17 +476,19 @@ a{color:var(--accent)}
   }
   function pedirCancel(r){
     const j = el("textarea",{placeholder:"Motivo do cancelamento (15 a 255 caracteres)"});
+    const mot = el("select",{}, el("option",{value:"1"},"Erro na emissão"), el("option",{value:"2"},"Serviço não prestado"), el("option",{value:"9"},"Outros"));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn danger"},"Confirmar cancelamento");
     if(r.tpAmb===1){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       const t = j.value.trim(); if(t.length<15 || t.length>255){ j.focus(); return; }
       go.disabled = true; go.textContent = "Cancelando…";
-      try { await api("/api/nfe/cancelar", { chave:r.chave, justificativa:t, confirmarProducao: r.tpAmb===1 }); $("h-cancel").replaceChildren(el("div",{class:"result ok"},`Nota nº ${r.numero} cancelada.`)); renderHist(); }
+      try { await api("/api/nfe/cancelar", { chave:r.chave, justificativa:t, motivo: Number(mot.value), confirmarProducao: r.tpAmb===1 }); $("h-cancel").replaceChildren(el("div",{class:"result ok"},"Nota cancelada.")); renderHist(); }
       catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"}, e.message)); }
     };
     $("h-cancel").replaceChildren(el("div",{class:"confirm isprod"},
-      el("strong",{}, `Cancelar a NF-e nº ${r.numero} de ${r.cliente} (${brl(r.total)})`),
+      el("strong",{}, `Cancelar a ${r.tipo==="nfse" ? "NFS-e nº "+(r.nNFSe||"") : "NF-e nº "+r.numero} de ${r.cliente} (${brl(r.total)})`),
+      r.tipo==="nfse" ? el("label",{}, el("b",{},"Motivo"), mot) : null,
       el("label",{}, el("b",{},"Justificativa"), j),
       r.tpAmb===1 ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Quero cancelar esta nota real.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não cancelar"))));

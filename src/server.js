@@ -4,16 +4,22 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import * as sea from "node:sea";
 import UI from "../ui/index.html";
+import CAS_ICP from "../certs/icp-brasil.pem";
+import * as nfse from "./nfse.js";
+import { danfseHtml } from "./danfse.js";
 import { montarNFe, agoraBelem, codigoUF, esc } from "./nfe.js";
 import * as sefaz from "./sefaz.js";
 import { danfeHtml } from "./danfe.js";
 import { criarStore } from "./store.js";
 
-const BASE = process.env.EMITEJA_BASE || path.dirname(fileURLToPath(import.meta.url));
+function ehSea() { try { return sea.isSea(); } catch { return false; } }
+const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
 const store = criarStore(BASE);
-sefaz.carregarCAs(store.caExtraPath);
+// Raízes da ICP-Brasil embutidas no programa (os sites do governo usam essa cadeia).
+const icp = String(CAS_ICP || "").match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
+sefaz.carregarCAs(store.caExtraPath, icp);
 const TOKEN = crypto.randomBytes(24).toString("hex");
 let cert = null; // fica só na memória enquanto o programa está aberto
 
@@ -45,6 +51,7 @@ function estado() {
     certificado: cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) },
     empresa: cfg.empresa,
     nfe: cfg.nfe,
+    nfse: cfg.nfse,
     pendentes: notas.filter((n) => n.status === "pendente").map((n) => n.chave),
     pastaDados: store.DADOS,
   };
@@ -60,7 +67,7 @@ async function emitirNFe(b) {
   if (dig(emp.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8) && cert.cnpj) {
     throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   }
-  const pend = store.notas().find((n) => n.status === "pendente" && n.tpAmb === tpAmb);
+  const pend = store.notas().find((n) => n.tipo !== "nfse" && n.status === "pendente" && n.tpAmb === tpAmb);
   if (pend) throw usuario(`A nota nº ${pend.numero} ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
 
   const serie = cfg.nfe.serie[tpAmb], numero = cfg.nfe.proximo[tpAmb];
@@ -111,6 +118,7 @@ async function consultarNFe(b) {
   exigirCert();
   const reg = store.nota(String(b.chave));
   if (!reg) throw usuario("Nota não encontrada.");
+  if (reg.tipo === "nfse") return consultarNFSe(reg);
   const r = await sefaz.consultar(reg.tpAmb, reg.chave, cert);
   if (["100", "150"].includes(r.cStat) && reg.status !== "autorizada" && reg.status !== "cancelada") {
     const assinada = store.lerXml(reg, "assinada");
@@ -132,6 +140,7 @@ async function consultarNFe(b) {
 async function cancelarNFe(b) {
   exigirCert();
   const reg = store.nota(String(b.chave));
+  if (reg && reg.tipo === "nfse") return cancelarNFSe(reg, b);
   if (!reg || reg.status !== "autorizada") throw usuario("Só dá para cancelar nota autorizada.");
   if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
@@ -143,6 +152,78 @@ async function cancelarNFe(b) {
   const ret = (r.resposta.match(/<(?:\w+:)?retEvento[\s\S]*?<\/(?:\w+:)?retEvento>/) || [""])[0].replace(/<(\/?)\w+:/g, "<$1");
   store.salvarXml(reg, "cancelamento", `<?xml version="1.0" encoding="UTF-8"?><procEventoNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">${r.eventoXml}${ret}</procEventoNFe>`);
   Object.assign(reg, { status: "cancelada", motivo: r.xMotivo, protCancelamento: r.nProt });
+  store.salvarNota(reg);
+  return reg;
+}
+
+// ---------- NFS-e (Emissor Nacional) ----------
+function avancarDps(reg) {
+  const cfg = store.config();
+  if (cfg.nfse.proximo[reg.tpAmb] === reg.numero) { cfg.nfse.proximo[reg.tpAmb] = reg.numero + 1; store.salvarConfig(cfg); }
+}
+
+async function emitirNFSe(b) {
+  exigirCert();
+  const tpAmb = tpAmbDe(b.tpAmb);
+  if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
+  const cfg = store.config();
+  const emp = cfg.empresa;
+  if (cert.cnpj && dig(emp.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
+  const pend = store.notas().find((n) => n.tipo === "nfse" && n.status === "pendente" && n.tpAmb === tpAmb);
+  if (pend) throw usuario(`A NFS-e (DPS nº ${pend.numero}) ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
+
+  const serie = cfg.nfse.serie[tpAmb], numero = cfg.nfse.proximo[tpAmb];
+  const dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero });
+  const reg = { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, status: "pendente" };
+  store.salvarNota(reg);
+  let r;
+  try {
+    r = await nfse.emitir(tpAmb, dps.xml, cert);
+  } catch (e) {
+    if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", motivo: `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); return reg; }
+    return { ...reg, mensagem: `Não tive resposta do Emissor Nacional (${e.message}). A nota pode ter sido gerada: use "Consultar" em Notas emitidas.` };
+  }
+  store.salvarXml(reg, "dps", r.assinado);
+  if (r.autorizada) {
+    if (r.nfseXml) store.salvarXml(reg, "nfse", r.nfseXml);
+    const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
+    Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
+    avancarDps(reg);
+  } else {
+    Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
+  }
+  store.salvarNota(reg);
+  return reg;
+}
+
+async function consultarNFSe(reg) {
+  exigirCert();
+  if (!reg.chaveNfse) {
+    const c = await nfse.consultarDps(reg.tpAmb, reg.chave, cert);
+    if (!c.encontrada) {
+      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional não recebeu esta DPS. O número fica livre." });
+      store.salvarNota(reg); return reg;
+    }
+    reg.chaveNfse = c.chave;
+  }
+  const r = await nfse.consultarNfse(reg.tpAmb, reg.chaveNfse, cert);
+  store.salvarXml(reg, "nfse", r.nfseXml);
+  if (reg.status !== "cancelada") Object.assign(reg, { status: "autorizada", nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
+  avancarDps(reg);
+  store.salvarNota(reg);
+  return reg;
+}
+
+async function cancelarNFSe(reg, b) {
+  exigirCert();
+  if (reg.status !== "autorizada" || !reg.chaveNfse) throw usuario("Só dá para cancelar NFS-e autorizada.");
+  if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
+  const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
+  if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
+  const r = await nfse.cancelar(reg.tpAmb, { cnpj: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just }, cert);
+  if (!r.cancelada) throw usuario("O Emissor Nacional recusou o cancelamento: " + r.erros.join(" | "));
+  store.salvarXml(reg, "cancelamento", r.eventoXml);
+  Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
   store.salvarNota(reg);
   return reg;
 }
@@ -176,16 +257,18 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && url.pathname.startsWith("/danfe/")) {
       const reg = store.nota(url.pathname.slice(7));
-      const xml = reg && store.lerXml(reg, "nfe");
-      if (!xml) { res.writeHead(404); return res.end("DANFE indisponível."); }
+      const xml = reg && store.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
+      if (!xml) { res.writeHead(404); return res.end("Documento indisponível."); }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(danfeHtml(xml, { cancelada: reg.status === "cancelada" }));
+      const opts = { cancelada: reg.status === "cancelada" };
+      return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
     }
     if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
       const reg = store.nota(url.pathname.slice(5));
-      const xml = reg && store.lerXml(reg, "nfe");
+      const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
+      const xml = reg && store.lerXml(reg, suf);
       if (!xml) { res.writeHead(404); return res.end("XML indisponível."); }
-      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${reg.chave}-nfe.xml"` });
+      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${reg.chaveNfse || reg.chave}-${suf}.xml"` });
       return res.end(xml);
     }
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
@@ -211,6 +294,13 @@ const server = http.createServer(async (req, res) => {
               if (p >= 1) cfg.nfe.proximo[t] = p;
             }
           }
+          if (b.nfse) {
+            for (const t of [1, 2]) {
+              const s = Number(b.nfse.serie?.[t]), p = Number(b.nfse.proximo?.[t]);
+              if (s >= 1 && s <= 49999) cfg.nfse.serie[t] = s;
+              if (p >= 1) cfg.nfse.proximo[t] = p;
+            }
+          }
           store.salvarConfig(cfg);
           return json(res, 200, estado());
         }
@@ -220,6 +310,7 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, await sefaz.status(t, codigoUF(store.config().empresa.uf || "PA"), cert));
         }
         case "/api/nfe/emitir": return json(res, 200, await emitirNFe(b));
+        case "/api/nfse/emitir": return json(res, 200, await emitirNFSe(b));
         case "/api/nfe/consultar": return json(res, 200, await consultarNFe(b));
         case "/api/nfe/cancelar": return json(res, 200, await cancelarNFe(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
