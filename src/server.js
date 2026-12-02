@@ -8,7 +8,6 @@ import * as sea from "node:sea";
 import UI from "../ui/index.html";
 import CAS_ICP from "../certs/icp-brasil.pem";
 import * as nfse from "./nfse.js";
-import { danfseHtml } from "./danfse.js";
 import { montarNFe, agoraBelem, codigoUF, esc, docId } from "./nfe.js";
 import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
@@ -27,7 +26,6 @@ const TOKEN = crypto.randomBytes(24).toString("hex");
 // Certificados abertos ficam só na memória enquanto o programa está aberto, um por empresa.
 const certs = new Map();
 let cert = null; // certificado da empresa selecionada
-let adnFalhou = 0; // última falha ao baixar o DANFSe oficial
 let ocupado = 0; // envios em andamento: não deixa trocar de empresa no meio
 const trocarCert = () => { cert = certs.get(store.ativa) || null; };
 trocarCert();
@@ -393,20 +391,29 @@ const server = http.createServer(async (req, res) => {
       const xml = reg && store.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
       if (!xml) { res.writeHead(404); return res.end("Documento indisponível."); }
       const opts = { cancelada: reg.status === "cancelada" };
-      // NFS-e: o DANFSe oficial (PDF do ADN), em teste e em produção. Fica guardado; nota cancelada baixa de novo.
-      if (reg.tipo === "nfse" && reg.chaveNfse) {
+      // NFS-e: só o DANFSe oficial (PDF baixado do ADN), em teste e em produção. Fica guardado; nota cancelada baixa de novo.
+      if (reg.tipo === "nfse") {
         const nome = opts.cancelada ? "danfse-cancelada" : "danfse";
-        let pdf = store.lerPdf(reg, nome);
-        // A API de PDF do governo anda fora do ar (há relato de suspensão pela NT 008/2026): depois de uma falha, espera 1 hora para tentar de novo.
-        if (!pdf && cert && Date.now() - adnFalhou > 3600e3) {
+        let pdf = store.lerPdf(reg, nome), motivo = "";
+        if (!pdf && !reg.chaveNfse) motivo = "a nota ainda não tem chave de acesso. Clique em Consultar nela, em Notas emitidas.";
+        else if (!pdf && !cert) motivo = "o certificado está fechado. Abra o certificado em Configuração.";
+        else if (!pdf) {
           try { pdf = await nfse.baixarDanfse(reg.tpAmb, reg.chaveNfse, cert); store.salvarPdf(reg, nome, pdf); }
-          catch (e) { adnFalhou = Date.now(); console.error("DANFSe oficial indisponível:", e.message); }
+          catch (e) { motivo = e.message; }
         }
-        if (!pdf) opts.aviso = "DANFSe montado pelo EmiteJá no leiaute oficial, com os dados do XML autorizado. Para PDF, use Imprimir e escolha Salvar como PDF.";
         if (pdf) { res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="DANFSe-${reg.nNFSe || reg.numero}.pdf"` }); return res.end(pdf); }
+        const consulta = `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${reg.chaveNfse || ""}`;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        return res.end(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFSe indisponível</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:620px;margin:40px auto;padding:0 16px;color:#16244a}button,a.b{font:600 14px system-ui;padding:9px 14px;border-radius:8px;border:1px solid #1b3a86;background:#1b3a86;color:#fff;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 8px 0 0}a.b.s{background:#fff;color:#1b3a86}code{font-size:12px;word-break:break-all}</style></head><body>
+<h2>O governo não entregou o DANFSe agora</h2>
+<p>O EmiteJá só mostra o DANFSe oficial, baixado do Ambiente de Dados Nacional. Motivo: ${esc(motivo)}</p>
+<p><button onclick="location.reload()">Tentar de novo</button><a class="b s" href="${esc(consulta)}" target="_blank" rel="noopener">Abrir na Consulta Pública do governo</a></p>
+<p style="font-size:13px;color:#5b6886">Chave de acesso: <code>${esc(reg.chaveNfse || "-")}</code></p>
+</body></html>`);
       }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
+      return res.end(danfeHtml(xml, opts));
     }
     if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
       const reg = store.nota(url.pathname.slice(5));
