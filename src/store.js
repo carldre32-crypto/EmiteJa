@@ -33,6 +33,8 @@ function lojaEmpresa(pasta) {
       const f = path.join(this.pastaMes(reg.dhEmi), `${reg.chave}-${sufixo}.xml`);
       fs.writeFileSync(f, xml); return f;
     },
+    salvarPdf(reg, nome, buf) { const f = path.join(this.pastaMes(reg.dhEmi), `${reg.chave}-${nome}.pdf`); fs.writeFileSync(f, buf); return f; },
+    lerPdf(reg, nome) { const f = path.join(NOTAS, reg.dhEmi.slice(0, 7), `${reg.chave}-${nome}.pdf`); return fs.existsSync(f) ? fs.readFileSync(f) : null; },
     lerXml(reg, sufixo) {
       const f = path.join(NOTAS, reg.dhEmi.slice(0, 7), `${reg.chave}-${sufixo}.xml`);
       return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
@@ -120,7 +122,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }

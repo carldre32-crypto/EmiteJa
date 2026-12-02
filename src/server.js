@@ -391,8 +391,18 @@ const server = http.createServer(async (req, res) => {
       const reg = store.nota(url.pathname.slice(7));
       const xml = reg && store.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
       if (!xml) { res.writeHead(404); return res.end("Documento indisponível."); }
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       const opts = { cancelada: reg.status === "cancelada" };
+      // NFS-e: o DANFSe oficial (PDF do ADN), em teste e em produção. Fica guardado; nota cancelada baixa de novo.
+      if (reg.tipo === "nfse" && reg.chaveNfse) {
+        const nome = opts.cancelada ? "danfse-cancelada" : "danfse";
+        let pdf = store.lerPdf(reg, nome);
+        if (!pdf && cert) {
+          try { pdf = await nfse.baixarDanfse(reg.tpAmb, reg.chaveNfse, cert); store.salvarPdf(reg, nome, pdf); }
+          catch (e) { opts.aviso = `Não consegui baixar o DANFSe oficial (${e.message}). Esta é a versão montada pelo EmiteJá no mesmo leiaute; tente de novo mais tarde.`; }
+        } else if (!pdf) opts.aviso = "Abra o certificado para baixar o DANFSe oficial. Esta é a versão montada pelo EmiteJá no mesmo leiaute.";
+        if (pdf) { res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="DANFSe-${reg.nNFSe || reg.numero}.pdf"` }); return res.end(pdf); }
+      }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
     }
     if (req.method === "GET" && url.pathname.startsWith("/xml/")) {

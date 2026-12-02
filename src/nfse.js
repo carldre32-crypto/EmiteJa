@@ -162,6 +162,26 @@ export async function consultarNfse(tpAmb, chave, cert) {
   throw new Error("Consulta da NFS-e falhou: " + errosSefin(r.json, r.texto).join("; "));
 }
 
+// PDF oficial do DANFSe, gerado pelo Ambiente de Dados Nacional (ADN). Pode estar fora do ar: quem chama tem plano B.
+export const ADN = { 1: "https://adn.nfse.gov.br", 2: "https://adn.producaorestrita.nfse.gov.br" };
+export function baixarDanfse(tpAmb, chave, cert) {
+  const u = new URL(`${ADN[tpAmb]}/danfse/${chave}`);
+  return new Promise((resolve, reject) => {
+    const r = https.request({ hostname: u.hostname, path: u.pathname, method: "GET", key: cert.keyPem, cert: cert.chainPem || cert.certPem,
+      ca: caList() || undefined, headers: { Accept: "application/pdf" }, timeout: 25000 }, (res) => {
+      const partes = []; res.on("data", (c) => partes.push(c));
+      res.on("end", () => {
+        const b = Buffer.concat(partes);
+        if (res.statusCode === 200 && b.subarray(0, 4).toString() === "%PDF") resolve(b);
+        else reject(new Error(`o ADN respondeu ${res.statusCode}${b.length < 400 ? ": " + b.toString("utf8").replace(/\s+/g, " ").slice(0, 200) : ""}`));
+      });
+    });
+    r.on("timeout", () => r.destroy(new Error("o ADN não respondeu a tempo")));
+    r.on("error", reject);
+    r.end();
+  });
+}
+
 export async function cancelar(tpAmb, dados, cert) {
   const ev = assinar(montarCancelamento({ tpAmb, ...dados }), "infPedReg", cert, "sha256");
   const r = await req(tpAmb, "POST", `/nfse/${dados.chave}/eventos`, { pedidoRegistroEventoXmlGZipB64: gz64(ev) }, cert);
