@@ -21,7 +21,14 @@ const store = criarStore(BASE);
 const icp = String(CAS_ICP || "").match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
 sefaz.carregarCAs(store.caExtraPath, icp);
 const TOKEN = crypto.randomBytes(24).toString("hex");
-let cert = null; // fica só na memória enquanto o programa está aberto
+// Certificados abertos ficam só na memória enquanto o programa está aberto, um por empresa.
+const certs = new Map();
+let cert = null; // certificado da empresa selecionada
+let ocupado = 0; // envios em andamento: não deixa trocar de empresa no meio
+const trocarCert = () => { cert = certs.get(store.ativa) || null; };
+trocarCert();
+async function comTrava(fn) { ocupado++; try { return await fn(); } finally { ocupado--; } }
+function aposRenomear(r) { if (r && certs.has(r.antes)) { certs.set(r.depois, certs.get(r.antes)); certs.delete(r.antes); } trocarCert(); }
 
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
 const ambNome = (t) => (t === 1 ? "produção" : "homologação");
@@ -48,6 +55,8 @@ function estado() {
   const cfg = store.config();
   const notas = store.notas();
   return {
+    ativa: store.ativa,
+    empresas: store.empresas().map((e) => ({ ...e, aberto: certs.has(e.id) })),
     certificado: cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) },
     empresa: cfg.empresa,
     nfe: cfg.nfe,
@@ -60,6 +69,7 @@ function estado() {
 // ---------- NF-e ----------
 async function emitirNFe(b) {
   exigirCert();
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b.tpAmb);
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
   const cfg = store.config();
@@ -164,6 +174,7 @@ function avancarDps(reg) {
 
 async function emitirNFSe(b) {
   exigirCert();
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b.tpAmb);
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
   const cfg = store.config();
@@ -306,13 +317,43 @@ const server = http.createServer(async (req, res) => {
       const b = await corpo(req);
       switch (url.pathname) {
         case "/api/certificado": {
-          if (b.pfxBase64) fs.writeFileSync(store.pfxPath, Buffer.from(b.pfxBase64, "base64"));
-          if (!fs.existsSync(store.pfxPath)) throw usuario("Escolha o arquivo .pfx do certificado.");
-          cert = sefaz.abrirCertificado(fs.readFileSync(store.pfxPath), String(b.senha || ""));
+          // Um arquivo novo só substitui o salvo depois de aberto e conferido.
+          const pfx = b.pfxBase64 ? Buffer.from(b.pfxBase64, "base64") : fs.existsSync(store.pfxPath) ? fs.readFileSync(store.pfxPath) : null;
+          if (!pfx) throw usuario("Escolha o arquivo .pfx do certificado.");
+          const novo = sefaz.abrirCertificado(pfx, String(b.senha || ""));
+          const cfg = store.config();
+          const cnpjEmp = dig(cfg.empresa.cnpj), cnpjCert = dig(novo.cnpj);
+          if (cnpjEmp && cnpjCert && cnpjEmp.slice(0, 8) !== cnpjCert.slice(0, 8)) {
+            throw usuario(`Este certificado é do CNPJ ${novo.cnpj}, mas a empresa selecionada é do CNPJ ${cfg.empresa.cnpj}. Selecione a empresa certa no topo ou crie uma nova.`);
+          }
+          if (!cnpjEmp && cnpjCert) {
+            const outra = store.cnpjEmUso(cnpjCert, store.ativa);
+            if (outra) { throw usuario(`Esse CNPJ já está cadastrado como "${outra.nome}". Selecione essa empresa no topo.`); }
+            cfg.empresa = { ...cfg.empresa, cnpj: cnpjCert, razao: cfg.empresa.razao || String(novo.titular || "").replace(/:\d{11,14}$/, "") };
+            store.salvarConfig(cfg);
+          }
+          if (b.pfxBase64) fs.writeFileSync(store.pfxPath, pfx);
+          certs.set(store.ativa, novo);
+          aposRenomear(store.renomearPeloCnpj());
+          return json(res, 200, estado());
+        }
+        case "/api/empresas/usar": {
+          if (ocupado) throw usuario("Espere a nota que está sendo enviada terminar antes de trocar de empresa.");
+          try { store.usar(String(b.id || "")); } catch (e) { throw usuario(e.message); }
+          trocarCert();
+          return json(res, 200, estado());
+        }
+        case "/api/empresas/nova": {
+          if (ocupado) throw usuario("Espere a nota que está sendo enviada terminar antes de trocar de empresa.");
+          store.nova(); trocarCert();
           return json(res, 200, estado());
         }
         case "/api/empresa": {
           const cfg = store.config();
+          const outra = store.cnpjEmUso(b.empresa?.cnpj, store.ativa);
+          if (outra) throw usuario(`Esse CNPJ já está cadastrado como "${outra.nome}". Selecione essa empresa no topo.`);
+          if (cert && cert.cnpj && dig(b.empresa?.cnpj) && dig(b.empresa.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8))
+            throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}. Para outra empresa, use "Nova empresa" no topo.`);
           cfg.empresa = { ...cfg.empresa, ...b.empresa };
           if (b.nfe) {
             for (const t of [1, 2]) {
@@ -329,6 +370,7 @@ const server = http.createServer(async (req, res) => {
             }
           }
           store.salvarConfig(cfg);
+          aposRenomear(store.renomearPeloCnpj());
           return json(res, 200, estado());
         }
         case "/api/sefaz/status": {
@@ -336,10 +378,10 @@ const server = http.createServer(async (req, res) => {
           const t = tpAmbDe(b.tpAmb);
           return json(res, 200, await sefaz.status(t, codigoUF(store.config().empresa.uf || "PA"), cert));
         }
-        case "/api/nfe/emitir": return json(res, 200, await emitirNFe(b));
-        case "/api/nfse/emitir": return json(res, 200, await emitirNFSe(b));
-        case "/api/nfe/consultar": return json(res, 200, await consultarNFe(b));
-        case "/api/nfe/cancelar": return json(res, 200, await cancelarNFe(b));
+        case "/api/nfe/emitir": return json(res, 200, await comTrava(() => emitirNFe(b)));
+        case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
+        case "/api/nfe/consultar": return json(res, 200, await comTrava(() => consultarNFe(b)));
+        case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => cancelarNFe(b)));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }
     }

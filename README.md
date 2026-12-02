@@ -27,7 +27,7 @@ npm start       # abre o EmiteJá a partir do código
 - `src/danfe.js`: gera o DANFE em HTML, com código de barras Code 128C.
 - `src/nfse.js`: monta a DPS, assina com RSA-SHA256 e fala com a API do Emissor Nacional (mTLS).
 - `src/danfse.js`: DANFSe em HTML.
-- `src/store.js`: guarda a configuração, a numeração e os XMLs em `dados/`.
+- `src/store.js`: guarda configuração, numeração, certificado e XMLs de cada empresa em `dados/empresas/<id>/` (e migra o formato antigo de uma empresa só).
 - `src/server.js`: servidor local em 127.0.0.1. Só aceita pedidos com o token da sessão e com o Host local.
 - `ui/index.html`: a tela.
 
