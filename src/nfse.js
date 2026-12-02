@@ -22,7 +22,15 @@ export function idDps({ cLocEmi, cnpj, serie, nDPS }) {
 }
 
 /** emp: config.empresa; d: dados do formulário. Retorna { xml, id, total }. */
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
+// Leiautes da DPS 1.01 em uso: "20261124" (Produção Restrita desde 25/11/2026: indDest direto em infDPS, logo depois de toma)
+// e "20261020" (indDest dentro do grupo IBSCBS). A produção pode estar em qualquer um; o servidor troca sozinho se o
+// Emissor Nacional recusar por causa do indDest (ver emitirNFSe em server.js).
+export const LEIAUTES = ["20261124", "20261020"];
+export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
+export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
+
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb) }) {
+  const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
   if (!dig(d.cTribNac || emp.cTribNac) || dig(d.cTribNac || emp.cTribNac).length !== 6) faltas.push("código de tributação nacional (6 dígitos)");
@@ -70,13 +78,13 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
   // Reforma tributária: grupo IBS/CBS (opcional no leiaute atual). Vai quando a nota copiada tinha ou a empresa configurou.
   const rt = d.ibsCbs || (emp.cstIbsCbs && emp.cClassTrib ? { cst: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp } : null);
   const ibsCbs = rt && dig(rt.cst).length === 3 && dig(rt.cClassTrib).length === 6
-    ? `<IBSCBS>${dig(rt.cIndOp).length === 6 ? `<cIndOp>${dig(rt.cIndOp)}</cIndOp>` : ""}<indDest>0</indDest><valores><trib><CST>${dig(rt.cst)}</CST><cClassTrib>${dig(rt.cClassTrib)}</cClassTrib></trib></valores></IBSCBS>`
+    ? `<IBSCBS>${dig(rt.cIndOp).length === 6 ? `<cIndOp>${dig(rt.cIndOp)}</cIndOp>` : ""}${novo ? "" : "<indDest>0</indDest>"}<valores><trib><CST>${dig(rt.cst)}</CST><cClassTrib>${dig(rt.cClassTrib)}</cClassTrib></trib></valores></IBSCBS>`
     : "";
 
   const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
-    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
-  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso };
+    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
+  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute };
 }
 
 export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {

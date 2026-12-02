@@ -208,13 +208,24 @@ async function emitirNFSe(b) {
   if (pend) throw usuario(`A NFS-e (DPS nº ${pend.numero}) ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
 
   const serie = cfg.nfse.serie[tpAmb], numero = cfg.nfse.proximo[tpAmb];
-  const dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero });
+  const leiaute = nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb);
+  let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, leiaute });
   const reg = { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, status: "pendente",
     dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
   store.salvarNota(reg);
   let r;
   try {
     r = await nfse.emitir(tpAmb, dps.xml, cert);
+    // O governo mudou onde vai o indDest (leiautes de 20/10 e 24/11/2026). Se a recusa for por isso, tenta o outro leiaute uma vez.
+    if (!r.autorizada && nfse.erroDeLeiaute(r.erros)) {
+      const outro = nfse.LEIAUTES.find((l) => l !== dps.leiaute);
+      dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, leiaute: outro });
+      const r2 = await nfse.emitir(tpAmb, dps.xml, cert);
+      if (r2.autorizada || !nfse.erroDeLeiaute(r2.erros)) r = r2;
+    }
+    if (r.autorizada || !nfse.erroDeLeiaute(r.erros)) {
+      const c2 = store.config(); c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: dps.leiaute }; store.salvarConfig(c2);
+    }
   } catch (e) {
     if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", motivo: `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); return reg; }
     return { ...reg, mensagem: `Não tive resposta do Emissor Nacional (${e.message}). A nota pode ter sido gerada: use "Consultar" em Notas emitidas.` };
