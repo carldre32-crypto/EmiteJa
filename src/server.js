@@ -11,6 +11,7 @@ import * as nfse from "./nfse.js";
 import { danfseHtml } from "./danfse.js";
 import { montarNFe, agoraBelem, codigoUF, esc } from "./nfe.js";
 import * as sefaz from "./sefaz.js";
+import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { criarStore } from "./store.js";
 
@@ -28,6 +29,25 @@ let ocupado = 0; // envios em andamento: não deixa trocar de empresa no meio
 const trocarCert = () => { cert = certs.get(store.ativa) || null; };
 trocarCert();
 async function comTrava(fn) { ocupado++; try { return await fn(); } finally { ocupado--; } }
+let abrindoSalvas = false;
+const arqSenha = (pasta) => path.join(pasta, senhas.nomeArquivo());
+// Ao abrir o programa, abre sozinho os certificados cuja senha a pessoa pediu para lembrar.
+async function abrirSalvas() {
+  if (!senhas.disponivel) return;
+  const alvos = store.empresas().map((e) => ({ id: e.id, pasta: store.pastaDe(e.id) }))
+    .filter((e) => fs.existsSync(arqSenha(e.pasta)) && fs.existsSync(path.join(e.pasta, "certificado.pfx")));
+  if (!alvos.length) return;
+  abrindoSalvas = true;
+  try {
+    const ditas = await senhas.decifrar(alvos.map((e) => fs.readFileSync(arqSenha(e.pasta), "utf8")));
+    alvos.forEach((e, i) => {
+      if (ditas[i] == null) return;
+      try { certs.set(e.id, sefaz.abrirCertificado(fs.readFileSync(path.join(e.pasta, "certificado.pfx")), ditas[i])); }
+      catch { fs.rmSync(arqSenha(e.pasta), { force: true }); } // senha mudou: esquece a antiga
+    });
+  } catch (e) { console.error("Não consegui abrir as senhas salvas:", e.message); }
+  finally { abrindoSalvas = false; trocarCert(); }
+}
 function aposRenomear(r) { if (r && certs.has(r.antes)) { certs.set(r.depois, certs.get(r.antes)); certs.delete(r.antes); } trocarCert(); }
 
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
@@ -57,7 +77,8 @@ function estado() {
   return {
     ativa: store.ativa,
     empresas: store.empresas().map((e) => ({ ...e, aberto: certs.has(e.id) })),
-    certificado: cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) },
+    certificado: { ...(cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) }),
+      lembrada: fs.existsSync(arqSenha(store.atual.pasta)), podeLembrar: senhas.disponivel, abrindoSalvas },
     empresa: cfg.empresa,
     nfe: cfg.nfe,
     nfse: cfg.nfse,
@@ -335,7 +356,29 @@ const server = http.createServer(async (req, res) => {
           if (b.pfxBase64) fs.writeFileSync(store.pfxPath, pfx);
           certs.set(store.ativa, novo);
           aposRenomear(store.renomearPeloCnpj());
+          let avisoSenha = null;
+          if (b.lembrar === true && senhas.disponivel) {
+            try { fs.writeFileSync(arqSenha(store.atual.pasta), await senhas.cifrar(String(b.senha || ""))); }
+            catch (e) { avisoSenha = "Certificado aberto, mas não consegui salvar a senha: " + e.message; }
+          } else if (b.lembrar === false) fs.rmSync(arqSenha(store.atual.pasta), { force: true });
+          return json(res, 200, { ...estado(), avisoSenha });
+        }
+        case "/api/certificado/esquecer": {
+          fs.rmSync(arqSenha(store.atual.pasta), { force: true });
           return json(res, 200, estado());
+        }
+        case "/api/empresas/excluir": {
+          if (ocupado) throw usuario("Espere a nota que está sendo enviada terminar antes de excluir.");
+          if (b.confirmar !== true) throw usuario("Confirme a exclusão.");
+          const id = String(b.id || "");
+          let para;
+          try {
+            const pasta = store.pastaDe(id); // senhas salvas não vão junto para "excluidas"
+            for (const f of fs.readdirSync(pasta)) if (/^senha-.*\.dpapi$/.test(f)) fs.rmSync(path.join(pasta, f), { force: true });
+            para = store.excluir(id);
+          } catch (e) { throw usuario(e.message); }
+          certs.delete(id); trocarCert();
+          return json(res, 200, { ...estado(), guardadaEm: para });
         }
         case "/api/empresas/usar": {
           if (ocupado) throw usuario("Espere a nota que está sendo enviada terminar antes de trocar de empresa.");
@@ -408,3 +451,4 @@ function ouvir(porta, tentativas = 8) {
   });
 }
 ouvir(Number(process.env.EMITEJA_PORTA || 8723));
+abrirSalvas();

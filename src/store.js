@@ -91,6 +91,18 @@ export function criarStore(base) {
       ativaId = id; atual = lojaEmpresa(path.join(EMPRESAS, id)); gravar(ATIVA, { id });
     },
     nova() { const id = nova(); this.usar(id); return id; },
+    pastaDe(id) { if (!idValido(id) || !lista().includes(id)) throw new Error("Empresa não encontrada."); return path.join(EMPRESAS, id); },
+    // Excluir tira a empresa da lista, mas guarda tudo em dados/excluidas: a lei pede os XMLs por 5 anos.
+    excluir(id) {
+      const de = this.pastaDe(id);
+      const EXC = path.join(DADOS, "excluidas"); fs.mkdirSync(EXC, { recursive: true });
+      const carimbo = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
+      const para = path.join(EXC, `${id}-${carimbo}`);
+      fs.renameSync(de, para);
+      if (!lista().length) nova();
+      if (id === ativaId) this.usar(lista()[0]);
+      return para;
+    },
     // Quando uma empresa nova ganha CNPJ, a pasta passa a ter o CNPJ como nome.
     renomearPeloCnpj() {
       const cnpj = String(atual.config().empresa.cnpj || "").replace(/\D/g, "");

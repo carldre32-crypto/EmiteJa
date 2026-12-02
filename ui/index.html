@@ -58,6 +58,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
 .empresas label{display:flex;align-items:center;gap:8px;flex:1 1 260px;font-size:13px}
 .empresas select{flex:1;min-width:0;font-weight:600}
 .empresas .hint{flex-basis:100%}
+label.marcar{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);cursor:pointer}
+label.marcar input{width:18px;height:18px;flex:none;accent-color:var(--teal)}
+.status-cert{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tema svg{width:16px;height:16px}
 .buscando{background-image:linear-gradient(90deg,transparent,rgba(103,185,228,.25),transparent);background-size:200% 100%;animation:brilho 1s linear infinite}
 @keyframes brilho{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -279,10 +282,11 @@ a{color:var(--accent)}
   <section class="panel" id="p-cfg" hidden>
     <fieldset>
       <legend>Certificado digital A1</legend>
-      <div id="c-status" class="hint"></div>
+      <div class="status-cert"><span id="c-status" class="hint"></span><button type="button" class="btn small" id="c-esquecer" hidden>Esquecer senha salva</button></div>
       <div class="grid">
         <label><b>Arquivo .pfx</b><input id="c-file" type="file" accept=".pfx,.p12"><span class="hint">Só na primeira vez. Ele fica guardado na pasta dados do EmiteJá.</span></label>
-        <label><b>Senha do certificado</b><input id="c-senha" type="password" autocomplete="off"><span class="hint">Pedida toda vez que abrir o EmiteJá. Não fica gravada.</span></label>
+        <label><b>Senha do certificado</b><input id="c-senha" type="password" autocomplete="off"><span class="hint">Se não marcar "Lembrar", é pedida toda vez que abrir o EmiteJá.</span></label>
+        <label class="marcar wide" id="c-lembrar-box"><input type="checkbox" id="c-lembrar"> Lembrar a senha neste computador <span class="hint">(fica cifrada pelo Windows e só funciona no seu login)</span></label>
       </div>
       <div class="row"><button type="button" class="btn primary" id="c-abrir">Abrir certificado</button>
         <button type="button" class="btn" id="c-status-sefaz">Testar conexão com a SEFAZ</button><span id="c-msg" class="hint"></span></div>
@@ -348,6 +352,12 @@ a{color:var(--accent)}
       </div>
     </fieldset>
     <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configuração</button><span id="e-msg" class="hint"></span></div>
+    <fieldset>
+      <legend>Excluir empresa</legend>
+      <span class="hint">Tira esta empresa da lista. As notas e o certificado não são apagados: vão para a pasta dados\excluidas, porque a lei pede guardar os XMLs por 5 anos.</span>
+      <div class="row"><button type="button" class="btn danger" id="x-excluir">Excluir esta empresa</button></div>
+      <div id="x-confirma"></div>
+    </fieldset>
   </section>
   <footer class="rodape">EmiteJá · Blois &amp; Oliveira Assessoria Contábil</footer>
 </div>
@@ -396,7 +406,7 @@ a{color:var(--accent)}
   function fmtCnpj(c){ c = dig(c); return c.length===14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; }
   function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "—") + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""); }
   function limparTelas(){
-    ["n-confirm","n-result","s-confirm","s-result","h-cancel"].forEach(i => $(i).replaceChildren());
+    ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma"].forEach(i => $(i).replaceChildren());
     $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";
   }
   async function trocarEmpresa(rota, body){
@@ -424,7 +434,10 @@ a{color:var(--accent)}
     if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || "";
     $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
     const c = estado.certificado;
-    $("c-status").textContent = c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.";
+    $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;
+    $("c-esquecer").hidden = !c.lembrada;
+    if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva…"); $("c-status").textContent = "Abrindo…"; setTimeout(carregar, 800); return; }
+    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
     if(!dig(emp.cnpj)) aviso("warn","Comece pela Configuração.","Envie o certificado A1 e preencha os dados da empresa uma vez.");
     else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configuração, clique em Abrir certificado.");
     else if(estado.pendentes.length) aviso("warn","Há nota com situação incerta.","Abra Notas emitidas e clique em Consultar.");
@@ -435,12 +448,31 @@ a{color:var(--accent)}
   $("c-abrir").onclick = async () => {
     $("c-msg").textContent = "Abrindo…";
     try {
-      const body = { senha: $("c-senha").value };
+      const body = { senha: $("c-senha").value, lembrar: $("c-lembrar").checked };
       const f = $("c-file").files[0];
       if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
-      await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";
-      $("c-msg").textContent = "Certificado aberto."; carregar();
+      const r = await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";
+      $("c-msg").textContent = r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();
     } catch(e){ $("c-msg").textContent = e.message; }
+  };
+  $("c-esquecer").onclick = async () => {
+    try { await api("/api/certificado/esquecer", {}); $("c-msg").textContent = "Senha esquecida. Na próxima vez ela será pedida."; carregar(); }
+    catch(e){ $("c-msg").textContent = e.message; }
+  };
+  $("x-excluir").onclick = () => {
+    const e = estado.empresas.find(x => x.id === estado.ativa) || {};
+    const nome = e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "");
+    $("x-confirma").replaceChildren(el("div",{class:"confirm isprod"},
+      el("strong",{}, "Excluir " + nome + "?"),
+      el("span",{class:"hint"}, "Ela sai da lista. Os arquivos ficam guardados em dados\\excluidas."),
+      el("div",{class:"row"},
+        el("button",{type:"button",class:"btn danger",onclick: async (ev) => {
+          ev.target.disabled = true;
+          try { const r = await api("/api/empresas/excluir", { id: estado.ativa, confirmar: true }); $("x-confirma").replaceChildren(); limparTelas(); await carregar();
+            $("emp-hint").textContent = nome + " foi excluída. Os arquivos estão em " + r.guardadaEm + "."; }
+          catch(err){ $("x-confirma").replaceChildren(el("div",{class:"result err"}, err.message)); }
+        }}, "Sim, excluir"),
+        el("button",{type:"button",class:"btn",onclick:()=>$("x-confirma").replaceChildren()}, "Cancelar"))));
   };
   $("c-status-sefaz").onclick = async () => {
     $("c-msg").textContent = `Consultando a SEFAZ (${tpAmb===1?"produção":"homologação"})…`;
