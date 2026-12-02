@@ -6,24 +6,70 @@
 <title>EmiteJá</title>
 <style>
 :root{
-  --bg:#f5f6f3; --surface:#ffffff; --sunken:#eceee9; --line:#d9ddd4;
-  --fg:#1c231f; --muted:#5f6a63; --accent:#0d6b57; --accent-fg:#ffffff; --accent-soft:#dcefe8;
-  --warn:#9a5a00; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#f9e1de; --good:#1f7a3a; --good-soft:#dff1e3; --prod:#b3261e;
-  --font:"Segoe UI", system-ui, -apple-system, sans-serif; --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; --r:10px;
+  /* Identidade Blois & Oliveira: azul-marinho, azul-céu e azul-petróleo das ondas */
+  --navy:#1b3a86; --navy-2:#2b3c89; --sky:#67b9e4; --teal:#0b93c0;
+  --bg:#f3f7fc; --surface:#ffffff; --sunken:#eef3fa; --line:#d6e0ee;
+  --fg:#16244a; --muted:#5b6886; --accent:#1b3a86; --accent-fg:#ffffff; --accent-soft:#e2ecfa;
+  --warn:#9a5a00; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe4e1; --good:#16794a; --good-soft:#dcf3e6; --prod:#c2410c;
+  --hero-fg:#ffffff;
+  --font:"Segoe UI", system-ui, -apple-system, sans-serif; --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; --r:12px;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root{
-  --bg:#121614; --surface:#1a201d; --sunken:#151a17; --line:#2e3732;
-  --fg:#e6ebe7; --muted:#9aa69f; --accent:#4fc2a3; --accent-fg:#06231b; --accent-soft:#163a31;
-  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#183222; --prod:#f28b82; color-scheme:dark}}
+  --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;
+  --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;
+  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
-.wrap{max-width:900px;margin:0 auto;padding:20px 16px 64px;display:grid;gap:18px}
-header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0}
-.brand span{color:var(--muted);font-size:13px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}
+/* Faixa de topo com as ondas do escritório */
+.hero{position:relative;background:linear-gradient(160deg,var(--navy-2),var(--navy) 60%,#102a66);color:var(--hero-fg);overflow:hidden;padding:22px 0 64px}
+.hero-in{max-width:900px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
+.marca{display:flex;align-items:center;gap:14px;animation:entra .7s ease-out both}
+.marca svg.logo{width:52px;height:52px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
+.marca .nome{display:grid;line-height:1.15}
+.marca .nome b{font-size:20px;letter-spacing:.01em}
+.marca .nome i{font-style:normal;font-size:12px;letter-spacing:.16em;color:var(--sky);text-transform:uppercase}
+.produto{display:grid;gap:2px;margin-top:14px;animation:entra .7s .15s ease-out both}
+.produto h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em}
+.produto span{font-size:13px;opacity:.85}
+.ondas{position:absolute;left:0;right:0;bottom:-2px;height:70px;z-index:1;pointer-events:none}
+.ondas svg{position:absolute;bottom:0;left:0;width:200%;height:100%}
+.ondas .o1{animation:onda 18s linear infinite;opacity:.55}
+.ondas .o2{animation:onda 11s linear infinite reverse;opacity:.8}
+.ondas .o3{animation:onda 26s linear infinite}
+@keyframes onda{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes sobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.96);opacity:0}60%{transform:scale(1.01);opacity:1}100%{transform:scale(1)}}
+@keyframes gira{to{transform:rotate(360deg)}}
+@keyframes risca{to{stroke-dashoffset:0}}
+.hero .env{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3)}
+.hero .env button{color:#dbe8fb}
+.hero .env button[aria-pressed="true"]{background:#fff;color:var(--navy)}
+.hero .env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}
+.hero .btn.small{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.hero .btn.small:hover{background:rgba(255,255,255,.12)}
+section.panel:not([hidden]) > *{animation:sobe .45s ease-out both}
+section.panel:not([hidden]) > *:nth-child(2){animation-delay:.06s}
+section.panel:not([hidden]) > *:nth-child(3){animation-delay:.12s}
+section.panel:not([hidden]) > *:nth-child(4){animation-delay:.18s}
+.result,.confirm{animation:pop .35s ease-out both}
+.check{width:22px;height:22px;flex:none}
+.check path{stroke-dasharray:30;stroke-dashoffset:30;animation:risca .5s .15s ease-out forwards}
+.titulo-res{display:flex;align-items:center;gap:8px}
+.btn.enviando{position:relative;padding-left:40px}
+.btn.enviando::before{content:"";position:absolute;left:14px;top:50%;width:16px;height:16px;margin-top:-8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
+.btn{transition:transform .15s ease, box-shadow .15s ease, background .15s ease}
+.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(27,58,134,.15)}
+.btn.primary{background:linear-gradient(135deg,var(--navy),var(--teal));border:0}
+@media (prefers-color-scheme: dark){.btn.primary{color:#fff}}
+fieldset{transition:box-shadow .2s ease, border-color .2s ease}
+fieldset:focus-within{border-color:var(--sky);box-shadow:0 0 0 3px rgba(103,185,228,.18)}
+nav.tabs button{transition:color .2s ease, border-color .2s ease}
+footer.rodape{text-align:center;font-size:12px;color:var(--muted);padding-top:8px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .env{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
 .env button{border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:6px 12px;border-radius:999px;cursor:pointer}
 .env button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
@@ -76,9 +122,20 @@ a{color:var(--accent)}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="brand"><h1>EmiteJá</h1><span>NF-e e NFS-e direto no governo · Belém/PA</span></div>
+<header class="hero">
+  <div class="hero-in">
+    <div>
+      <div class="marca">
+        <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="48" fill="#ffffff"/>
+          <circle cx="50" cy="50" r="42" fill="#2b3c89"/>
+          <path d="M78 34 C 66 18, 34 16, 24 38 C 16 56, 30 76, 54 74 C 40 70, 30 58, 36 44 C 44 28, 66 26, 78 34 Z" fill="#ffffff"/>
+          <path d="M30 70 C 46 82, 70 78, 80 60" fill="none" stroke="#67b9e4" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <div class="nome"><b>Blois &amp; Oliveira</b><i>Assessoria Contábil</i></div>
+      </div>
+      <div class="produto"><h1>EmiteJá</h1><span>Notas de serviço e de produto, direto no governo · Belém/PA</span></div>
+    </div>
     <div class="row">
       <div class="env" role="group" aria-label="Ambiente">
         <button type="button" id="env-h" aria-pressed="true">Homologação (teste)</button>
@@ -86,7 +143,14 @@ a{color:var(--accent)}
       </div>
       <button type="button" class="btn small" id="sair">Fechar EmiteJá</button>
     </div>
-  </header>
+  </div>
+  <div class="ondas" aria-hidden="true">
+    <svg class="o1" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="#67b9e4" d="M0 40 C 200 10, 400 10, 600 40 S 1000 70, 1200 40 S 1600 10, 1800 40 S 2200 70, 2400 40 V70 H0 Z"/></svg>
+    <svg class="o2" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="#0b93c0" d="M0 50 C 250 25, 350 25, 600 50 S 950 70, 1200 50 S 1450 25, 1800 50 S 2150 70, 2400 50 V70 H0 Z"/></svg>
+    <svg class="o3" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="var(--bg)" d="M0 58 C 300 40, 500 40, 600 58 S 900 70, 1200 58 S 1500 40, 1800 58 S 2100 70, 2400 58 V70 H0 Z"/></svg>
+  </div>
+</header>
+<div class="wrap">
 
   <div id="aviso" class="banner info"><strong>Carregando…</strong></div>
   <div id="prodline" class="banner prodline" hidden><strong>Produção: as notas emitidas aqui são reais e têm valor fiscal.</strong><span>NF-e só pode ser cancelada até 24 horas depois da autorização.</span></div>
@@ -265,6 +329,7 @@ a{color:var(--accent)}
     </fieldset>
     <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configuração</button><span id="e-msg" class="hint"></span></div>
   </section>
+  <footer class="rodape">EmiteJá · Blois &amp; Oliveira Assessoria Contábil</footer>
 </div>
 
 <script>
@@ -397,22 +462,28 @@ a{color:var(--accent)}
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologação");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
-      go.disabled = true; go.textContent = "Enviando à SEFAZ…";
+      go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando à SEFAZ…";
       try { const r = await api("/api/nfe/emitir", { tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrar(r); carregar(); }
-      catch(e){ $("n-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.textContent="Tentar de novo"; }
+      catch(e){ $("n-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
       el("strong",{}, prod ? "NF-e em PRODUÇÃO" : "NF-e em homologação (sem valor fiscal)"), dl,
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
+  function checkSvg(){
+    const ns="http://www.w3.org/2000/svg", sv=document.createElementNS(ns,"svg"); sv.setAttribute("viewBox","0 0 24 24"); sv.setAttribute("class","check");
+    const c=document.createElementNS(ns,"circle"); c.setAttribute("cx","12"); c.setAttribute("cy","12"); c.setAttribute("r","11"); c.setAttribute("fill","var(--good)");
+    const pa=document.createElementNS(ns,"path"); pa.setAttribute("d","M6.5 12.5l3.5 3.5 7.5-8"); pa.setAttribute("fill","none"); pa.setAttribute("stroke","#fff"); pa.setAttribute("stroke-width","2.4"); pa.setAttribute("stroke-linecap","round"); pa.setAttribute("stroke-linejoin","round");
+    sv.append(c,pa); return sv;
+  }
   function mostrar(r){ mostrarEm($("n-result"), r); }
   function mostrarEm(alvo, r){
     const cls = r.status==="autorizada" ? "ok" : r.status==="pendente" ? "wait" : "err";
     const titulo = { autorizada:"NF-e autorizada", pendente:"Situação incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota não foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;
     const nome = r.tipo==="nfse" ? (r.nNFSe ? `NFS-e nº ${r.nNFSe}` : `DPS nº ${r.numero}`) : `nº ${r.numero}`;
     alvo.replaceChildren(el("div",{class:"result "+cls},
-      el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`),
+      el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`)),
       r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
       r.mensagem ? el("span",{}, r.mensagem) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
@@ -443,9 +514,9 @@ a{color:var(--accent)}
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
-      go.disabled = true; go.textContent = "Enviando ao Emissor Nacional…";
+      go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
       try { const r = await api("/api/nfse/emitir", { tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrarEm($("s-result"), r); carregar(); }
-      catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.textContent="Tentar de novo"; }
+      catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
       el("strong",{}, prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)"), dl,
