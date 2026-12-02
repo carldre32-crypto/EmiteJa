@@ -67,7 +67,11 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
     (d.observacoes ? `<infoCompl><xInfComp>${txt(d.observacoes, 2000)}</xInfComp></infoCompl>` : "") + `</serv>`;
 
   const aliq = d.aliquota ?? emp.aliqIss;
-  const pAliq = opSimpNac !== 1 && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
+  // Alíquota do ISS na DPS (regras E0625 e afins): não optante usa a do município (não informa); MEI não informa;
+  // ME/EPP com ISS apurado pelo Simples (regApTribSN=1) só informa quando o cliente retém o ISS.
+  const retido = Number(d.retencao || 1) !== 1;
+  const informaAliq = opSimpNac === 3 && (retido || Number(emp.regApTribSN || 1) !== 1);
+  const pAliq = informaAliq && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
   const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao || 1)}</tpRetISSQN>${pAliq}</tribMun>`;
   let totTrib;
   if (opSimpNac === 1) totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
