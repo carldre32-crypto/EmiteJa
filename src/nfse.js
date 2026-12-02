@@ -1,4 +1,5 @@
-// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.01.
+// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.01,
+// leiaute da NT SE/CGNFS-e 009 (XSD de 20/10/2026): finNFSe obrigatório e xDescServ no fim de cServ.
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
 import zlib from "node:zlib";
@@ -54,7 +55,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
   const cTribMun = dig(d.cTribMun || emp.cTribMun);
   const cNBS = dig(d.cNBS || emp.cNBS);
   const serv = `<serv><locPrest><cLocPrestacao>${dig(d.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest>` +
-    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ>${tag("cNBS", cNBS)}</cServ>` +
+    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}${tag("cNBS", cNBS)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ></cServ>` +
     (d.observacoes ? `<infoCompl><xInfComp>${txt(d.observacoes, 2000)}</xInfComp></infoCompl>` : "") + `</serv>`;
 
   const aliq = d.aliquota ?? emp.aliqIss;
@@ -68,7 +69,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
 
   const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
-    `<tpEmit>1</tpEmit><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}</infDPS></DPS>`;
+    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}</infDPS></DPS>`;
   return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso };
 }
 

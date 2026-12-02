@@ -134,6 +134,12 @@ td.val{font-family:var(--mono);white-space:nowrap}
 .pill.autorizada{background:var(--good-soft);color:var(--good)} .pill.pendente{background:var(--warn-soft);color:var(--warn)}
 .pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada{text-decoration:line-through}
 .pill.h{background:var(--accent-soft);color:var(--accent)} .pill.p{background:var(--bad-soft);color:var(--prod)}
+.lote-item{background:var(--surface)}
+.lote-item.off{opacity:.6}
+.lote-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lote-topo label.marcar{font-weight:600}
+.lote-prod{display:grid;grid-template-columns:1fr 90px 120px;gap:8px;align-items:end}
+@media (max-width:560px){.lote-prod{grid-template-columns:1fr 1fr}.lote-prod .desc{grid-column:1/-1}}
 .empty{padding:24px;text-align:center;color:var(--muted)}
 a{color:var(--accent)}
 </style>
@@ -181,6 +187,7 @@ a{color:var(--accent)}
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" aria-selected="true" data-p="p-nfse">Serviço (NFS-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-lote">Lote do mês</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas emitidas</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
@@ -266,6 +273,27 @@ a{color:var(--accent)}
     </div>
     <div id="n-confirm"></div>
     <div id="n-result"></div>
+  </section>
+
+  <!-- Lote: copiar as notas de um mês e emitir de novo -->
+  <section class="panel" id="p-lote" hidden>
+    <fieldset>
+      <legend>Emitir de novo as notas de outro mês</legend>
+      <div class="grid">
+        <label><b>Notas emitidas em</b><input id="l-mes" type="month"></label>
+        <label><b>Tipo</b><select id="l-tipo"><option value="">NFS-e e NF-e</option><option value="nfse">Só NFS-e</option><option value="nfe">Só NF-e</option></select></label>
+        <label><b>Competência das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Vazio: avança a da nota copiada (outubro vira novembro).</span></label>
+        <label class="marcar wide"><input type="checkbox" id="l-trocames" checked> Atualizar o mês escrito na descrição e nas observações (ex.: outubro/2026 vira novembro/2026)</label>
+      </div>
+      <div class="row">
+        <button type="button" class="btn primary" id="l-buscar">Buscar notas do mês</button>
+        <label class="btn" for="l-xml">Importar XMLs…</label><input id="l-xml" type="file" accept=".xml,text/xml" multiple hidden>
+        <span id="l-msg" class="hint"></span>
+      </div>
+      <span class="hint">Copia cliente, serviço ou produtos e valores. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
+    </fieldset>
+    <div id="l-lista" style="display:grid;gap:10px"></div>
+    <div id="l-rodape" style="display:grid;gap:10px"></div>
   </section>
 
   <!-- Histórico -->
@@ -366,7 +394,7 @@ a{color:var(--accent)}
 (function(){
   const TOKEN = new URLSearchParams(location.search).get("t") || "";
   const $ = (id) => document.getElementById(id);
-  let tpAmb = 2, estado = null;
+  let tpAmb = 2, estado = null, lote = [], loteRodando = false;
   const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email"];
 
   // ---------- util ----------
@@ -390,6 +418,7 @@ a{color:var(--accent)}
     $("n-go").className = "btn primary" + (t===1 ? " prod" : "");
     $("s-go").className = "btn primary" + (t===1 ? " prod" : "");
     $("n-confirm").replaceChildren(); $("s-confirm").replaceChildren();
+    if(lote.length) renderLote();
   }
   $("env-h").onclick = () => setAmb(2);
   $("env-p").onclick = () => setAmb(1);
@@ -406,7 +435,7 @@ a{color:var(--accent)}
   function fmtCnpj(c){ c = dig(c); return c.length===14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; }
   function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "—") + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""); }
   function limparTelas(){
-    ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma"].forEach(i => $(i).replaceChildren());
+    ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];
     $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";
   }
   async function trocarEmpresa(rota, body){
@@ -659,6 +688,166 @@ a{color:var(--accent)}
       el("label",{}, el("b",{},"Justificativa"), j),
       r.tpAmb===1 ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Quero cancelar esta nota real.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não cancelar"))));
+  }
+
+  // ---------- lote do mês ----------
+  const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+  (function(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); $("l-mes").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"); })();
+  // Troca referências ao mês de origem ("outubro/2026", "10/2026", "out/26", "outubro") pelo mês novo.
+  function trocaMes(t, de, para){
+    if(!t || !de || !para || de===para) return t;
+    const [ay,am] = de.split("-").map(Number), [by,bm] = para.split("-").map(Number);
+    const nA = MESES[am-1], nB = MESES[bm-1];
+    const caso = (o, n) => o===o.toUpperCase() ? n.toUpperCase() : o[0]===o[0].toUpperCase() ? n[0].toUpperCase()+n.slice(1) : n;
+    const nome = nA.replace("ç","[çc]"), abrev = nA.slice(0,3).replace("ç","[çc]");
+    t = t.replace(new RegExp(`(?<![\\p{L}])(${nome})(\\s*(?:/|de|-)\\s*)${ay}(?!\\d)`,"giu"), (m,n,sep) => caso(n,nB)+sep+by);
+    t = t.replace(new RegExp(`(?<![\\p{L}])(${abrev})(\\s*[/.-]\\s*)(${ay}|${ay%100})(?!\\d)`,"giu"), (m,n,sep,a) => caso(n,nB.slice(0,3))+sep+(a.length===2 ? String(by%100).padStart(2,"0") : by));
+    t = t.replace(new RegExp(`(?<![\\d/])0?${am}([/.-])${ay}(?!\\d)`,"g"), (m,sep) => String(bm).padStart(2,"0")+sep+by);
+    t = t.replace(new RegExp(`(?<![\\p{L}])(${nome})(?![\\p{L}])`,"giu"), (m,n) => caso(n,nB));
+    return t;
+  }
+  const nMes = (ym) => { const [a,m] = ym.split("-").map(Number); return a*12 + m - 1; };
+  const ymDe = (n) => Math.floor(n/12) + "-" + String(n%12 + 1).padStart(2,"0");
+  // Avança uma data AAAA-MM-DD em "k" meses, sem passar do fim do mês nem de hoje.
+  function avancar(data, k){
+    const ym = ymDe(nMes(data.slice(0,7)) + k), fim = new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0).getDate();
+    const r = ym + "-" + String(Math.min(Number(data.slice(8,10)) || 1, fim)).padStart(2,"0"), hoje = hojeLocal();
+    return r > hoje ? hoje : r;
+  }
+  function prepararItem(o){
+    const d = JSON.parse(JSON.stringify(o.dados || {}));
+    // Quantos meses entre a nota copiada e hoje: a competência e o texto andam o mesmo tanto.
+    const passo = o.dhEmi ? Math.max(0, nMes(hojeLocal().slice(0,7)) - nMes(o.dhEmi.slice(0,7))) : 0;
+    const base = (o.tipo==="nfse" && d.competencia ? d.competencia : o.dhEmi || hojeLocal()).slice(0,10);
+    if(o.tipo==="nfse") d.competencia = $("l-comp").value || (d.competencia ? avancar(d.competencia, passo) : undefined);
+    const de = base.slice(0,7), para = o.tipo==="nfse" && d.competencia ? d.competencia.slice(0,7) : ymDe(nMes(de) + passo);
+    if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, de, para); d.observacoes = trocaMes(d.observacoes, de, para); }
+    const jaAqui = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
+    return { o, d, sel: !o.erro && !jaAqui.length, res: null };
+  }
+  function carregarLote(lista, origem){
+    const tipo = $("l-tipo").value;
+    lote = lista.filter(o => !tipo || o.tipo===tipo || o.erro).map(prepararItem);
+    const ok = lote.filter(i => !i.o.erro).length;
+    $("l-msg").textContent = ok ? `${ok} nota(s) ${origem}.` : `Nenhuma nota ${origem}.`;
+    renderLote();
+  }
+  $("l-buscar").onclick = async () => {
+    if(loteRodando) return;
+    $("l-msg").textContent = "Buscando…";
+    try { carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }
+    catch(e){ $("l-msg").textContent = e.message; }
+  };
+  $("l-xml").onchange = async () => {
+    if(loteRodando) return;
+    const fs_ = [...$("l-xml").files]; $("l-xml").value = ""; if(!fs_.length) return;
+    $("l-msg").textContent = "Lendo os XMLs…";
+    try { const arquivos = await Promise.all(fs_.map(async f => ({ nome: f.name, xml: await f.text() })));
+      carregarLote(await api("/api/lote/importar", { arquivos }), "lidas dos XMLs"); }
+    catch(e){ $("l-msg").textContent = e.message; }
+  };
+  const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };
+  $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;
+  const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);
+  function campo(label, valor, onv, opts){
+    opts = opts || {};
+    const inp = opts.area ? el("textarea",{}) : el("input",{class: opts.num ? "num" : "", inputmode: opts.num ? "decimal" : undefined});
+    inp.value = valor==null ? "" : (opts.num && typeof valor==="number" ? (opts.dec ? valor.toFixed(opts.dec) : String(valor)).replace(".",",") : valor);
+    inp.oninput = () => { onv(inp.value); rodapeLote(); };
+    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp);
+  }
+  function renderLote(){
+    const box = $("l-lista"); box.replaceChildren();
+    for(const i of lote){
+      const o = i.o, card = el("div",{class:"item lote-item"+(i.sel || i.res ? "" : " off")});
+      if(o.erro){ card.append(el("div",{class:"lote-topo"}, el("strong",{}, o.arquivo || o.numero || "Nota"), el("span",{class:"pill rejeitada"},"não dá para copiar")), el("span",{class:"hint"}, o.erro)); box.append(card); continue; }
+      const chk = el("input",{type:"checkbox"}); chk.checked = i.sel; chk.disabled = !!i.res || loteRodando;
+      chk.onchange = () => { i.sel = chk.checked; card.classList.toggle("off", !i.sel); rodapeLote(); };
+      const copias = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
+      card.append(el("div",{class:"lote-topo"},
+        el("label",{class:"marcar"}, chk, `${o.tipo==="nfse" ? "NFS-e" : "NF-e"} · ${o.cliente || "Cliente não identificado"}`),
+        el("span",{class:"hint"}, `copiada da ${o.numero}${o.dhEmi ? " de " + o.dhEmi.slice(8,10)+"/"+o.dhEmi.slice(5,7)+"/"+o.dhEmi.slice(0,4) : ""}`),
+        o.tpAmb ? el("span",{class:"pill "+(o.tpAmb===1?"p":"h")}, o.tpAmb===1?"real":"teste") : null));
+      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "Já emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."));
+      if(o.aviso) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, o.aviso));
+      const g = el("div",{class:"grid"});
+      if(o.tipo==="nfse"){
+        const ret = el("select",{}, el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);
+        ret.onchange = () => { i.d.retencao = Number(ret.value); };
+        g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true }),
+          campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),
+          el("label",{}, el("b",{},"ISS"), ret),
+          (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };
+            return el("label",{}, el("b",{},"Competência"), c); })(),
+          campo("Informações complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
+      } else {
+        const lista = el("div",{class:"wide", style:"display:grid;gap:8px"});
+        (i.d.itens||[]).forEach(p => lista.append(el("div",{class:"lote-prod"},
+          el("label",{class:"desc"}, el("b",{},"Produto"), el("span",{style:"color:var(--fg)"}, p.descricao + (p.ncm ? " · NCM " + p.ncm : ""))),
+          campo("Qtd.", p.qtd, v => p.qtd = v, { num:true }), campo("Valor unit. (R$)", p.vu, v => p.vu = v, { num:true }))));
+        g.append(lista, campo("Observações na nota", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
+      }
+      if(!i.res) card.append(g);
+      const st = el("div",{}); i.st = st;
+      if(i.res || i.ultimo) mostrarEm(st, i.res || i.ultimo); else if(i.erroEnvio) st.append(el("div",{class:"result err"}, i.erroEnvio));
+      card.append(st);
+      box.append(card);
+    }
+    rodapeLote();
+  }
+  function dadosLote(i){
+    const d = JSON.parse(JSON.stringify(i.d));
+    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; d.retencao = Number(d.retencao || 1); }
+    else d.itens = d.itens.map(p => ({ ...p, qtd: money(p.qtd), vu: money(p.vu) }));
+    return d;
+  }
+  function rodapeLote(){
+    const box = $("l-rodape"); box.replaceChildren();
+    if(!lote.length) return;
+    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro);
+    const total = sel.reduce((t,i) => t + (totalItem(i)||0), 0);
+    const prod = tpAmb===1;
+    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, sel.length ? `Revisar e emitir ${sel.length} nota(s)` : "Nenhuma nota marcada");
+    go.disabled = !sel.length || loteRodando;
+    go.onclick = () => {
+      const chk = el("input",{type:"checkbox"});
+      const ok = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? `Emitir ${sel.length} nota(s) reais` : `Emitir ${sel.length} nota(s) em teste`);
+      if(prod){ ok.disabled = true; chk.onchange = () => ok.disabled = !chk.checked; }
+      const nf = sel.filter(i => i.o.tipo==="nfse").length;
+      ok.onclick = () => emitirLote(sel, prod);
+      box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
+        el("strong",{}, prod ? "Lote em PRODUÇÃO" : "Lote em teste (sem valor fiscal)"),
+        el("dl",{}, ...[["Emitente", nomeEmpresa()],["Notas", `${nf} NFS-e e ${sel.length-nf} NF-e`],["Total", brl(total)],["Numeração", "a próxima de cada tipo, uma depois da outra"]].flatMap(([k,v]) => [el("dt",{},k), el("dd",{},v)])),
+        prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi as notas. Elas têm valor fiscal.") : null,
+        el("div",{class:"row"}, ok, el("button",{type:"button",class:"btn",onclick:rodapeLote},"Voltar e editar"))));
+    };
+    box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));
+  }
+  async function emitirLote(sel, prod){
+    loteRodando = true; renderLote();
+    const info = el("div",{class:"result wait"}, "Emitindo uma nota de cada vez. Não feche o EmiteJá."); $("l-rodape").replaceChildren(info);
+    let feitas = 0, erros = 0, parou = "";
+    for(const i of sel){
+      i.ultimo = null; i.erroEnvio = null;
+      i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando…"));
+      try {
+        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave });
+        mostrarEm(i.st, r); i.ultimo = r;
+        if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;
+        if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situação incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }
+      } catch(e){
+        erros++; i.erroEnvio = e.message; i.st.replaceChildren(el("div",{class:"result err"}, e.message));
+        if(/certificado|empresa selecionada|situação incerta|Confirme/i.test(e.message)){ parou = e.message; break; }
+      }
+    }
+    loteRodando = false; carregar();
+    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro).length;
+    renderLote();
+    $("l-rodape").prepend(el("div",{class:"result "+(erros||parou ? "err" : "ok")},
+      el("strong",{}, `${feitas} nota(s) emitida(s)` + (erros ? `, ${erros} com problema` : "") + "."),
+      parou ? el("span",{}, "Parei: " + parou) : null,
+      resto ? el("span",{}, `${resto} nota(s) continuam marcadas. Corrija e clique em emitir de novo.`) : null));
   }
 
   $("sair").onclick = async () => { try { await api("/api/sair", {}); } catch {} document.body.replaceChildren(el("div",{class:"wrap"}, el("h1",{},"EmiteJá fechado"), el("p",{},"Pode fechar esta aba."))); };

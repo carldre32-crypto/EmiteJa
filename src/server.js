@@ -14,6 +14,7 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { criarStore } from "./store.js";
+import { lerXmlNota } from "./lote.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
@@ -104,7 +105,8 @@ async function emitirNFe(b) {
   const serie = cfg.nfe.serie[tpAmb], numero = cfg.nfe.proximo[tpAmb];
   const nfe = montarNFe(emp, b.dados, { tpAmb, serie, numero });
   const assinada = sefaz.assinar(nfe.xml, "infNFe", cert);
-  const reg = { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, cliente: b.dados.dest.nome, total: nfe.total, status: "pendente" };
+  const reg = { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, cliente: b.dados.dest.nome, total: nfe.total, status: "pendente",
+    dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
   store.salvarXml(reg, "assinada", assinada);
   store.salvarNota(reg);
 
@@ -206,7 +208,8 @@ async function emitirNFSe(b) {
 
   const serie = cfg.nfse.serie[tpAmb], numero = cfg.nfse.proximo[tpAmb];
   const dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero });
-  const reg = { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, status: "pendente" };
+  const reg = { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, status: "pendente",
+    dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
   store.salvarNota(reg);
   let r;
   try {
@@ -258,6 +261,42 @@ async function cancelarNFSe(reg, b) {
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
   store.salvarNota(reg);
   return reg;
+}
+
+// ---------- Lote (copiar notas de um mês para emitir de novo) ----------
+// Dados da nota no formato do formulário: os guardados na emissão ou, nas notas antigas, lidos do XML.
+function dadosDaNota(reg) {
+  if (reg.dados) return { dados: reg.dados };
+  const xml = reg.tipo === "nfse" ? store.lerXml(reg, "dps") || store.lerXml(reg, "nfse") : store.lerXml(reg, "nfe") || store.lerXml(reg, "assinada");
+  if (!xml) return { erro: "Não achei o XML desta nota na pasta dados." };
+  try { const l = lerXmlNota(xml); return { dados: l.dados, aviso: l.aviso }; } catch (e) { return { erro: e.message }; }
+}
+// Para cada nota de origem, as notas já emitidas a partir dela (evita cobrar duas vezes).
+function copiasPorOrigem() {
+  const m = {};
+  for (const n of store.notas()) if (n.origem && ["autorizada", "pendente"].includes(n.status))
+    (m[n.origem] ||= []).push({ tpAmb: n.tpAmb, dhEmi: n.dhEmi, numero: n.tipo === "nfse" ? (n.nNFSe ? "NFS-e " + n.nNFSe : "DPS " + n.numero) : "NF-e " + n.numero });
+  return m;
+}
+function loteOrigem(mes) {
+  if (!/^\d{4}-\d{2}$/.test(mes)) throw usuario("Escolha o mês.");
+  const ja = copiasPorOrigem();
+  return store.notas().filter((n) => n.status === "autorizada" && String(n.dhEmi || "").slice(0, 7) === mes).reverse().map((n) => ({
+    chave: n.chave, tipo: n.tipo || "nfe", tpAmb: n.tpAmb, dhEmi: n.dhEmi, cliente: n.cliente, total: n.total,
+    numero: n.tipo === "nfse" ? (n.nNFSe ? "NFS-e " + n.nNFSe : "DPS " + n.numero) : "NF-e " + n.numero,
+    copias: ja[n.chave] || [], ...dadosDaNota(n),
+  }));
+}
+function loteImportar(b) {
+  const cnpj = dig(store.config().empresa.cnpj);
+  const ja = copiasPorOrigem();
+  return (Array.isArray(b.arquivos) ? b.arquivos : []).slice(0, 500).map((a) => {
+    try {
+      const l = lerXmlNota(a.xml);
+      if (cnpj && l.cnpjEmitente && l.cnpjEmitente !== cnpj) return { arquivo: a.nome, erro: `Este XML é do CNPJ ${l.cnpjEmitente}, não da empresa selecionada.` };
+      return { arquivo: a.nome, ...l, numero: (l.tipo === "nfse" ? "NFS-e " : "NF-e ") + (l.numero || "?"), copias: ja[l.chave] || [] };
+    } catch (e) { return { arquivo: a.nome, erro: e.message }; }
+  });
 }
 
 async function buscarCep(cep) {
@@ -331,6 +370,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
     if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
+    if (req.method === "GET" && url.pathname === "/api/lote/origem") return json(res, 200, loteOrigem(String(url.searchParams.get("mes") || "")));
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
     if (req.method === "GET" && url.pathname.startsWith("/api/cnpj/")) return json(res, 200, await buscarCnpj(url.pathname.slice(10)));
 
@@ -425,6 +465,7 @@ const server = http.createServer(async (req, res) => {
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
         case "/api/nfe/consultar": return json(res, 200, await comTrava(() => consultarNFe(b)));
         case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => cancelarNFe(b)));
+        case "/api/lote/importar": return json(res, 200, loteImportar(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }
     }
