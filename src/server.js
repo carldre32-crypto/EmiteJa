@@ -408,7 +408,8 @@ const server = http.createServer(async (req, res) => {
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:620px;margin:40px auto;padding:0 16px;color:#16244a}button,a.b{font:600 14px system-ui;padding:9px 14px;border-radius:8px;border:1px solid #1b3a86;background:#1b3a86;color:#fff;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 8px 0 0}a.b.s{background:#fff;color:#1b3a86}code{font-size:12px;word-break:break-all}</style></head><body>
 <h2>O governo não entregou o DANFSe agora</h2>
 <p>O EmiteJá só mostra o DANFSe oficial, baixado do Ambiente de Dados Nacional. Motivo: ${esc(motivo)}</p>
-<p><button onclick="location.reload()">Tentar de novo</button><a class="b s" href="${esc(consulta)}" target="_blank" rel="noopener">Abrir na Consulta Pública do governo</a></p>
+<p><button onclick="location.reload()">Tentar de novo</button>${reg.tpAmb === 1 ? `<a class="b s" href="${esc(consulta)}" target="_blank" rel="noopener">Abrir na Consulta Pública do governo</a>` : ""}</p>
+${reg.tpAmb === 2 ? "<p style=\"font-size:13px\">Nota de teste: ela existe só na Produção Restrita, por isso não aparece na Consulta Pública (que é da produção).</p>" : ""}
 <p style="font-size:13px;color:#5b6886">Chave de acesso: <code>${esc(reg.chaveNfse || "-")}</code></p>
 </body></html>`);
       }
