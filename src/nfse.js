@@ -78,7 +78,10 @@ export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {
     `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${Number(cMotivo || 1)}</cMotivo><xMotivo>${txt(xMotivo, 255)}</xMotivo></e101101></infPedReg></pedRegEvento>`;
 }
 
-export const gz64 = (xml) => zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64");
+// O Emissor Nacional exige a declaração UTF-8 no início do XML (erro E1229 sem ela).
+const DECL = '<?xml version="1.0" encoding="UTF-8"?>';
+export const comDeclaracao = (xml) => DECL + String(xml).replace(/^\uFEFF?<\?xml[^>]*\?>/, "");
+export const gz64 = (xml) => zlib.gzipSync(Buffer.from(comDeclaracao(xml), "utf8")).toString("base64");
 export const ungz64 = (b64) => zlib.gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
 
 function req(tpAmb, metodo, caminho, corpo, cert) {
@@ -115,7 +118,7 @@ export function errosSefin(j, texto) {
 }
 
 export async function emitir(tpAmb, dpsXml, cert) {
-  const assinado = assinar(dpsXml, "infDPS", cert, "sha256");
+  const assinado = comDeclaracao(assinar(dpsXml, "infDPS", cert, "sha256"));
   const r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert);
   if ((r.status === 200 || r.status === 201) && r.json && r.json.chaveAcesso) {
     return { autorizada: true, chave: r.json.chaveAcesso, nfseXml: r.json.nfseXmlGZipB64 ? ungz64(r.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r.json.alertas || [] }), assinado };

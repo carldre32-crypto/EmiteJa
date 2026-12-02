@@ -15,10 +15,14 @@
   --font:"Segoe UI", system-ui, -apple-system, sans-serif; --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; --r:12px;
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root{
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;
   --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;
   --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;
+  --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;
+  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
@@ -49,6 +53,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
 .hero .env button{color:#dbe8fb}
 .hero .env button[aria-pressed="true"]{background:#fff;color:var(--navy)}
 .hero .env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}
+.tema{display:inline-flex;align-items:center;gap:6px}
+.tema svg{width:16px;height:16px}
+.buscando{background-image:linear-gradient(90deg,transparent,rgba(103,185,228,.25),transparent);background-size:200% 100%;animation:brilho 1s linear infinite}
+@keyframes brilho{from{background-position:200% 0}to{background-position:-200% 0}}
+.preenchido{animation:destaque 1.2s ease-out}
+@keyframes destaque{from{box-shadow:0 0 0 3px rgba(11,147,192,.45)}to{box-shadow:0 0 0 0 rgba(11,147,192,0)}}
 .hero .btn.small{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
 .hero .btn.small:hover{background:rgba(255,255,255,.12)}
 section.panel:not([hidden]) > *{animation:sobe .45s ease-out both}
@@ -64,7 +74,7 @@ section.panel:not([hidden]) > *:nth-child(4){animation-delay:.18s}
 .btn{transition:transform .15s ease, box-shadow .15s ease, background .15s ease}
 .btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(27,58,134,.15)}
 .btn.primary{background:linear-gradient(135deg,var(--navy),var(--teal));border:0}
-@media (prefers-color-scheme: dark){.btn.primary{color:#fff}}
+.btn.primary{color:#fff}
 fieldset{transition:box-shadow .2s ease, border-color .2s ease}
 fieldset:focus-within{border-color:var(--sky);box-shadow:0 0 0 3px rgba(103,185,228,.18)}
 nav.tabs button{transition:color .2s ease, border-color .2s ease}
@@ -141,6 +151,7 @@ a{color:var(--accent)}
         <button type="button" id="env-h" aria-pressed="true">Homologação (teste)</button>
         <button type="button" id="env-p" class="prod" aria-pressed="false">Produção</button>
       </div>
+      <button type="button" class="btn small tema" id="tema" title="Alternar entre claro, escuro e automático"><span id="tema-txt">Tema: automático</span></button>
       <button type="button" class="btn small" id="sair">Fechar EmiteJá</button>
     </div>
   </div>
@@ -167,7 +178,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>Cliente (tomador)</legend>
       <div class="grid">
-        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" inputmode="numeric"></label>
+        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" inputmode="numeric"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
         <label><b>E-mail</b><input id="s-email" type="email"></label>
         <label><b>Telefone</b><input id="s-fone" class="num"></label>
@@ -205,7 +216,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>Cliente (destinatário)</legend>
       <div class="grid">
-        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" inputmode="numeric"></label>
+        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" inputmode="numeric"><span class="hint">Com CNPJ, nome, endereço e IE vêm sozinhos.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="n-nome"></label>
         <label><b>Inscrição estadual</b><input id="n-ie" class="num" placeholder="vazio se não tiver"></label>
         <label><b>E-mail</b><input id="n-email" type="email"></label>
@@ -272,7 +283,7 @@ a{color:var(--accent)}
       <div class="grid">
         <label class="wide"><b>Razão social</b><input id="e-razao"></label>
         <label><b>Nome fantasia</b><input id="e-fantasia"></label>
-        <label><b>CNPJ</b><input id="e-cnpj" class="num"></label>
+        <label><b>CNPJ</b><input id="e-cnpj" class="num"><span class="hint">Digite e saia do campo: o resto é preenchido.</span></label>
         <label><b>Inscrição estadual</b><input id="e-ie" class="num"></label>
         <label><b>Regime (CRT)</b><select id="e-crt"><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>
         <label><b>CEP</b><input id="e-cep" class="num"></label>
@@ -480,8 +491,9 @@ a{color:var(--accent)}
   function mostrar(r){ mostrarEm($("n-result"), r); }
   function mostrarEm(alvo, r){
     const cls = r.status==="autorizada" ? "ok" : r.status==="pendente" ? "wait" : "err";
-    const titulo = { autorizada:"NF-e autorizada", pendente:"Situação incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota não foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;
+    let titulo = { autorizada:"NF-e autorizada", pendente:"Situação incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota não foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;
     const nome = r.tipo==="nfse" ? (r.nNFSe ? `NFS-e nº ${r.nNFSe}` : `DPS nº ${r.numero}`) : `nº ${r.numero}`;
+    if(r.tipo==="nfse" && r.status==="rejeitada") titulo = "O Emissor Nacional recusou a nota";
     alvo.replaceChildren(el("div",{class:"result "+cls},
       el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`)),
       r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
@@ -490,6 +502,29 @@ a{color:var(--accent)}
       r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
+
+  // ---------- tema ----------
+  const TEMAS = ["auto","light","dark"], NOMES = {auto:"automático", light:"claro", dark:"escuro"};
+  function aplicarTema(t){ if(t==="auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); $("tema-txt").textContent = "Tema: " + NOMES[t]; }
+  let tema = "auto"; try { tema = localStorage.getItem("emiteja:tema") || "auto"; } catch {}
+  aplicarTema(tema);
+  $("tema").onclick = () => { tema = TEMAS[(TEMAS.indexOf(tema)+1) % 3]; aplicarTema(tema); try { localStorage.setItem("emiteja:tema", tema); } catch {} };
+
+  // ---------- preenchimento pelo CNPJ ----------
+  function preencher(mapa){
+    for(const [id, v] of Object.entries(mapa)){ if(v===undefined || v===null || v==="") continue; const e=$(id); if(!e) continue; e.value = v; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }
+  }
+  async function viaCnpj(campo, montar){
+    const c = dig($(campo).value); if(c.length!==14) return;
+    const el0 = $(campo); el0.classList.add("buscando");
+    try { const r = await api("/api/cnpj/"+c); preencher(montar(r)); if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo(campo, "Situação na Receita: "+r.situacao); else alertaCampo(campo, ""); }
+    catch(e){ alertaCampo(campo, e.message); }
+    finally { el0.classList.remove("buscando"); }
+  }
+  function alertaCampo(campo, msg){ const h = $(campo).parentElement.querySelector(".hint"); if(h){ h.dataset.orig = h.dataset.orig || h.textContent; h.textContent = msg || h.dataset.orig; } }
+  $("s-doc").addEventListener("blur", () => viaCnpj("s-doc", r => ({ "s-nome": r.razao, "s-email": r.email, "s-fone": r.fone, "s-cep": r.cep, "s-log": r.logradouro, "s-num": r.numero, "s-comp": r.complemento, "s-bairro": r.bairro, "s-cmun": r.cMun })));
+  $("n-doc").addEventListener("blur", () => viaCnpj("n-doc", r => ({ "n-nome": r.razao, "n-ie": r.ie, "n-email": r.email, "n-cep": r.cep, "n-log": r.logradouro, "n-num": r.numero, "n-comp": r.complemento, "n-bairro": r.bairro, "n-mun": r.municipio, "n-uf": r.uf, "n-cmun": r.cMun })));
+  $("e-cnpj").addEventListener("blur", () => viaCnpj("e-cnpj", r => ({ "e-razao": r.razao, "e-fantasia": r.fantasia, "e-ie": r.ie, "e-cep": r.cep, "e-logradouro": r.logradouro, "e-numero": r.numero, "e-complemento": r.complemento, "e-bairro": r.bairro, "e-fone": r.fone, "e-email": r.email })));
 
   // ---------- NFS-e ----------
   $("s-cep").onblur = async () => {

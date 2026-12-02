@@ -240,6 +240,32 @@ async function buscarCep(cep) {
   return { logradouro: j.logradouro, bairro: j.bairro, municipio: j.localidade, uf: j.uf, cMun: j.ibge };
 }
 
+// Dados públicos do CNPJ (Receita Federal) por serviços gratuitos: CNPJ.ws e, se falhar, BrasilAPI.
+async function buscarCnpj(cnpj) {
+  cnpj = dig(cnpj);
+  if (cnpj.length !== 14) throw usuario("CNPJ inválido.");
+  const pega = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { Accept: "application/json" } }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  try {
+    const j = await pega(`https://publica.cnpj.ws/cnpj/${cnpj}`);
+    const e = j.estabelecimento || {};
+    const uf = e.estado?.sigla || "";
+    const ie = (e.inscricoes_estaduais || []).find((i) => i.ativo && i.estado?.sigla === uf);
+    return { razao: j.razao_social || "", fantasia: e.nome_fantasia || "", cep: e.cep || "",
+      logradouro: [e.tipo_logradouro, e.logradouro].filter(Boolean).join(" "), numero: e.numero || "", complemento: e.complemento || "",
+      bairro: e.bairro || "", municipio: e.cidade?.nome || "", cMun: String(e.cidade?.ibge_id || ""), uf,
+      fone: [e.ddd1, e.telefone1].filter(Boolean).join(""), email: e.email || "", ie: ie ? ie.inscricao_estadual : "",
+      simples: j.simples?.simples === "Sim", situacao: e.situacao_cadastral || "" };
+  } catch {}
+  try {
+    const j = await pega(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+    return { razao: j.razao_social || "", fantasia: j.nome_fantasia || "", cep: j.cep || "",
+      logradouro: [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(" "), numero: j.numero || "", complemento: j.complemento || "",
+      bairro: j.bairro || "", municipio: j.municipio || "", cMun: String(j.codigo_municipio_ibge || ""), uf: j.uf || "",
+      fone: dig(j.ddd_telefone_1), email: j.email || "", ie: "", simples: j.opcao_pelo_simples === true, situacao: j.descricao_situacao_cadastral || "" };
+  } catch {}
+  throw usuario("Não consegui consultar esse CNPJ agora. Preencha à mão.");
+}
+
 // ---------- servidor ----------
 const server = http.createServer(async (req, res) => {
   try {
@@ -274,6 +300,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
     if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
+    if (req.method === "GET" && url.pathname.startsWith("/api/cnpj/")) return json(res, 200, await buscarCnpj(url.pathname.slice(10)));
 
     if (req.method === "POST") {
       const b = await corpo(req);
