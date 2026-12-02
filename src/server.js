@@ -219,9 +219,11 @@ async function emitirNFSe(b) {
     // Recusas que o próprio EmiteJá sabe corrigir: reenvia (no máximo 2 vezes) e guarda o que funcionou.
     // - E1235 citando indDest: o governo mudou onde vai o indDest (leiautes de 20/10 e 24/11/2026); usa o outro.
     // - E0120: a inscrição municipal não pode ir porque o CNC NFS-e do município não tem os dados da empresa.
-    for (let t = 0; t < 2 && !r.autorizada; t++) {
+    // - E0314: o código de tributação municipal (opcional) não está cadastrado para o município (comum na Produção Restrita); vai sem ele.
+    for (let t = 0; t < 3 && !r.autorizada; t++) {
       if (nfse.erroDeLeiaute(r.erros)) opc = { ...opc, leiaute: nfse.LEIAUTES.find((l) => l !== opc.leiaute) };
       else if (r.erros.some((m) => /E0120/.test(m)) && !opc.semIm && dig(emp.im)) opc = { ...opc, semIm: true };
+      else if (r.erros.some((m) => /E0314/.test(m)) && !opc.semCTribMun && dig(b.dados.cTribMun || emp.cTribMun)) opc = { ...opc, semCTribMun: true };
       else break;
       dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
       r = await nfse.emitir(tpAmb, dps.xml, cert);

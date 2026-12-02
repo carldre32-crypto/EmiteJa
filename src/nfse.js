@@ -29,7 +29,7 @@ export const LEIAUTES = ["20261124", "20261020"];
 export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
 export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
 
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false }) {
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -60,7 +60,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   }
 
   const cTribNac = dig(d.cTribNac || emp.cTribNac);
-  const cTribMun = dig(d.cTribMun || emp.cTribMun);
+  const cTribMun = semCTribMun ? "" : dig(d.cTribMun || emp.cTribMun);
   const cNBS = dig(d.cNBS || emp.cNBS);
   const serv = `<serv><locPrest><cLocPrestacao>${dig(d.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest>` +
     `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}${tag("cNBS", cNBS)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ></cServ>` +
