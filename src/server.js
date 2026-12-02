@@ -9,12 +9,13 @@ import UI from "../ui/index.html";
 import CAS_ICP from "../certs/icp-brasil.pem";
 import * as nfse from "./nfse.js";
 import { danfseHtml } from "./danfse.js";
-import { montarNFe, agoraBelem, codigoUF, esc } from "./nfe.js";
+import { montarNFe, agoraBelem, codigoUF, esc, docId } from "./nfe.js";
 import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { criarStore } from "./store.js";
 import { lerXmlNota } from "./lote.js";
+import { textosPdf, lerDanfse } from "./pdfnota.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
@@ -96,7 +97,7 @@ async function emitirNFe(b) {
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
   const cfg = store.config();
   const emp = cfg.empresa;
-  if (dig(emp.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8) && cert.cnpj) {
+  if (docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8) && cert.cnpj) {
     throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   }
   const pend = store.notas().find((n) => n.tipo !== "nfse" && n.status === "pendente" && n.tpAmb === tpAmb);
@@ -179,7 +180,7 @@ async function cancelarNFe(b) {
   const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
   if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
   const cfg = store.config();
-  const r = await sefaz.cancelar(reg.tpAmb, { chave: reg.chave, nProt: reg.nProt, cnpj: dig(cfg.empresa.cnpj), justificativa: esc(just),
+  const r = await sefaz.cancelar(reg.tpAmb, { chave: reg.chave, nProt: reg.nProt, cnpj: docId(cfg.empresa.cnpj), justificativa: esc(just),
     dhEvento: agoraBelem().iso, cOrgao: codigoUF(cfg.empresa.uf || "PA") }, cert);
   if (!r.cancelada) throw usuario(`A SEFAZ recusou o cancelamento: ${r.cStat} ${r.xMotivo}`);
   const ret = (r.resposta.match(/<(?:\w+:)?retEvento[\s\S]*?<\/(?:\w+:)?retEvento>/) || [""])[0].replace(/<(\/?)\w+:/g, "<$1");
@@ -202,7 +203,7 @@ async function emitirNFSe(b) {
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
   const cfg = store.config();
   const emp = cfg.empresa;
-  if (cert.cnpj && dig(emp.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
+  if (cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   const pend = store.notas().find((n) => n.tipo === "nfse" && n.status === "pendente" && n.tpAmb === tpAmb);
   if (pend) throw usuario(`A NFS-e (DPS nº ${pend.numero}) ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
 
@@ -287,16 +288,33 @@ function loteOrigem(mes) {
     copias: ja[n.chave] || [], ...dadosDaNota(n),
   }));
 }
-function loteImportar(b) {
-  const cnpj = dig(store.config().empresa.cnpj);
-  const ja = copiasPorOrigem();
-  return (Array.isArray(b.arquivos) ? b.arquivos : []).slice(0, 500).map((a) => {
+// PDF do DANFSe: com o certificado aberto, baixa o XML oficial pela chave; sem ele, usa o que dá para ler do PDF.
+async function lerPdfNota(a) {
+  const p = lerDanfse(await textosPdf(Buffer.from(String(a.pdfBase64 || ""), "base64")));
+  if (cert && p.chave && (p.tpAmb === 1 || p.tpAmb === 2)) {
     try {
-      const l = lerXmlNota(a.xml);
+      const r = await nfse.consultarNfse(p.tpAmb, p.chave, cert);
+      const l = lerXmlNota(r.nfseXml);
+      return { ...l, aviso: "Dados conferidos: baixei o XML desta nota no Emissor Nacional pela chave do PDF." };
+    } catch (e) { p.revisar.unshift(`não consegui baixar o XML pela chave (${e.message})`); }
+  }
+  const aviso = "Lido do PDF. Confira cliente, descrição e valores antes de emitir" + (p.revisar.length ? ": atenção a " + p.revisar.join("; ") + "." : ".");
+  return { ...p, aviso };
+}
+
+async function loteImportar(b) {
+  const cnpj = docId(store.config().empresa.cnpj);
+  const ja = copiasPorOrigem();
+  const lista = (Array.isArray(b.arquivos) ? b.arquivos : []).slice(0, 300);
+  const saida = [];
+  for (const a of lista) saida.push(await (async () => {
+    try {
+      const l = a.pdfBase64 ? await lerPdfNota(a) : lerXmlNota(a.xml);
       if (cnpj && l.cnpjEmitente && l.cnpjEmitente !== cnpj) return { arquivo: a.nome, erro: `Este XML é do CNPJ ${l.cnpjEmitente}, não da empresa selecionada.` };
       return { arquivo: a.nome, ...l, numero: (l.tipo === "nfse" ? "NFS-e " : "NF-e ") + (l.numero || "?"), copias: ja[l.chave] || [] };
-    } catch (e) { return { arquivo: a.nome, erro: e.message }; }
-  });
+    } catch (e) { return { arquivo: a.nome, erro: e.usuario ? e.message : "Não consegui ler este arquivo (" + e.message + ")." }; }
+  })());
+  return saida;
 }
 
 async function buscarCep(cep) {
@@ -313,8 +331,8 @@ async function buscarCep(cep) {
 
 // Dados públicos do CNPJ (Receita Federal) por serviços gratuitos: CNPJ.ws e, se falhar, BrasilAPI.
 async function buscarCnpj(cnpj) {
-  cnpj = dig(cnpj);
-  if (cnpj.length !== 14) throw usuario("CNPJ inválido.");
+  cnpj = docId(cnpj);
+  if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(cnpj)) throw usuario("CNPJ inválido.");
   const pega = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { Accept: "application/json" } }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
   try {
     const j = await pega(`https://publica.cnpj.ws/cnpj/${cnpj}`);
@@ -383,14 +401,14 @@ const server = http.createServer(async (req, res) => {
           if (!pfx) throw usuario("Escolha o arquivo .pfx do certificado.");
           const novo = sefaz.abrirCertificado(pfx, String(b.senha || ""));
           const cfg = store.config();
-          const cnpjEmp = dig(cfg.empresa.cnpj), cnpjCert = dig(novo.cnpj);
+          const cnpjEmp = docId(cfg.empresa.cnpj), cnpjCert = docId(novo.cnpj);
           if (cnpjEmp && cnpjCert && cnpjEmp.slice(0, 8) !== cnpjCert.slice(0, 8)) {
             throw usuario(`Este certificado é do CNPJ ${novo.cnpj}, mas a empresa selecionada é do CNPJ ${cfg.empresa.cnpj}. Selecione a empresa certa no topo ou crie uma nova.`);
           }
           if (!cnpjEmp && cnpjCert) {
             const outra = store.cnpjEmUso(cnpjCert, store.ativa);
             if (outra) { throw usuario(`Esse CNPJ já está cadastrado como "${outra.nome}". Selecione essa empresa no topo.`); }
-            cfg.empresa = { ...cfg.empresa, cnpj: cnpjCert, razao: cfg.empresa.razao || String(novo.titular || "").replace(/:\d{11,14}$/, "") };
+            cfg.empresa = { ...cfg.empresa, cnpj: cnpjCert, razao: cfg.empresa.razao || String(novo.titular || "").replace(/:[0-9A-Z]{11,14}$/i, "") };
             store.salvarConfig(cfg);
           }
           if (b.pfxBase64) fs.writeFileSync(store.pfxPath, pfx);
@@ -435,7 +453,7 @@ const server = http.createServer(async (req, res) => {
           const cfg = store.config();
           const outra = store.cnpjEmUso(b.empresa?.cnpj, store.ativa);
           if (outra) throw usuario(`Esse CNPJ já está cadastrado como "${outra.nome}". Selecione essa empresa no topo.`);
-          if (cert && cert.cnpj && dig(b.empresa?.cnpj) && dig(b.empresa.cnpj).slice(0, 8) !== dig(cert.cnpj).slice(0, 8))
+          if (cert && cert.cnpj && docId(b.empresa?.cnpj) && docId(b.empresa.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8))
             throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}. Para outra empresa, use "Nova empresa" no topo.`);
           cfg.empresa = { ...cfg.empresa, ...b.empresa };
           if (b.nfe) {
@@ -465,7 +483,7 @@ const server = http.createServer(async (req, res) => {
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
         case "/api/nfe/consultar": return json(res, 200, await comTrava(() => consultarNFe(b)));
         case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => cancelarNFe(b)));
-        case "/api/lote/importar": return json(res, 200, loteImportar(b));
+        case "/api/lote/importar": return json(res, 200, await loteImportar(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }
     }

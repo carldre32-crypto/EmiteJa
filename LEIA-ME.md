@@ -31,7 +31,7 @@ Nenhuma dessas notas tem valor fiscal. Só mude para **Produção** depois que a
 
 ## Lote do mês (repetir as notas do mês passado)
 
-Na aba **Lote do mês**, escolha o mês (vem marcado o mês passado) e clique em **Buscar notas do mês**. O EmiteJá traz as notas autorizadas daquele mês com cliente, serviço ou produtos e valores. Também dá para usar **Importar XMLs…** com notas emitidas em outro sistema (só XML da própria empresa).
+Na aba **Lote do mês**, escolha o mês (vem marcado o mês passado) e clique em **Buscar notas do mês**. O EmiteJá traz as notas autorizadas daquele mês com cliente, serviço ou produtos e valores. Também dá para usar **Importar PDF ou XML…**: aceita o PDF do DANFSe (o da nota do Emissor Nacional) e XMLs de NFS-e ou NF-e, só da própria empresa. Com o certificado aberto, o EmiteJá usa a chave do PDF para baixar o XML oficial da nota; sem ele, lê o PDF e pede para você conferir.
 
 Cada nota nova sai com a data de hoje e o próximo número. A competência da NFS-e anda um mês (outubro vira novembro), e o mês escrito na descrição também é trocado ("outubro/2026" vira "novembro/2026"). Confira, mude o que precisar, desmarque o que não for emitir e clique em **Revisar e emitir**. As notas vão uma de cada vez. Uma nota que já foi repetida aparece desmarcada, para não cobrar duas vezes.
 

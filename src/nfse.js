@@ -3,7 +3,7 @@
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
 import zlib from "node:zlib";
-import { esc, agoraBelem } from "./nfe.js";
+import { esc, agoraBelem, docId, cnpjValido, docValido } from "./nfe.js";
 import { assinar, caList } from "./sefaz.js";
 
 export const SEFIN = {
@@ -18,16 +18,16 @@ const n2 = (v) => Number(v).toFixed(2);
 function erro(msg) { return Object.assign(new Error(msg), { usuario: true }); }
 
 export function idDps({ cLocEmi, cnpj, serie, nDPS }) {
-  return `DPS${String(cLocEmi).padStart(7, "0")}2${dig(cnpj).padStart(14, "0")}${String(serie).padStart(5, "0")}${String(nDPS).padStart(15, "0")}`;
+  return `DPS${String(cLocEmi).padStart(7, "0")}2${docId(cnpj).padStart(14, "0")}${String(serie).padStart(5, "0")}${String(nDPS).padStart(15, "0")}`;
 }
 
 /** emp: config.empresa; d: dados do formulário. Retorna { xml, id, total }. */
 export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
   const faltas = [];
-  if (dig(emp.cnpj).length !== 14) faltas.push("CNPJ da empresa");
+  if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
   if (!dig(d.cTribNac || emp.cTribNac) || dig(d.cTribNac || emp.cTribNac).length !== 6) faltas.push("código de tributação nacional (6 dígitos)");
-  const doc = dig(d.toma?.doc);
-  if (doc && doc.length !== 11 && doc.length !== 14) faltas.push("CPF ou CNPJ do cliente");
+  const doc = docId(d.toma?.doc);
+  if (doc && !docValido(doc)) faltas.push("CPF ou CNPJ do cliente");
   if (doc && !d.toma?.nome) faltas.push("nome do cliente");
   if (!d.descricao || String(d.descricao).trim().length < 3) faltas.push("descrição do serviço");
   if (!(Number(d.valor) > 0)) faltas.push("valor do serviço");
@@ -40,7 +40,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
 
   const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
-  const prest = `<prest><CNPJ>${dig(emp.cnpj)}</CNPJ>${tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
+  const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
   if (doc) {
@@ -67,15 +67,21 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
   else totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
   const valores = `<valores><vServPrest><vServ>${n2(d.valor)}</vServ></vServPrest><trib>${tribMun}${totTrib}</trib></valores>`;
 
+  // Reforma tributária: grupo IBS/CBS (opcional no leiaute atual). Vai quando a nota copiada tinha ou a empresa configurou.
+  const rt = d.ibsCbs || (emp.cstIbsCbs && emp.cClassTrib ? { cst: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp } : null);
+  const ibsCbs = rt && dig(rt.cst).length === 3 && dig(rt.cClassTrib).length === 6
+    ? `<IBSCBS>${dig(rt.cIndOp).length === 6 ? `<cIndOp>${dig(rt.cIndOp)}</cIndOp>` : ""}<indDest>0</indDest><valores><trib><CST>${dig(rt.cst)}</CST><cClassTrib>${dig(rt.cClassTrib)}</cClassTrib></trib></valores></IBSCBS>`
+    : "";
+
   const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
-    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}</infDPS></DPS>`;
+    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
   return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso };
 }
 
 export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {
   return `<pedRegEvento xmlns="${NS}" versao="1.01"><infPedReg Id="PRE${chave}101101"><tpAmb>${tpAmb}</tpAmb>` +
-    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${dig(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
+    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${docId(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
     `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${Number(cMotivo || 1)}</cMotivo><xMotivo>${txt(xMotivo, 255)}</xMotivo></e101101></infPedReg></pedRegEvento>`;
 }
 

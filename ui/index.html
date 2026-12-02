@@ -197,7 +197,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>Cliente (tomador)</legend>
       <div class="grid">
-        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" inputmode="numeric"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
+        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
         <label><b>E-mail</b><input id="s-email" type="email"></label>
         <label><b>Telefone</b><input id="s-fone" class="num"></label>
@@ -235,7 +235,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>Cliente (destinatário)</legend>
       <div class="grid">
-        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" inputmode="numeric"><span class="hint">Com CNPJ, nome, endereço e IE vêm sozinhos.</span></label>
+        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome, endereço e IE vêm sozinhos.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="n-nome"></label>
         <label><b>Inscrição estadual</b><input id="n-ie" class="num" placeholder="vazio se não tiver"></label>
         <label><b>E-mail</b><input id="n-email" type="email"></label>
@@ -287,10 +287,10 @@ a{color:var(--accent)}
       </div>
       <div class="row">
         <button type="button" class="btn primary" id="l-buscar">Buscar notas do mês</button>
-        <label class="btn" for="l-xml">Importar XMLs…</label><input id="l-xml" type="file" accept=".xml,text/xml" multiple hidden>
+        <label class="btn" for="l-xml">Importar PDF ou XML…</label><input id="l-xml" type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple hidden>
         <span id="l-msg" class="hint"></span>
       </div>
-      <span class="hint">Copia cliente, serviço ou produtos e valores. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
+      <span class="hint">Copia cliente, serviço ou produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
     </fieldset>
     <div id="l-lista" style="display:grid;gap:10px"></div>
     <div id="l-rodape" style="display:grid;gap:10px"></div>
@@ -345,6 +345,9 @@ a{color:var(--accent)}
         <label><b>Alíquota ISS (%)</b><input id="e-aliqIss" class="num"><span class="hint">Do anexo do Simples. Obrigatória se o ISS for retido.</span></label>
         <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num" placeholder="opcional"></label>
         <label><b>E-mail da empresa</b><input id="e-email" type="email"></label>
+        <label><b>CST do IBS/CBS</b><input id="e-cstIbsCbs" class="num" placeholder="opcional, ex.: 200"><span class="hint">Reforma tributária. Vazio: a nota sai sem o grupo IBS/CBS.</span></label>
+        <label><b>cClassTrib</b><input id="e-cClassTrib" class="num" placeholder="opcional, ex.: 200052"></label>
+        <label><b>Indicador de operação</b><input id="e-cIndOp" class="num" placeholder="opcional, ex.: 100301"></label>
       </div>
     </fieldset>
     <fieldset>
@@ -395,10 +398,11 @@ a{color:var(--accent)}
   const TOKEN = new URLSearchParams(location.search).get("t") || "";
   const $ = (id) => document.getElementById(id);
   let tpAmb = 2, estado = null, lote = [], loteRodando = false;
-  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email"];
+  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp"];
 
   // ---------- util ----------
   const dig = (s) => String(s||"").replace(/\D/g,"");
+  const udoc = (s) => String(s||"").toUpperCase().replace(/[^0-9A-Z]/g,""); // CPF/CNPJ, inclusive o CNPJ alfanumérico
   const money = (s) => { s = String(s||"").trim(); if(!s) return NaN; if(s.includes(",")) s = s.replace(/\./g,"").replace(",","."); return Math.round(parseFloat(s)*10000)/10000; };
   const brl = (n) => isFinite(n) ? Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "R$ —";
   function el(tag, attrs, ...kids){ const e = document.createElement(tag); for(const [k,v] of Object.entries(attrs||{})){ if(k==="class") e.className=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v);} for(const k of kids){ if(k==null) continue; e.append(k.nodeType? k : document.createTextNode(String(k))); } return e; }
@@ -432,7 +436,7 @@ a{color:var(--accent)}
 
   // ---------- estado ----------
   function aviso(cls, t, s){ const b=$("aviso"); b.className="banner "+cls; b.replaceChildren(el("strong",{},t), s?el("span",{},s):null); }
-  function fmtCnpj(c){ c = dig(c); return c.length===14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; }
+  function fmtCnpj(c){ c = udoc(c); return c.length===14 ? c.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; }
   function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "—") + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""); }
   function limparTelas(){
     ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];
@@ -467,7 +471,7 @@ a{color:var(--accent)}
     $("c-esquecer").hidden = !c.lembrada;
     if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva…"); $("c-status").textContent = "Abrindo…"; setTimeout(carregar, 800); return; }
     $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
-    if(!dig(emp.cnpj)) aviso("warn","Comece pela Configuração.","Envie o certificado A1 e preencha os dados da empresa uma vez.");
+    if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configuração.","Envie o certificado A1 e preencha os dados da empresa uma vez.");
     else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configuração, clique em Abrir certificado.");
     else if(estado.pendentes.length) aviso("warn","Há nota com situação incerta.","Abra Notas emitidas e clique em Consultar.");
     else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologação para testar."); }
@@ -511,7 +515,7 @@ a{color:var(--accent)}
   $("e-save").onclick = async () => {
     const empresa = {};
     CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
-    empresa.crt = Number(empresa.crt); empresa.cnpj = dig(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
+    empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
       await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
         nfse: { serie: {1: $("y-s1").value, 2: $("y-s2").value}, proximo: {1: $("y-p1").value, 2: $("y-p2").value} } });
@@ -548,7 +552,7 @@ a{color:var(--accent)}
   // ---------- emissão ----------
   function dados(){
     return {
-      dest: { doc: dig($("n-doc").value), nome: $("n-nome").value.trim(), ie: dig($("n-ie").value), email: $("n-email").value.trim(),
+      dest: { doc: udoc($("n-doc").value), nome: $("n-nome").value.trim(), ie: dig($("n-ie").value), email: $("n-email").value.trim(),
         cep: dig($("n-cep").value), logradouro: $("n-log").value.trim(), numero: $("n-num").value.trim(), complemento: $("n-comp").value.trim(),
         bairro: $("n-bairro").value.trim(), municipio: $("n-mun").value.trim(), uf: $("n-uf").value.trim().toUpperCase(), cMun: dig($("n-cmun").value) },
       itens: itens().map(i => ({ ...i, ncm: dig(i.ncm), qtd: money(i.qtd), vu: money(i.vu) })),
@@ -605,7 +609,7 @@ a{color:var(--accent)}
     for(const [id, v] of Object.entries(mapa)){ if(v===undefined || v===null || v==="") continue; const e=$(id); if(!e) continue; e.value = v; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }
   }
   async function viaCnpj(campo, montar){
-    const c = dig($(campo).value); if(c.length!==14) return;
+    const c = udoc($(campo).value); if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;
     const el0 = $(campo); el0.classList.add("buscando");
     try { const r = await api("/api/cnpj/"+c); preencher(montar(r)); if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo(campo, "Situação na Receita: "+r.situacao); else alertaCampo(campo, ""); }
     catch(e){ alertaCampo(campo, e.message); }
@@ -624,7 +628,7 @@ a{color:var(--accent)}
     catch(e){ $("s-cmun").placeholder = e.message; }
   };
   function dadosNfse(){
-    return { toma: { doc: dig($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),
+    return { toma: { doc: udoc($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),
         cep: dig($("s-cep").value), logradouro: $("s-log").value.trim(), numero: $("s-num").value.trim(), complemento: $("s-comp").value.trim(),
         bairro: $("s-bairro").value.trim(), cMun: dig($("s-cmun").value) },
       descricao: $("s-desc").value.trim(), valor: money($("s-valor").value), cTribNac: dig($("s-ctn").value),
@@ -694,18 +698,21 @@ a{color:var(--accent)}
   const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
   (function(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); $("l-mes").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"); })();
-  // Troca referências ao mês de origem ("outubro/2026", "10/2026", "out/26", "outubro") pelo mês novo.
-  function trocaMes(t, de, para){
-    if(!t || !de || !para || de===para) return t;
-    const [ay,am] = de.split("-").map(Number), [by,bm] = para.split("-").map(Number);
-    const nA = MESES[am-1], nB = MESES[bm-1];
+  // Avança "passo" meses toda referência a mês escrita no texto: "outubro/2026", "outubro de 2026", "10/2026", "out/26" e "outubro" sozinho.
+  function trocaMes(t, passo){
+    if(!t || !passo) return t;
     const caso = (o, n) => o===o.toUpperCase() ? n.toUpperCase() : o[0]===o[0].toUpperCase() ? n[0].toUpperCase()+n.slice(1) : n;
-    const nome = nA.replace("ç","[çc]"), abrev = nA.slice(0,3).replace("ç","[çc]");
-    t = t.replace(new RegExp(`(?<![\\p{L}])(${nome})(\\s*(?:/|de|-)\\s*)${ay}(?!\\d)`,"giu"), (m,n,sep) => caso(n,nB)+sep+by);
-    t = t.replace(new RegExp(`(?<![\\p{L}])(${abrev})(\\s*[/.-]\\s*)(${ay}|${ay%100})(?!\\d)`,"giu"), (m,n,sep,a) => caso(n,nB.slice(0,3))+sep+(a.length===2 ? String(by%100).padStart(2,"0") : by));
-    t = t.replace(new RegExp(`(?<![\\d/])0?${am}([/.-])${ay}(?!\\d)`,"g"), (m,sep) => String(bm).padStart(2,"0")+sep+by);
-    t = t.replace(new RegExp(`(?<![\\p{L}])(${nome})(?![\\p{L}])`,"giu"), (m,n) => caso(n,nB));
-    return t;
+    const sem = (x) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    const idx = (nome) => MESES.findIndex(m => nome.length===3 ? sem(m).startsWith(sem(nome)) : sem(m)===sem(nome));
+    const mais = (m, a) => { const n = a*12 + m + passo; return [n%12, Math.floor(n/12)]; };
+    const nomes = MESES.map(m => m.replace("ç","[çc]")).join("|"), abrevs = MESES.map(m => m.slice(0,3).replace("ç","[çc]")).join("|");
+    const usados = []; // o que já foi trocado fica guardado, para não trocar duas vezes
+    const guarda = (x) => { usados.push(x); return "\u0000" + (usados.length-1) + "\u0001"; };
+    t = t.replace(new RegExp(`(?<![\\p{L}])(${nomes})(\\s*(?:/|de|-)\\s*)(\\d{4})(?!\\d)`,"giu"), (m,n,sep,a) => { const [nm,na] = mais(idx(n), Number(a)); return guarda(caso(n, MESES[nm]) + sep + na); });
+    t = t.replace(new RegExp(`(?<![\\p{L}])(${abrevs})(\\s*[/.-]\\s*)(\\d{4}|\\d{2})(?!\\d)`,"giu"), (m,n,sep,a) => { const y = a.length===2 ? 2000+Number(a) : Number(a); const [nm,na] = mais(idx(n), y); return guarda(caso(n, MESES[nm].slice(0,3)) + sep + (a.length===2 ? String(na%100).padStart(2,"0") : na)); });
+    t = t.replace(/(?<![\d/])(0?[1-9]|1[0-2])([/.-])(20\d{2})(?!\d)/g, (m,mm,sep,a) => { const [nm,na] = mais(Number(mm)-1, Number(a)); return guarda(String(nm+1).padStart(2,"0") + sep + na); });
+    t = t.replace(new RegExp(`(?<![\\p{L}])(${nomes})(?![\\p{L}])`,"giu"), (m,n) => guarda(caso(n, MESES[mais(idx(n), 2000)[0]])));
+    return t.replace(/\u0000(\d+)\u0001/g, (m,k) => usados[Number(k)]);
   }
   const nMes = (ym) => { const [a,m] = ym.split("-").map(Number); return a*12 + m - 1; };
   const ymDe = (n) => Math.floor(n/12) + "-" + String(n%12 + 1).padStart(2,"0");
@@ -719,10 +726,8 @@ a{color:var(--accent)}
     const d = JSON.parse(JSON.stringify(o.dados || {}));
     // Quantos meses entre a nota copiada e hoje: a competência e o texto andam o mesmo tanto.
     const passo = o.dhEmi ? Math.max(0, nMes(hojeLocal().slice(0,7)) - nMes(o.dhEmi.slice(0,7))) : 0;
-    const base = (o.tipo==="nfse" && d.competencia ? d.competencia : o.dhEmi || hojeLocal()).slice(0,10);
     if(o.tipo==="nfse") d.competencia = $("l-comp").value || (d.competencia ? avancar(d.competencia, passo) : undefined);
-    const de = base.slice(0,7), para = o.tipo==="nfse" && d.competencia ? d.competencia.slice(0,7) : ymDe(nMes(de) + passo);
-    if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, de, para); d.observacoes = trocaMes(d.observacoes, de, para); }
+    if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, passo); d.observacoes = trocaMes(d.observacoes, passo); }
     const jaAqui = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
     return { o, d, sel: !o.erro && !jaAqui.length, res: null };
   }
@@ -742,9 +747,10 @@ a{color:var(--accent)}
   $("l-xml").onchange = async () => {
     if(loteRodando) return;
     const fs_ = [...$("l-xml").files]; $("l-xml").value = ""; if(!fs_.length) return;
-    $("l-msg").textContent = "Lendo os XMLs…";
-    try { const arquivos = await Promise.all(fs_.map(async f => ({ nome: f.name, xml: await f.text() })));
-      carregarLote(await api("/api/lote/importar", { arquivos }), "lidas dos XMLs"); }
+    $("l-msg").textContent = "Lendo os arquivos…";
+    const b64 = async (f) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for(let i=0;i<u.length;i+=32768) s += String.fromCharCode.apply(null, u.subarray(i, i+32768)); return btoa(s); };
+    try { const arquivos = await Promise.all(fs_.map(async f => /\.pdf$/i.test(f.name) || f.type==="application/pdf" ? { nome: f.name, pdfBase64: await b64(f) } : { nome: f.name, xml: await f.text() }));
+      carregarLote(await api("/api/lote/importar", { arquivos }), "lidas dos arquivos"); }
     catch(e){ $("l-msg").textContent = e.message; }
   };
   const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };

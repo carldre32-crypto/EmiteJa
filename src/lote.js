@@ -2,7 +2,7 @@
 // e devolve os dados no mesmo formato do formulário, para emitir de novo neste mês.
 
 const unesc = (s) => String(s ?? "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
-const dig = (s) => String(s ?? "").replace(/\D/g, "");
+import { docId } from "./nfe.js";
 
 /** Conteúdo de todas as tags <nome> (com ou sem prefixo de namespace). */
 function blocos(xml, nome) {
@@ -21,7 +21,7 @@ function lerNfse(xml) {
   const serv = bloco(inf, "serv");
   const cServ = bloco(serv, "cServ");
   const tribMun = bloco(bloco(inf, "valores"), "tribMun");
-  const chaveNfse = (String(xml).match(/<infNFSe[^>]*Id="NFS([0-9]{50})"/) || [])[1];
+  const chaveNfse = (String(xml).match(/<infNFSe[^>]*Id="NFS([0-9A-Z]{50})"/) || [])[1];
   const dados = {
     toma: t ? {
       doc: v(t, "CNPJ") || v(t, "CPF"), nome: v(t, "xNome"), email: v(t, "email"), fone: v(t, "fone"),
@@ -34,9 +34,11 @@ function lerNfse(xml) {
     cLocPrestacao: v(bloco(serv, "locPrest"), "cLocPrestacao") || undefined,
     competencia: v(inf, "dCompet") || undefined, observacoes: v(bloco(serv, "infoCompl"), "xInfComp"),
   };
+  const ibs = bloco(inf, "IBSCBS"), tribIbs = bloco(bloco(ibs, "valores"), "trib");
+  if (v(tribIbs, "CST") && v(tribIbs, "cClassTrib")) dados.ibsCbs = { cst: v(tribIbs, "CST"), cClassTrib: v(tribIbs, "cClassTrib"), cIndOp: v(ibs, "cIndOp") };
   return {
-    tipo: "nfse", cnpjEmitente: dig(v(prest, "CNPJ")), dhEmi: v(inf, "dhEmi"),
-    chave: (String(xml).match(/<infDPS[^>]*Id="(DPS[0-9]{42})"/) || [])[1] || chaveNfse,
+    tipo: "nfse", cnpjEmitente: docId(v(prest, "CNPJ")), dhEmi: v(inf, "dhEmi"),
+    chave: (String(xml).match(/<infDPS[^>]*Id="(DPS[0-9A-Z]{42})"/) || [])[1] || chaveNfse,
     numero: v(xml, "nNFSe") || v(inf, "nDPS"), tpAmb: Number(v(inf, "tpAmb")) || undefined,
     cliente: dados.toma.nome || "Não identificado", total: dados.valor, dados,
   };
@@ -62,8 +64,8 @@ function lerNfe(xml) {
   };
   const homolog = /SEM VALOR FISCAL/i.test(dados.dest.nome);
   return {
-    tipo: "nfe", cnpjEmitente: dig(v(bloco(inf, "emit"), "CNPJ")), dhEmi: v(ide, "dhEmi"),
-    chave: (String(xml).match(/<infNFe[^>]*Id="NFe([0-9]{44})"/) || [])[1], numero: v(ide, "nNF"), tpAmb: Number(v(ide, "tpAmb")) || undefined,
+    tipo: "nfe", cnpjEmitente: docId(v(bloco(inf, "emit"), "CNPJ")), dhEmi: v(ide, "dhEmi"),
+    chave: (String(xml).match(/<infNFe[^>]*Id="NFe([0-9A-Z]{44})"/) || [])[1], numero: v(ide, "nNF"), tpAmb: Number(v(ide, "tpAmb")) || undefined,
     cliente: dados.dest.nome, total: Number(v(bloco(inf, "ICMSTot"), "vNF")) || undefined, dados,
     aviso: homolog ? "Nota de homologação: o nome do cliente no XML é o texto de teste. Confira o nome antes de emitir." : undefined,
   };

@@ -9,6 +9,15 @@ export function esc(s) {
 // Texto livre: tira quebras de linha e espaços duplos, que a SEFAZ rejeita.
 const txt = (s, max = 60) => esc(String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max));
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
+// CPF ou CNPJ só com letras e números: o CNPJ alfanumérico (a partir de 07/2026) tem letras nas 12 primeiras posições.
+export const docId = (s) => String(s ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+// Dígitos verificadores do CNPJ (o mesmo cálculo serve para o alfanumérico: cada caractere vale código ASCII - 48).
+function dvCnpj(base) {
+  const calc = (s) => { let t = 0, p = s.length - 7; for (const ch of s) { t += (ch.charCodeAt(0) - 48) * p; p = p === 2 ? 9 : p - 1; } const r = t % 11; return r < 2 ? 0 : 11 - r; };
+  const d1 = calc(base); return `${d1}${calc(base + d1)}`;
+}
+export const cnpjValido = (s) => { const d = docId(s); return /^[0-9A-Z]{12}[0-9]{2}$/.test(d) && dvCnpj(d.slice(0, 12)) === d.slice(12); };
+export const docValido = (s) => { const d = docId(s); return /^[0-9]{11}$/.test(d) || cnpjValido(d); };
 const n2 = (v) => Number(v).toFixed(2);
 const n4 = (v) => Number(v).toFixed(4);
 const r2 = (v) => Math.round(Number(v) * 100) / 100;
@@ -23,7 +32,7 @@ export function codigoUF(uf) {
 export function dvChave(chave43) {
   let peso = 2, soma = 0;
   for (let i = chave43.length - 1; i >= 0; i--) {
-    soma += Number(chave43[i]) * peso;
+    soma += (chave43.charCodeAt(i) - 48) * peso; // letras do CNPJ alfanumérico valem código ASCII - 48
     peso = peso === 9 ? 2 : peso + 1;
   }
   const resto = soma % 11;
@@ -46,12 +55,11 @@ function erro(msg) { const e = new Error(msg); e.usuario = true; return e; }
 
 function validar(emp, d) {
   const faltas = [];
-  if (dig(emp.cnpj).length !== 14) faltas.push("CNPJ da empresa");
+  if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
   if (!dig(emp.ie)) faltas.push("inscrição estadual da empresa");
   if (!emp.razao) faltas.push("razão social da empresa");
   for (const k of ["logradouro", "numero", "bairro", "cep"]) if (!emp[k]) faltas.push(`${k} da empresa`);
-  const doc = dig(d.dest?.doc);
-  if (doc.length !== 11 && doc.length !== 14) faltas.push("CPF ou CNPJ do cliente");
+  if (!docValido(d.dest?.doc)) faltas.push("CPF ou CNPJ do cliente");
   if (!d.dest?.nome) faltas.push("nome do cliente");
   for (const k of ["logradouro", "numero", "bairro", "municipio", "uf"]) if (!d.dest?.[k]) faltas.push(`${k} do cliente`);
   if (dig(d.dest?.cMun).length !== 7) faltas.push("código IBGE do município do cliente (preencha o CEP)");
@@ -101,7 +109,7 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
   validar(emp, d);
   const t = agoraBelem(agora);
   const cUF = codigoUF(emp.uf || "PA");
-  const cnpj = dig(emp.cnpj);
+  const cnpj = docId(emp.cnpj);
   const crt = Number(emp.crt || 1);
   const cNF = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
   const ser = String(serie).padStart(3, "0");
@@ -112,7 +120,7 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
 
   const ufDest = String(d.dest.uf).toUpperCase();
   const fora = ufDest !== String(emp.uf || "PA").toUpperCase();
-  const doc = dig(d.dest.doc);
+  const doc = docId(d.dest.doc);
   const ieDest = dig(d.dest.ie);
   const indIEDest = ieDest ? 1 : 9;
   const indFinal = d.consumidorFinal ?? (ieDest ? 0 : 1);
