@@ -27,6 +27,7 @@ const TOKEN = crypto.randomBytes(24).toString("hex");
 // Certificados abertos ficam só na memória enquanto o programa está aberto, um por empresa.
 const certs = new Map();
 let cert = null; // certificado da empresa selecionada
+let adnFalhou = 0; // última falha ao baixar o DANFSe oficial
 let ocupado = 0; // envios em andamento: não deixa trocar de empresa no meio
 const trocarCert = () => { cert = certs.get(store.ativa) || null; };
 trocarCert();
@@ -396,10 +397,12 @@ const server = http.createServer(async (req, res) => {
       if (reg.tipo === "nfse" && reg.chaveNfse) {
         const nome = opts.cancelada ? "danfse-cancelada" : "danfse";
         let pdf = store.lerPdf(reg, nome);
-        if (!pdf && cert) {
+        // A API de PDF do governo anda fora do ar (há relato de suspensão pela NT 008/2026): depois de uma falha, espera 1 hora para tentar de novo.
+        if (!pdf && cert && Date.now() - adnFalhou > 3600e3) {
           try { pdf = await nfse.baixarDanfse(reg.tpAmb, reg.chaveNfse, cert); store.salvarPdf(reg, nome, pdf); }
-          catch (e) { opts.aviso = `Não consegui baixar o DANFSe oficial (${e.message}). Esta é a versão montada pelo EmiteJá no mesmo leiaute; tente de novo mais tarde.`; }
-        } else if (!pdf) opts.aviso = "Abra o certificado para baixar o DANFSe oficial. Esta é a versão montada pelo EmiteJá no mesmo leiaute.";
+          catch (e) { adnFalhou = Date.now(); console.error("DANFSe oficial indisponível:", e.message); }
+        }
+        if (!pdf) opts.aviso = "DANFSe montado pelo EmiteJá no leiaute oficial, com os dados do XML autorizado. Para PDF, use Imprimir e escolha Salvar como PDF.";
         if (pdf) { res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="DANFSe-${reg.nNFSe || reg.numero}.pdf"` }); return res.end(pdf); }
       }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
