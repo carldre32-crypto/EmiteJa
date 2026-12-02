@@ -29,7 +29,7 @@ export const LEIAUTES = ["20261124", "20261020"];
 export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
 export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
 
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb) }) {
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -48,7 +48,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
 
   const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
-  const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
+  const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
   if (doc) {
@@ -84,7 +84,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
     `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
-  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute };
+  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm };
 }
 
 export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {

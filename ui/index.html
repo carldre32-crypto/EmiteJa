@@ -338,7 +338,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>NFS-e (Emissor Nacional)</legend>
       <div class="grid">
-        <label><b>Inscrição municipal</b><input id="e-im" class="num"><span class="hint">Deixe vazio se o Emissor Nacional recusar.</span></label>
+        <label><b>Inscrição municipal</b><input id="e-im" class="num"><span class="hint" id="e-im-hint">Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJá passa a emitir sem ela.</span></label>
         <label><b>Cód. tributação nacional</b><input id="e-cTribNac" class="num" placeholder="6 dígitos"></label>
         <label><b>Cód. tributação municipal</b><input id="e-cTribMun" class="num" placeholder="opcional"></label>
         <label><b>Código NBS</b><input id="e-cNBS" class="num" placeholder="opcional"></label>
@@ -460,6 +460,7 @@ a{color:var(--accent)}
     sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : " (certificado fechado)"))));
     sel.value = estado.ativa;
     CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });
+    $("e-im-hint").textContent = emp.imNaDps === false ? "Não vai na NFS-e: o Emissor Nacional recusou a IM (E0120). Mude o número aqui para tentar de novo com ela." : "Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJá passa a emitir sem ela.";
     $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
@@ -592,6 +593,9 @@ a{color:var(--accent)}
       el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`)),
       r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
       r.mensagem ? el("span",{}, r.mensagem) : null,
+      r.tpAmb ? el("span",{class:"hint"}, "Enviada para: " + (r.tipo==="nfse"
+        ? (r.tpAmb===1 ? "Emissor Nacional, PRODUÇÃO (nota real) · sefin.nfse.gov.br" : "Emissor Nacional, Produção Restrita (teste, sem valor fiscal) · sefin.producaorestrita.nfse.gov.br")
+        : (r.tpAmb===1 ? "SEFAZ, PRODUÇÃO (nota real)" : "SEFAZ, homologação (teste, sem valor fiscal)"))) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
       r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
   }
@@ -763,6 +767,12 @@ a{color:var(--accent)}
     inp.oninput = () => { onv(inp.value); rodapeLote(); };
     return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp);
   }
+  // Bloco com o resto dos dados da nota, tudo editável. Abre sozinho quando a nota veio de PDF ou tem aviso.
+  function maisCampos(o, titulo, ...campos){
+    const det = el("details",{class:"wide"}, el("summary",{style:"cursor:pointer;font-weight:600;color:var(--accent)"}, "Editar " + titulo.toLowerCase()), el("div",{class:"grid", style:"margin-top:10px"}, ...campos));
+    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length)) det.open = true;
+    return det;
+  }
   function renderLote(){
     const box = $("l-lista"); box.replaceChildren();
     for(const i of lote){
@@ -787,12 +797,29 @@ a{color:var(--accent)}
           (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };
             return el("label",{}, el("b",{},"Competência"), c); })(),
           campo("Informações complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
+        const t = i.d.toma = i.d.toma || {};
+        g.append(maisCampos(o, "Cliente, endereço e códigos do serviço",
+          campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou razão social", t.nome, v => t.nome = v, { cls:"wide" }),
+          campo("E-mail", t.email, v => t.email = v), campo("Telefone", t.fone, v => t.fone = v),
+          campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),
+          campo("Número", t.numero, v => t.numero = v), campo("Complemento", t.complemento, v => t.complemento = v),
+          campo("Bairro", t.bairro, v => t.bairro = v), campo("Código IBGE da cidade", t.cMun, v => t.cMun = v),
+          campo("Cód. tributação nacional", i.d.cTribNac, v => i.d.cTribNac = v), campo("Cód. tributação municipal", i.d.cTribMun, v => i.d.cTribMun = v),
+          campo("Código NBS", i.d.cNBS, v => i.d.cNBS = v), campo("Alíquota ISS (%)", i.d.aliquota, v => i.d.aliquota = v, { num:true })));
       } else {
         const lista = el("div",{class:"wide", style:"display:grid;gap:8px"});
-        (i.d.itens||[]).forEach(p => lista.append(el("div",{class:"lote-prod"},
-          el("label",{class:"desc"}, el("b",{},"Produto"), el("span",{style:"color:var(--fg)"}, p.descricao + (p.ncm ? " · NCM " + p.ncm : ""))),
-          campo("Qtd.", p.qtd, v => p.qtd = v, { num:true }), campo("Valor unit. (R$)", p.vu, v => p.vu = v, { num:true }))));
-        g.append(lista, campo("Observações na nota", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
+        (i.d.itens||[]).forEach(p => lista.append(el("div",{class:"item"}, el("div",{class:"grid"},
+          campo("Produto", p.descricao, v => p.descricao = v, { cls:"wide" }), campo("NCM", p.ncm, v => p.ncm = v), campo("Unidade", p.unidade, v => p.unidade = v),
+          campo("Qtd.", p.qtd, v => p.qtd = v, { num:true }), campo("Valor unit. (R$)", p.vu, v => p.vu = v, { num:true })))));
+        const t = i.d.dest = i.d.dest || {};
+        g.append(lista, campo("Observações na nota", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }),
+          maisCampos(o, "Cliente e endereço",
+            campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou razão social", t.nome, v => t.nome = v, { cls:"wide" }),
+            campo("Inscrição estadual", t.ie, v => t.ie = v), campo("E-mail", t.email, v => t.email = v),
+            campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),
+            campo("Número", t.numero, v => t.numero = v), campo("Complemento", t.complemento, v => t.complemento = v),
+            campo("Bairro", t.bairro, v => t.bairro = v), campo("Município", t.municipio, v => t.municipio = v),
+            campo("UF", t.uf, v => t.uf = v), campo("Código IBGE da cidade", t.cMun, v => t.cMun = v)));
       }
       if(!i.res) card.append(g);
       const st = el("div",{}); i.st = st;
@@ -804,8 +831,10 @@ a{color:var(--accent)}
   }
   function dadosLote(i){
     const d = JSON.parse(JSON.stringify(i.d));
-    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; d.retencao = Number(d.retencao || 1); }
-    else d.itens = d.itens.map(p => ({ ...p, qtd: money(p.qtd), vu: money(p.vu) }));
+    const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });
+    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; d.retencao = Number(d.retencao || 1); limpa(d.toma);
+      d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }
+    else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }
     return d;
   }
   function rodapeLote(){
