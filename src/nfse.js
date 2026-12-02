@@ -41,13 +41,14 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   if (!(Number(d.valor) > 0)) faltas.push("valor do serviço");
   if (Number(d.retencao) === 2 && !(Number(d.aliquota ?? emp.aliqIss) > 0)) faltas.push("alíquota do ISS (obrigatória quando o ISS é retido)");
   if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
+  if (Number(d.retencao) === 2 && Number(d.aliquota ?? emp.aliqIss) < 1.8) throw erro("Com ISS retido, a alíquota mínima é 1,8% (regra E0621 do Emissor Nacional).");
 
   const t = agoraBelem(agora);
   const cLocEmi = dig(emp.cMun || "1501402");
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
 
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
@@ -74,9 +75,11 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const pAliq = informaAliq && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
   const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao || 1)}</tpRetISSQN>${pAliq}</tribMun>`;
   let totTrib;
-  if (opSimpNac === 1) totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
-  else if (Number(emp.pTotTribSN) > 0) totTrib = `<totTrib><pTotTribSN>${n2(emp.pTotTribSN)}</pTotTribSN></totTrib>`;
-  else totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
+  // Tributos aproximados (Lei 12.741), regras E0710/E0712/E0713: ME/EPP usa pTotTribSN (indTotTrib proibido);
+  // MEI usa indTotTrib (pTotTribSN proibido); não optante usa percentuais (indTotTrib e pTotTribSN proibidos).
+  if (opSimpNac === 3) totTrib = `<totTrib><pTotTribSN>${n2(Number(emp.pTotTribSN) > 0 ? emp.pTotTribSN : 0)}</pTotTribSN></totTrib>`;
+  else if (opSimpNac === 2) totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
+  else totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
   const valores = `<valores><vServPrest><vServ>${n2(d.valor)}</vServ></vServPrest><trib>${tribMun}${totTrib}</trib></valores>`;
 
   // Reforma tributária: grupo IBS/CBS (opcional no leiaute atual). Vai quando a nota copiada tinha ou a empresa configurou.
