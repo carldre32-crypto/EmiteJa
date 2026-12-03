@@ -473,6 +473,28 @@ a{color:var(--accent)}
       <div class="row"><button type="button" class="btn danger" id="x-excluir">Excluir esta empresa</button></div>
       <div id="x-confirma"></div>
     </fieldset>
+    <fieldset>
+      <legend>Backup (todas as empresas)</legend>
+      <span class="hint">Copia a pasta de dados para outro lugar (outro disco, pendrive ou pasta sincronizada com a nuvem). Só copia o que é novo, nunca apaga nada no destino e confere cada XML copiado pelo SHA-256.</span>
+      <div class="grid">
+        <label><b>Pasta de destino</b><input id="b-dest" placeholder="ex.: D:\Backups ou \\servidor2\backup"></label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b-auto" checked> Fazer sozinho uma vez por dia, ao abrir o EmiteJá</label>
+      </div>
+      <div class="row"><button type="button" class="btn" id="b-salvar">Salvar destino</button><button type="button" class="btn primary" id="b-fazer">Fazer backup agora</button></div>
+      <div id="b-msg" class="hint"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Usuários</legend>
+      <span class="hint" id="u-atual"></span>
+      <span class="hint">Sem ninguém na lista, todos podem tudo. Com a lista preenchida, quem não estiver nela só consulta. Perfis: administrador (cadastros, certificados novos, usuários), emissor (emitir, cancelar, consultar), consulta (ver e baixar). Para proteger de verdade, limite também quem acessa a pasta do EmiteJá no servidor pelas permissões do Windows.</span>
+      <div class="tablewrap"><table><thead><tr><th>Login do Windows</th><th>Nome</th><th>Perfil</th><th>Ativo</th><th></th></tr></thead><tbody id="u-lista"></tbody></table></div>
+      <div class="row"><button type="button" class="btn" id="u-add">+ Usuário</button><button type="button" class="btn primary" id="u-salvar">Salvar usuários</button><span id="u-msg" class="hint"></span></div>
+    </fieldset>
+    <fieldset>
+      <legend>Registros</legend>
+      <div class="row"><input id="g-mes" type="month"><button type="button" class="btn small" id="g-op">Operações</button><button type="button" class="btn small" id="g-err">Erros de comunicação</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Resultado</th></tr></thead><tbody id="g-lista"></tbody></table></div>
+    </fieldset>
   </section>
   </div></div>
   <footer class="rodape">EmiteJá · Blois &amp; Oliveira Assessoria Contábil</footer>
@@ -520,6 +542,7 @@ a{color:var(--accent)}
     if(b.dataset.p==="p-painel") renderPainel();
     if(b.dataset.p==="p-cli") renderClientes();
     if(b.dataset.p==="p-rel") renderRel();
+    if(b.dataset.p==="p-cfg") renderAjustes();
   });
 
   // ---------- estado ----------
@@ -814,6 +837,38 @@ a{color:var(--accent)}
     $("r-tab").replaceChildren(...(lin.length ? lin.map(x => el("tr",{}, el("td",{}, x.nome), el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, String(x.canceladas)), el("td",{class:"val"}, String(x.pendentes)), el("td",{class:"val"}, String(x.falhas)))) :
       [el("tr",{}, el("td",{colspan:"6",class:"empty"}, p.ambiente===1 ? "Nenhuma empresa." : "Totais por cliente consideram só produção. Use a planilha para as notas de teste."))]));
   }
+
+  // ---------- backup, usuários e registros ----------
+  async function renderAjustes(){
+    try { const c = await api("/api/backup"); $("b-dest").value = c.destino || ""; $("b-auto").checked = c.automatico !== false; mostrarBackup(c.ultimo); } catch {}
+    try { const u = await api("/api/usuarios"); usuariosLista = u.lista; desenharUsuarios(); $("u-atual").textContent = `Você está como ${u.atual.login} (perfil ${u.atual.perfil}${u.atual.semCadastro ? ", ninguém cadastrado ainda" : u.atual.naoCadastrado ? ", fora da lista" : ""}).`; } catch {}
+    $("g-mes").value ||= mesAtual();
+  }
+  function mostrarBackup(r){
+    if(!r){ $("b-msg").textContent = "Nenhum backup feito ainda."; return; }
+    $("b-msg").textContent = `Último backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.");
+  }
+  $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };
+  $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup…"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };
+  let usuariosLista = [];
+  function desenharUsuarios(){
+    $("u-lista").replaceChildren(...usuariosLista.map((u,i) => {
+      const per = el("select",{}, ...["administrador","emissor","consulta"].map(p => el("option",{value:p}, p))); per.value = u.perfil || "consulta"; per.onchange = () => u.perfil = per.value;
+      const lg = el("input",{value:u.login||""}); lg.oninput = () => u.login = lg.value;
+      const nm = el("input",{value:u.nome||""}); nm.oninput = () => u.nome = nm.value;
+      const at = el("input",{type:"checkbox"}); at.checked = u.ativo !== false; at.onchange = () => u.ativo = at.checked;
+      return el("tr",{}, el("td",{}, lg), el("td",{}, nm), el("td",{}, per), el("td",{}, at), el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ usuariosLista.splice(i,1); desenharUsuarios(); }},"Remover")));
+    }));
+  }
+  $("u-add").onclick = () => { usuariosLista.push({ login: usuariosLista.length ? "" : (estado.usuario?.login || ""), perfil: usuariosLista.length ? "emissor" : "administrador", ativo: true }); desenharUsuarios(); };
+  $("u-salvar").onclick = async () => { try { const r = await api("/api/usuarios", { lista: usuariosLista }); usuariosLista = r.lista; desenharUsuarios(); $("u-msg").textContent = "Salvo."; carregar(); } catch(e){ $("u-msg").textContent = e.message; } };
+  async function verRegistros(tipo){
+    let l; try { l = await api(`/api/registros/ver?tipo=${tipo}&mes=${$("g-mes").value}`); } catch(e){ $("g-lista").replaceChildren(el("tr",{}, el("td",{colspan:"4"}, e.message))); return; }
+    $("g-lista").replaceChildren(...(l.length ? l.map(r => el("tr",{}, el("td",{class:"val"}, new Date(r.quando).toLocaleString("pt-BR")), el("td",{}, `${r.usuario} (${r.computador})`),
+      el("td",{}, (r.acao || r.servico || "") + (r.numero ? ` · nº ${r.nNFSe || r.numero}` : "") + (r.empresa ? ` · ${r.empresa}` : "")), el("td",{}, r.resultado || r.erro || "", r.motivo ? el("div",{class:"hint"}, r.motivo) : null))) :
+      [el("tr",{}, el("td",{colspan:"4",class:"empty"},"Nada registrado neste mês."))]));
+  }
+  $("g-op").onclick = () => verRegistros("operacoes"); $("g-err").onclick = () => verRegistros("erros");
 
   // ---------- histórico ----------
   $("h-validar").onclick = () => {

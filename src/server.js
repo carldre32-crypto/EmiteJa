@@ -18,6 +18,8 @@ import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
 import { criarZip } from "./zip.js";
 import { validarNfse } from "./validar.js";
+import * as backup from "./backup.js";
+import * as usuarios from "./usuarios.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 
@@ -25,6 +27,7 @@ function ehSea() { try { return sea.isSea(); } catch { return false; } }
 const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
 const store = criarStore(BASE);
 registro.iniciar(store.DADOS);
+usuarios.iniciar(store.DADOS);
 // Raízes da ICP-Brasil embutidas no programa (os sites do governo usam essa cadeia).
 const icp = String(CAS_ICP || "").match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
 sefaz.carregarCAs(store.caExtraPath, icp);
@@ -91,6 +94,7 @@ function estado() {
     nfse: cfg.nfse,
     pendentes: notas.filter((n) => n.status === "pendente" && !enviandoAgora(n)).map((n) => n.chave),
     pastaDados: store.DADOS,
+    usuario: usuarios.atual(),
   };
 }
 
@@ -617,8 +621,21 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
     if (req.method === "GET" && url.pathname.startsWith("/api/cnpj/")) return json(res, 200, await buscarCnpj(url.pathname.slice(10)));
 
+    if (req.method === "GET" && url.pathname === "/api/usuarios") return json(res, 200, { atual: usuarios.atual(), lista: usuarios.lista() });
+    if (req.method === "GET" && url.pathname === "/api/backup") return json(res, 200, backup.config(store.DADOS));
+    if (req.method === "GET" && url.pathname === "/api/registros/ver") {
+      usuarios.exigir("administrador");
+      return json(res, 200, registro.ler(String(url.searchParams.get("tipo") || "operacoes"), String(url.searchParams.get("mes") || new Date().toISOString().slice(0, 7))).slice(0, 500));
+    }
+
     if (req.method === "POST") {
       const b = await corpo(req);
+      // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
+      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/usuarios": "administrador",
+        "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
+        "/api/tomadores/salvar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
+        "/api/certificado": b.pfxBase64 ? "administrador" : "emissor" };
+      if (PERM[url.pathname]) usuarios.exigir(PERM[url.pathname]);
       switch (url.pathname) {
         case "/api/certificado": {
           // Um arquivo novo só substitui o salvo depois de aberto e conferido.
@@ -736,6 +753,21 @@ const server = http.createServer(async (req, res) => {
           registro.operacao("validar", { empresa: b.empresa || store.ativa, notas: out.length, comProblema: out.filter((x) => !x.ok).length });
           return json(res, 200, { consultouOficial: !!usaCert, notas: out });
         }
+        case "/api/usuarios": {
+          const l = usuarios.salvar(b.lista);
+          registro.operacao("usuarios", { quantidade: l.length });
+          return json(res, 200, { atual: usuarios.atual(), lista: l });
+        }
+        case "/api/backup/config": {
+          const destino = String(b.destino || "").trim();
+          backup.salvarConfig(store.DADOS, { ...backup.config(store.DADOS), destino, automatico: b.automatico !== false });
+          return json(res, 200, backup.config(store.DADOS));
+        }
+        case "/api/backup/fazer": {
+          const r = await backup.fazer(store.DADOS, String(b.destino || backup.config(store.DADOS).destino || ""));
+          registro.operacao("backup", { destino: r.destino, copiados: r.copiados, conferidos: r.conferidos, problemas: r.totalProblemas });
+          return json(res, 200, r);
+        }
         case "/api/lote/importar": return json(res, 200, await loteImportar(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }
@@ -765,4 +797,12 @@ function ouvir(porta, tentativas = 8) {
 ouvir(Number(process.env.EMITEJA_PORTA || 8723));
 abrirSalvas();
 // Organiza as notas antigas nas pastas novas depois que a tela já abriu (não atrasa a abertura).
-setTimeout(() => { try { const n = store.migrarTodas(); if (n) console.log(`${n} arquivos de notas antigas copiados para as pastas novas.`); } catch (e) { console.error(e); } }, 3000);
+setTimeout(async () => {
+  try { const n = store.migrarTodas(); if (n) console.log(`${n} arquivos de notas antigas copiados para as pastas novas.`); } catch (e) { console.error(e); }
+  // Backup automático uma vez por dia, se houver destino configurado (se dois computadores fizerem juntos, o resultado é o mesmo).
+  const bc = backup.config(store.DADOS);
+  if (bc.destino && bc.automatico !== false && (!bc.ultimo || Date.now() - Date.parse(bc.ultimo.quando) > 20 * 3600e3)) {
+    try { const r = await backup.fazer(store.DADOS, bc.destino); registro.operacao("backup automático", { destino: r.destino, copiados: r.copiados, problemas: r.totalProblemas }); console.log(`Backup feito em ${r.destino}.`); }
+    catch (e) { registro.erroComunicacao("Backup", { erro: e.message }); console.error("Backup automático falhou:", e.message); }
+  }
+}, 3000);
