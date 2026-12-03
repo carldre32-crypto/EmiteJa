@@ -17,6 +17,7 @@ import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
 import { criarZip } from "./zip.js";
+import { validarNfse } from "./validar.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 
@@ -506,7 +507,7 @@ function linhaNota(n, e) {
   return { chave: n.chave, empresa: e.id, empresaNome: e.nome, cnpjPrestador: n.cnpjPrestador || docId(e.cnpj), tipo: n.tipo || "nfe", tpAmb: n.tpAmb,
     numero: n.numero, serie: n.serie, nNFSe: n.nNFSe || null, chaveNfse: n.chaveNfse || null, dhEmi: n.dhEmi, competencia: competenciaDe(n),
     cliente: n.cliente || toma.nome || "", docTomador: n.docTomador || docId(toma.doc || toma.cnpj || toma.cpf), total: n.total, status: n.status,
-    motivo: n.motivo, enviandoDesde: n.enviandoDesde, enviadoPor: n.enviadoPor };
+    motivo: n.motivo, enviandoDesde: n.enviandoDesde, enviadoPor: n.enviadoPor, validacao: n.validacao || null };
 }
 function todasNotas() {
   const out = [];
@@ -715,6 +716,26 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, store.tomadores());
         }
         case "/api/tomadores/excluir": store.excluirTomador(String(b.doc || "")); return json(res, 200, store.tomadores());
+        case "/api/validar": {
+          // Valida uma nota (chave) ou todas as NFS-e autorizadas/canceladas de uma competência da empresa indicada.
+          const loja = store.lojaDe(String(b.empresa || "")) || store.atual;
+          const usaCert = !!b.consultar && (b.empresa || store.ativa) === store.ativa && cert;
+          const alvo = b.chave ? [loja.nota(String(b.chave))].filter(Boolean)
+            : loja.notas().filter((n) => n.tipo === "nfse" && ["autorizada", "cancelada"].includes(n.status) && (!b.competencia || competenciaDe(n) === b.competencia) && (!b.tpAmb || n.tpAmb === Number(b.tpAmb)));
+          if (!alvo.length) throw usuario("Nenhuma NFS-e autorizada para validar com esses filtros.");
+          if (alvo.some((n) => n.tipo !== "nfse")) throw usuario("A validação automática é só para NFS-e por enquanto.");
+          const out = [];
+          for (const reg of alvo.slice(0, 200)) {
+            const r = await validarNfse(reg, loja, {
+              consultar: usaCert ? async (t, ch) => (await nfse.consultarNfse(t, ch, cert)).nfseXml : null,
+              pdf: b.pdf === false ? null : () => pdfDaNota(reg, loja.lerXml(reg, "nfse"), loja),
+            });
+            out.push({ chave: reg.chave, numero: reg.nNFSe || reg.numero, cliente: reg.cliente, ...r });
+            loja.salvarNota({ chave: reg.chave, validacao: { ok: r.ok, quando: r.quando, porTipo: r.porTipo } });
+          }
+          registro.operacao("validar", { empresa: b.empresa || store.ativa, notas: out.length, comProblema: out.filter((x) => !x.ok).length });
+          return json(res, 200, { consultouOficial: !!usaCert, notas: out });
+        }
         case "/api/lote/importar": return json(res, 200, await loteImportar(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }

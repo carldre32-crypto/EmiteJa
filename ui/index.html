@@ -379,7 +379,7 @@ a{color:var(--accent)}
       <label><b>Situação</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="pendente">Pendente (situação incerta)</option><option value="falha">Rejeitada ou não enviada</option></select></label>
       <label><b>Ambiente</b><select id="h-amb"><option value="">Os dois</option><option value="1">Produção</option><option value="2">Homologação</option></select></label>
     </form>
-    <span class="hint" id="h-total"></span>
+    <div class="row"><span class="hint" id="h-total"></span><button type="button" class="btn small" id="h-validar">Validar NFS-e da empresa e competência escolhidas</button></div>
     <span class="hint" id="h-pasta"></span>
     <div class="tablewrap"><table>
       <thead><tr><th>Emissão</th><th>Nota</th><th>Empresa / cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
@@ -816,6 +816,22 @@ a{color:var(--accent)}
   }
 
   // ---------- histórico ----------
+  $("h-validar").onclick = () => {
+    if(!$("h-emp").value || !$("h-comp").value){ $("h-cancel").replaceChildren(el("div",{class:"result err"},"Escolha a empresa e a competência nos filtros acima.")); return; }
+    validar({ empresa:$("h-emp").value, competencia:$("h-comp").value, tpAmb: $("h-amb").value ? Number($("h-amb").value) : undefined });
+  };
+  const TIPO_ERRO = { dados:"inconsistência de dados", apresentacao:"erro de apresentação", comunicacao:"falha de comunicação" };
+  async function validar(pedido){
+    const box = $("h-cancel");
+    box.replaceChildren(el("div",{class:"result wait"},"Validando… (gera o PDF e confere com o XML" + (pedido.empresa===estado.ativa && estado.certificado.aberto ? " e com a consulta oficial" : "") + ")"));
+    box.scrollIntoView({ block:"nearest" });
+    let r; try { r = await api("/api/validar", { ...pedido, consultar: true }); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    const blocos = r.notas.map(n => el("div",{class:"result "+(n.ok?"ok":"err")},
+      el("strong",{}, `NFS-e ${n.numero} · ${n.cliente||""}: ` + (n.ok ? "tudo confere" : Object.entries(n.porTipo).filter(([,v])=>v).map(([k,v]) => `${v} ${TIPO_ERRO[k]}`).join(", "))),
+      el("ul",{style:"margin:6px 0 0 18px;padding:0"}, ...n.itens.map(i => el("li",{}, (i.ok ? "✓ " : "✗ ") + i.conferencia + (i.ok ? "" : ` (${TIPO_ERRO[i.tipo]})`) + ": " + i.detalhe)))));
+    box.replaceChildren(r.consultouOficial ? null : el("span",{class:"hint"},"Sem consulta ao Emissor Nacional: para isso, selecione a empresa no topo e abra o certificado dela."), ...blocos);
+    renderHist();
+  }
   let histTimer = null;
   ["h-q","h-emp","h-comp","h-de","h-ate","h-sit","h-amb"].forEach(i => $(i).addEventListener(i==="h-q"?"input":"change", () => { clearTimeout(histTimer); histTimer = setTimeout(renderHist, 250); }));
   async function renderHist(){
@@ -833,6 +849,7 @@ a{color:var(--accent)}
       const acoes = el("div",{class:"row"});
       const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);
       if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
+      if(r.tipo==="nfse" && (r.status==="autorizada" || r.status==="cancelada")) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
         if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
@@ -844,7 +861,7 @@ a{color:var(--accent)}
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }
