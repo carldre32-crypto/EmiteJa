@@ -29,7 +29,12 @@ export const LEIAUTES = ["20261124", "20261020"];
 export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
 export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
 
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false }) {
+// Substituição (esquema DPS v1.01, TCSubstituicao): chave da NFS-e substituída, código da justificativa e descrição opcional.
+// Ao gerar a NFS-e substituta, o próprio Sistema Nacional registra o evento 105102 (cancelamento por substituição) na original.
+export const MOTIVOS_SUBST = { "01": "Desenquadramento de NFS-e do Simples Nacional", "02": "Enquadramento de NFS-e no Simples Nacional",
+  "03": "Inclusão retroativa de imunidade/isenção", "04": "Exclusão retroativa de imunidade/isenção",
+  "05": "Rejeição da NFS-e pelo tomador ou intermediário responsável pelo recolhimento", "99": "Outros" };
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, subst = null }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -40,6 +45,12 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   if (!d.descricao || String(d.descricao).trim().length < 3) faltas.push("descrição do serviço");
   if (!(Number(d.valor) > 0)) faltas.push("valor do serviço");
   if (Number(d.retencao) === 2 && !(Number(d.aliquota ?? emp.aliqIss) > 0)) faltas.push("alíquota do ISS (obrigatória quando o ISS é retido)");
+  if (subst) {
+    if (!/^[0-9A-Z]{50}$/.test(String(subst.chave || ""))) faltas.push("chave de acesso da NFS-e substituída");
+    if (!MOTIVOS_SUBST[subst.cMotivo]) faltas.push("motivo da substituição");
+    const xm = String(subst.xMotivo || "").trim();
+    if (xm && (xm.length < 15 || xm.length > 255)) faltas.push("descrição do motivo da substituição (15 a 255 caracteres)");
+  }
   if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
   if (Number(d.retencao) === 2 && Number(d.aliquota ?? emp.aliqIss) < 1.8) throw erro("Com ISS retido, a alíquota mínima é 1,8% (regra E0621 do Emissor Nacional).");
 
@@ -88,9 +99,10 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
     ? `<IBSCBS>${dig(rt.cIndOp).length === 6 ? `<cIndOp>${dig(rt.cIndOp)}</cIndOp>` : ""}${novo ? "" : "<indDest>0</indDest>"}<valores><trib><CST>${dig(rt.cst)}</CST><cClassTrib>${dig(rt.cClassTrib)}</cClassTrib></trib></valores></IBSCBS>`
     : "";
 
+  const substXml = subst ? `<subst><chSubstda>${subst.chave}</chSubstda><cMotivo>${subst.cMotivo}</cMotivo>${tag("xMotivo", txt(subst.xMotivo, 255))}</subst>` : "";
   const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
-    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
+    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${substXml}${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
   return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm };
 }
 
@@ -179,6 +191,27 @@ export function baixarDanfse(tpAmb, chave, cert) {
     r.on("timeout", () => r.destroy(new Error("o ADN não respondeu a tempo")));
     r.on("error", reject);
     r.end();
+  });
+}
+
+// Eventos vinculados à NFS-e (GET /nfse/{chaveAcesso}/eventos, Manual de Contribuintes das APIs do Emissor Público, item 1.5.2).
+// A resposta é JSON; os XMLs vêm compactados (GZip + Base64), então procura qualquer campo ...XmlGZipB64 e lê o tipo do evento no XML.
+export const TIPOS_EVENTO = { "101101": "cancelamento", "105102": "cancelamento por substituição", "101103": "pedido de análise fiscal para cancelamento",
+  "105104": "cancelamento deferido por análise fiscal", "105105": "cancelamento indeferido por análise fiscal", "305101": "cancelamento por ofício",
+  "305102": "bloqueio por ofício", "305103": "desbloqueio por ofício", "202201": "confirmação do prestador", "203202": "confirmação do tomador",
+  "204203": "confirmação do intermediário", "205204": "confirmação tácita", "202205": "rejeição do prestador", "203206": "rejeição do tomador",
+  "204207": "rejeição do intermediário", "205208": "anulação da rejeição" };
+export async function consultarEventos(tpAmb, chave, cert) {
+  const r = await req(tpAmb, "GET", `/nfse/${chave}/eventos`, undefined, cert);
+  if (r.status === 404) return [];
+  if (r.status !== 200 || !r.json) throw new Error("Consulta de eventos falhou: " + errosSefin(r.json, r.texto).join("; "));
+  const xmls = [];
+  const varre = (o) => { if (!o || typeof o !== "object") return; for (const [k, v] of Object.entries(o)) { if (typeof v === "string" && /XmlGZipB64$/i.test(k)) { try { xmls.push(ungz64(v)); } catch {} } else varre(v); } };
+  varre(r.json);
+  return xmls.map((xml) => {
+    const tipo = (xml.match(/<(?:\w+:)?e(\d{6})[\s>]/) || [])[1] || "";
+    const seq = (xml.match(/<(?:\w+:)?nSeqEvento>(\d+)</) || [])[1] || "1";
+    return { tipo, descricao: TIPOS_EVENTO[tipo] || "evento " + tipo, seq, xml };
   });
 }
 

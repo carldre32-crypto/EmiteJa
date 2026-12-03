@@ -148,7 +148,7 @@ th{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-t
 td.val{font-family:var(--mono);white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}
 .pill.autorizada{background:var(--good-soft);color:var(--good)} .pill.pendente{background:var(--warn-soft);color:var(--warn)}
-.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada{text-decoration:line-through}
+.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada,.pill.substituida{text-decoration:line-through}
 .pill.h{background:var(--accent-soft);color:var(--accent)} .pill.p{background:var(--bad-soft);color:var(--prod)}
 .lote-item{background:var(--surface)}
 .lote-item.off{opacity:.6}
@@ -252,7 +252,7 @@ a{color:var(--accent)}
       <label><b>Empresa</b><select id="r-emp"><option value="">Todas</option></select></label>
       <label><b>Competência</b><input id="r-comp" type="month"></label>
       <label><b>Ambiente</b><select id="r-amb"><option value="1">Produção</option><option value="2">Homologação</option></select></label>
-      <label><b>Situação</b><select id="r-sit"><option value="">Todas</option><option value="autorizada">Autorizadas</option><option value="cancelada">Canceladas</option></select></label>
+      <label><b>Situação</b><select id="r-sit"><option value="">Todas</option><option value="autorizada">Autorizadas</option><option value="cancelada">Canceladas</option><option value="substituida">Substituídas</option></select></label>
     </div>
     <div class="row">
       <a class="btn" id="r-csv">Planilha das notas (CSV)</a>
@@ -265,6 +265,7 @@ a{color:var(--accent)}
   </section>
 
   <section class="panel" id="p-nfse" hidden>
+    <div id="s-subst"></div>
     <fieldset>
       <legend>Cliente (tomador)</legend>
       <div class="grid">
@@ -376,7 +377,7 @@ a{color:var(--accent)}
       <label><b>Competência</b><input id="h-comp" type="month"></label>
       <label><b>Emitidas de</b><input id="h-de" type="date"></label>
       <label><b>até</b><input id="h-ate" type="date"></label>
-      <label><b>Situação</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="pendente">Pendente (situação incerta)</option><option value="falha">Rejeitada ou não enviada</option></select></label>
+      <label><b>Situação</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="substituida">Substituída</option><option value="pendente">Pendente (situação incerta)</option><option value="falha">Rejeitada ou não enviada</option></select></label>
       <label><b>Ambiente</b><select id="h-amb"><option value="">Os dois</option><option value="1">Produção</option><option value="2">Homologação</option></select></label>
     </form>
     <div class="row"><span class="hint" id="h-total"></span><button type="button" class="btn small" id="h-validar">Validar NFS-e da empresa e competência escolhidas</button></div>
@@ -748,6 +749,34 @@ a{color:var(--accent)}
       if(r.logradouro) $("s-log").value=r.logradouro; if(r.bairro) $("s-bairro").value=r.bairro; $("s-cmun").value=r.cMun||""; }
     catch(e){ $("s-cmun").placeholder = e.message; }
   };
+  // ---------- substituição de NFS-e ----------
+  // A NFS-e substituta é uma DPS nova com a chave da original; o Sistema Nacional cancela a original por substituição (evento 105102).
+  let substituindo = null;
+  const MOTIVOS_SUBST = { "01":"Desenquadramento do Simples Nacional", "02":"Enquadramento no Simples Nacional", "03":"Inclusão retroativa de imunidade/isenção", "04":"Exclusão retroativa de imunidade/isenção", "05":"Rejeição pelo tomador ou intermediário responsável pelo recolhimento", "99":"Outros" };
+  async function iniciarSubst(r){
+    let reg; try { reg = (await api("/api/notas")).find(n => n.chave === r.chave); } catch {}
+    const d = reg && reg.dados;
+    if(d){
+      const t = d.toma || {};
+      const m = { "s-doc":t.doc, "s-nome":t.nome, "s-email":t.email, "s-fone":t.fone, "s-cep":t.cep, "s-log":t.logradouro, "s-num":t.numero, "s-comp":t.complemento, "s-bairro":t.bairro, "s-cmun":t.cMun,
+        "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };
+      for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";
+      if(d.retencao) $("s-ret").value = String(d.retencao);
+    }
+    substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };
+    if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);
+    const mot = el("select",{id:"s-subst-mot"}, el("option",{value:""},"Escolha o motivo"), ...Object.entries(MOTIVOS_SUBST).map(([k,v]) => el("option",{value:k}, k+" - "+v)));
+    $("s-subst").replaceChildren(el("div",{class:"confirm isprod"},
+      el("strong",{}, `Substituindo a NFS-e nº ${r.nNFSe} de ${r.cliente} (${brl(r.total)})`),
+      el("span",{class:"hint"}, "Corrija os dados abaixo e emita. Se o Emissor Nacional aceitar, ele mesmo cancela a nota original por substituição e o EmiteJá guarda o evento oficial. A original continua guardada no histórico."),
+      el("label",{}, el("b",{},"Motivo da substituição"), mot),
+      el("label",{}, el("b",{},"Descrição do motivo (opcional, 15 a 255 caracteres)"), el("textarea",{id:"s-subst-txt"})),
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn",onclick:pararSubst},"Desistir da substituição"))));
+    document.querySelector('nav.menu button[data-p="p-nfse"]').click();
+    $("s-subst").scrollIntoView({ block:"start" });
+  }
+  function pararSubst(){ substituindo = null; $("s-subst").replaceChildren(); }
+
   function dadosNfse(){
     return { toma: { doc: udoc($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),
         cep: dig($("s-cep").value), logradouro: $("s-log").value.trim(), numero: $("s-num").value.trim(), complemento: $("s-comp").value.trim(),
@@ -758,6 +787,13 @@ a{color:var(--accent)}
   }
   $("s-go").onclick = () => {
     const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
+    let substituir;
+    if(substituindo){
+      const cm = $("s-subst-mot").value, xm = $("s-subst-txt").value.replace(/\s+/g," ").trim();
+      if(!cm){ $("s-subst-mot").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"Escolha o motivo da substituição.")); return; }
+      if(xm && (xm.length<15 || xm.length>255)){ $("s-subst-txt").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"A descrição do motivo precisa ter de 15 a 255 caracteres (ou fique vazia).")); return; }
+      substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };
+    }
     const dl = el("dl",{});
     [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
@@ -765,11 +801,11 @@ a{color:var(--accent)}
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrarEm($("s-result"), r); carregar(); }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); carregar(); }
       catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
-      el("strong",{}, prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)"), dl,
+      el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), dl,
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
@@ -903,10 +939,11 @@ a{color:var(--accent)}
     for(const r of h){
       const acoes = el("div",{class:"row"});
       const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);
-      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
-      if(r.tipo==="nfse" && (r.status==="autorizada" || r.status==="cancelada")) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
+      if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
+      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
+        if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));
         if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
       } else {
         acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));

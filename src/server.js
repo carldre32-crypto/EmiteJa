@@ -245,13 +245,22 @@ async function emitirNFSe(b) {
   const cfg = store.config();
   const emp = cfg.empresa;
   if (cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
-  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false };
+  // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
+  let subst = null, original = null;
+  if (b.substituir) {
+    original = store.nota(String(b.substituir.chave || ""));
+    if (!original || original.tipo !== "nfse") throw usuario("Nota a substituir não encontrada nesta empresa.");
+    if (original.status !== "autorizada" || !original.chaveNfse) throw usuario("Só dá para substituir NFS-e autorizada (consulte a situação dela antes).");
+    if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
+    subst = { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
+  }
+  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst };
   let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
-      dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
+      dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}) };
   });
   const { serie, numero } = reg;
   let r;
@@ -287,6 +296,13 @@ async function emitirNFSe(b) {
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
     avancarDps(reg);
     lembrarTomador(b.dados.toma, reg);
+    if (original) {
+      // A NFS-e substituta só é gerada se o Sistema Nacional aceitou a substituição (manual da API, POST /nfse).
+      // A original passa a "substituída" e o evento 105102 oficial é baixado e guardado junto dela.
+      store.salvarNota({ chave: original.chave, status: "substituida", substituidaPor: reg.chave, motivo: `Substituída pela NFS-e ${nNFSe || ""} (${nfse.MOTIVOS_SUBST[subst.cMotivo]}).` });
+      registro.operacao("substituir", { ...resumo(original), resultado: "substituida", por: reg.chave });
+      try { await guardarEventos(store.nota(original.chave)); } catch (e) { registro.erroComunicacao("Emissor Nacional", { ...resumo(original), acao: "baixar eventos", erro: e.message }); }
+    }
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
     if (!r.status || r.status >= 500) registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", http: r.status, erro: reg.motivo.slice(0, 500) });
@@ -308,8 +324,25 @@ async function consultarNFSe(reg) {
   }
   const r = await nfse.consultarNfse(reg.tpAmb, reg.chaveNfse, cert);
   store.salvarXml(reg, "nfse", r.nfseXml);
-  if (reg.status !== "cancelada") Object.assign(reg, { status: "autorizada", nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
+  if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
   avancarDps(reg);
+  store.salvarNota(reg);
+  // A situação (cancelada, substituída) vem só dos eventos oficiais vinculados à nota.
+  try { return await guardarEventos(reg); }
+  catch (e) { registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "baixar eventos", erro: e.message }); return { ...reg, mensagem: "NFS-e consultada, mas não consegui baixar os eventos dela agora: " + e.message }; }
+}
+
+// Baixa os eventos oficiais da NFS-e, guarda cada XML junto da nota e ajusta a situação conforme eles.
+async function guardarEventos(reg) {
+  const evs = await nfse.consultarEventos(reg.tpAmb, reg.chaveNfse, cert);
+  for (const e of evs) store.salvarArquivo(reg, `evento-${e.tipo}-${e.seq}.xml`, e.xml);
+  const tipos = evs.map((e) => e.tipo);
+  const lista = evs.map((e) => ({ tipo: e.tipo, descricao: e.descricao, seq: e.seq, dh: (e.xml.match(/<(?:\w+:)?dhProc>([^<]+)</) || [])[1] || null }));
+  const mudou = {};
+  if (tipos.includes("105102")) mudou.status = "substituida";
+  else if (tipos.some((t) => ["101101", "105104", "305101"].includes(t))) mudou.status = "cancelada";
+  if (mudou.status && mudou.status !== reg.status) mudou.motivo = "Situação conforme evento oficial: " + lista.filter((e) => ["105102", "101101", "105104", "305101"].includes(e.tipo)).map((e) => e.descricao).join(", ") + ".";
+  Object.assign(reg, { eventos: lista, ...mudou });
   store.salvarNota(reg);
   return reg;
 }
@@ -325,6 +358,7 @@ async function cancelarNFSe(reg, b) {
   store.salvarXml(reg, "cancelamento", r.eventoXml);
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
   store.salvarNota(reg);
+  try { await guardarEventos(reg); } catch (e) { registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "baixar eventos", erro: e.message }); }
   return reg;
 }
 
@@ -429,10 +463,10 @@ function nomeArquivo(reg, loja = store.atual) {
 }
 // PDF do DANFSe/DANFE: gerado do XML autorizado e guardado junto da nota (refeito se a nota for cancelada depois).
 async function pdfDaNota(reg, xml, loja = store.atual) {
-  const nome = (reg.tipo === "nfse" ? "danfse" : "danfe") + (reg.status === "cancelada" ? "-cancelada" : "");
+  const nome = (reg.tipo === "nfse" ? "danfse" : "danfe") + (reg.status === "cancelada" ? "-cancelada" : reg.status === "substituida" ? "-substituida" : "");
   const salvo = loja.lerPdf(reg, nome);
   if (salvo) return salvo;
-  const opts = { cancelada: reg.status === "cancelada" };
+  const opts = { cancelada: reg.status === "cancelada", substituida: reg.status === "substituida" };
   const pdf = await htmlParaPdf(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
   loja.salvarPdf(reg, nome, pdf);
   return pdf;
@@ -454,7 +488,7 @@ function resumoClientes(comp) {
     const aut = daComp.filter((n) => n.status === "autorizada");
     const ultima = notas.filter((n) => n.status === "autorizada").map((n) => n.dhEmi).sort().pop() || null;
     return { ...e, aberto: certs.has(e.id), autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
-      canceladas: daComp.filter((n) => n.status === "cancelada").length, pendentes: daComp.filter((n) => n.status === "pendente").length,
+      canceladas: daComp.filter((n) => ["cancelada", "substituida"].includes(n.status)).length, pendentes: daComp.filter((n) => n.status === "pendente").length,
       falhas: daComp.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length, ultimaNota: ultima,
       situacao: aut.length ? "emitida" : e.emiteTodoMes ? "pendente" : "sem previsão" };
   });
@@ -467,7 +501,7 @@ function painel(comp, amb) {
   const conta = (l) => {
     const aut = l.filter((n) => n.status === "autorizada");
     return { autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
-      canceladas: l.filter((n) => n.status === "cancelada").length, pendentes: l.filter((n) => n.status === "pendente").length,
+      canceladas: l.filter((n) => ["cancelada", "substituida"].includes(n.status)).length, pendentes: l.filter((n) => n.status === "pendente").length,
       falhas: l.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length };
   };
   const comps = []; let [a, m] = comp.split("-").map(Number);
@@ -494,7 +528,7 @@ function csvNotas(q) {
 function zipNotas(q) {
   const arqs = [];
   for (const n of buscarNotas(q, Infinity).notas) {
-    if (!["autorizada", "cancelada"].includes(n.status)) continue;
+    if (!["autorizada", "cancelada", "substituida"].includes(n.status)) continue;
     const loja = store.lojaDe(n.empresa), reg = loja.nota(n.chave); if (!reg) continue;
     const xml = loja.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe"); if (!xml) continue;
     const nome = nomeArquivo(reg, loja), dir = `${n.cnpjPrestador}/${n.competencia}/`;
@@ -560,7 +594,7 @@ const server = http.createServer(async (req, res) => {
       const reg = loja.nota(url.pathname.slice(7));
       const xml = reg && loja.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
       if (!xml) { res.writeHead(404); return res.end("Documento indisponível."); }
-      const opts = { cancelada: reg.status === "cancelada" };
+      const opts = { cancelada: reg.status === "cancelada", substituida: reg.status === "substituida" };
       // NFS-e: desde 03/08/2026 (NT 008/2026) o governo não gera mais o PDF; o EmiteJá monta o DANFSe v2.0 a partir do XML autorizado.
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
@@ -738,7 +772,7 @@ const server = http.createServer(async (req, res) => {
           const loja = store.lojaDe(String(b.empresa || "")) || store.atual;
           const usaCert = !!b.consultar && (b.empresa || store.ativa) === store.ativa && cert;
           const alvo = b.chave ? [loja.nota(String(b.chave))].filter(Boolean)
-            : loja.notas().filter((n) => n.tipo === "nfse" && ["autorizada", "cancelada"].includes(n.status) && (!b.competencia || competenciaDe(n) === b.competencia) && (!b.tpAmb || n.tpAmb === Number(b.tpAmb)));
+            : loja.notas().filter((n) => n.tipo === "nfse" && ["autorizada", "cancelada", "substituida"].includes(n.status) && (!b.competencia || competenciaDe(n) === b.competencia) && (!b.tpAmb || n.tpAmb === Number(b.tpAmb)));
           if (!alvo.length) throw usuario("Nenhuma NFS-e autorizada para validar com esses filtros.");
           if (alvo.some((n) => n.tipo !== "nfse")) throw usuario("A validação automática é só para NFS-e por enquanto.");
           const out = [];
