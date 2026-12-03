@@ -37,6 +37,12 @@ nav.menu button[aria-selected="true"]{background:var(--accent);color:#fff}
 @media (max-width:760px){.layout{grid-template-columns:1fr}nav.menu{position:static;display:flex;overflow-x:auto}nav.menu .grupo{display:none}nav.menu button{white-space:nowrap}}
 .filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
 .filtros .busca{grid-column:1/-1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.kpi b{font:700 22px var(--font);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:13px}
+.kpi.ruim b{color:var(--bad)} .kpi.aviso b{color:var(--warn)}
+.pill.emitida{background:var(--good-soft);color:var(--good)} .pill.semprev{background:var(--line);color:var(--muted)}
 /* Faixa de topo com as ondas do escritório */
 .hero{position:relative;background:linear-gradient(160deg,var(--navy-2),var(--navy) 60%,#102a66);color:var(--hero-fg);overflow:hidden;padding:22px 0 64px}
 .hero-in{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
@@ -196,22 +202,73 @@ a{color:var(--accent)}
 
   <div class="layout">
   <nav class="menu" role="tablist" aria-label="Menu">
+    <button type="button" role="tab" aria-selected="true" data-p="p-painel">Painel</button>
     <span class="grupo">Emitir</span>
-    <button type="button" role="tab" aria-selected="true" data-p="p-nfse">Serviço (NFS-e)</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-nfse">Serviço (NFS-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-lote">Lote do mês</button>
     <span class="grupo">Consultar</span>
     <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-cli">Clientes</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-rel">Relatórios</button>
     <span class="grupo">Ajustes</span>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
   <div class="conteudo">
 
   <!-- NFS-e -->
-  <section class="panel" id="p-nfse">
+  <!-- Painel -->
+  <section class="panel" id="p-painel">
+    <div class="filtros">
+      <label><b>Competência</b><input id="d-comp" type="month"></label>
+      <label><b>Ambiente</b><select id="d-amb"><option value="1">Produção</option><option value="2">Homologação (teste)</option></select></label>
+    </div>
+    <div class="kpis" id="d-kpis"></div>
+    <span class="hint" id="d-nota">Rejeitadas e não enviadas nunca entram no total de autorizadas.</span>
+    <fieldset><legend>Clientes na competência</legend>
+      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Situação</th><th>Autorizadas</th><th>Valor</th><th>Última nota</th></tr></thead><tbody id="d-cli"></tbody></table></div>
+      <span class="hint">"Pendente" aparece para clientes marcados como "emite todo mês" (em Configuração) que ainda não têm nota autorizada na competência.</span>
+    </fieldset>
+    <fieldset><legend>Últimas 6 competências</legend>
+      <div class="tablewrap"><table><thead><tr><th>Competência</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="d-hist"></tbody></table></div>
+    </fieldset>
+  </section>
+
+  <!-- Clientes -->
+  <section class="panel" id="p-cli" hidden>
+    <fieldset><legend>Empresas clientes do escritório (emitentes)</legend>
+      <div class="tablewrap"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th>Certificado</th><th>Emite todo mês</th><th></th></tr></thead><tbody id="k-emp"></tbody></table></div>
+      <span class="hint">Os dados fiscais de cada empresa ficam em Configuração, com a empresa selecionada no topo. Confira-os com o cadastro oficial: o EmiteJá não presume regime nem alíquota.</span>
+    </fieldset>
+    <fieldset><legend>Tomadores da empresa selecionada</legend>
+      <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emissão, escolha em "Tomador cadastrado".</span>
+      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
+    </fieldset>
+  </section>
+
+  <!-- Relatórios -->
+  <section class="panel" id="p-rel" hidden>
+    <div class="filtros">
+      <label><b>Empresa</b><select id="r-emp"><option value="">Todas</option></select></label>
+      <label><b>Competência</b><input id="r-comp" type="month"></label>
+      <label><b>Ambiente</b><select id="r-amb"><option value="1">Produção</option><option value="2">Homologação</option></select></label>
+      <label><b>Situação</b><select id="r-sit"><option value="">Todas</option><option value="autorizada">Autorizadas</option><option value="cancelada">Canceladas</option></select></label>
+    </div>
+    <div class="row">
+      <a class="btn" id="r-csv">Planilha das notas (CSV)</a>
+      <a class="btn" id="r-zip">XMLs e PDFs (ZIP)</a>
+    </div>
+    <span class="hint">A planilha abre direto no Excel. O ZIP traz os XMLs originais, sem nenhuma alteração, separados por CNPJ e competência, com os PDFs já gerados e os eventos de cancelamento.</span>
+    <fieldset><legend>Totais por cliente</legend>
+      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="r-tab"></tbody></table></div>
+    </fieldset>
+  </section>
+
+  <section class="panel" id="p-nfse" hidden>
     <fieldset>
       <legend>Cliente (tomador)</legend>
       <div class="grid">
+        <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
         <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
         <label><b>E-mail</b><input id="s-email" type="email"></label>
@@ -407,6 +464,8 @@ a{color:var(--accent)}
         <label><b>Próximo nº de DPS (teste)</b><input id="y-p2" class="num"></label>
       </div>
     </fieldset>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-todoMes"> Esta empresa emite todo mês (o Painel avisa se a competência ficar sem nota)</label>
+    <span class="hint" id="e-conferido"></span>
     <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configuração</button><span id="e-msg" class="hint"></span></div>
     <fieldset>
       <legend>Excluir empresa</legend>
@@ -458,6 +517,9 @@ a{color:var(--accent)}
     document.querySelectorAll("nav.menu button").forEach(x => x.setAttribute("aria-selected", x===b));
     document.querySelectorAll("section.panel").forEach(p => p.hidden = p.id !== b.dataset.p);
     if(b.dataset.p==="p-hist") renderHist();
+    if(b.dataset.p==="p-painel") renderPainel();
+    if(b.dataset.p==="p-cli") renderClientes();
+    if(b.dataset.p==="p-rel") renderRel();
   });
 
   // ---------- estado ----------
@@ -486,6 +548,11 @@ a{color:var(--accent)}
     sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : " (certificado fechado)"))));
     sel.value = estado.ativa;
     CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });
+    $("e-todoMes").checked = emp.emiteTodoMes === true;
+    $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
+    carregarTomadores();
+    const ativo = document.querySelector('nav.menu button[aria-selected="true"]')?.dataset.p;
+    if(ativo==="p-painel") renderPainel(); else if(ativo==="p-cli") renderClientes(); else if(ativo==="p-rel") renderRel();
     $("e-im-hint").textContent = emp.imNaDps === false ? "Não vai na NFS-e: o Emissor Nacional recusou a IM (E0120). Mude o número aqui para tentar de novo com ela." : "Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJá passa a emitir sem ela.";
     $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
@@ -542,6 +609,7 @@ a{color:var(--accent)}
   $("e-save").onclick = async () => {
     const empresa = {};
     CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
+    empresa.emiteTodoMes = $("e-todoMes").checked;
     empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
       await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
@@ -682,7 +750,70 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); };
+  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); };
+
+  // ---------- painel ----------
+  const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
+  $("d-comp").value = mesAtual(); $("r-comp").value = mesAtual();
+  const fmtComp = (c) => c ? c.slice(5,7) + "/" + c.slice(0,4) : "";
+  const fmtDia = (d) => d ? `${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}` : "—";
+  $("d-comp").onchange = () => renderPainel(); $("d-amb").onchange = () => renderPainel();
+  async function renderPainel(){
+    let p; try { p = await api(`/api/painel?comp=${$("d-comp").value}&amb=${$("d-amb").value}`); } catch(e){ $("d-kpis").replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    const c = p.porCompetencia, m = p.noMesDeEmissao;
+    const kpi = (v, t, cls) => el("div",{class:"kpi"+(cls?" "+cls:"")}, el("b",{}, v), el("span",{}, t));
+    const pend = p.clientes.filter(x => x.situacao==="pendente");
+    $("d-kpis").replaceChildren(
+      kpi(String(m.autorizadas), "autorizadas emitidas no mês " + fmtComp(p.competencia)),
+      kpi(String(c.autorizadas), "autorizadas da competência " + fmtComp(p.competencia)),
+      kpi(brl(c.valor), "valor dos serviços autorizados na competência"),
+      kpi(String(c.canceladas), "canceladas na competência"),
+      kpi(String(c.pendentes + c.falhas), "pendentes ou com falha", c.pendentes + c.falhas ? "aviso" : ""),
+      p.ambiente===1 ? kpi(String(pend.length), "clientes com emissão pendente", pend.length ? "ruim" : "") : null);
+    const cli = [...p.clientes].sort((a,b) => (a.situacao==="pendente"?0:a.situacao==="emitida"?1:2) - (b.situacao==="pendente"?0:b.situacao==="emitida"?1:2) || a.nome.localeCompare(b.nome,"pt-BR"));
+    $("d-cli").replaceChildren(...(p.ambiente!==1 ? [el("tr",{}, el("td",{colspan:"5",class:"empty"},"A situação dos clientes considera só notas de produção."))] :
+      cli.length ? cli.map(x => el("tr",{}, el("td",{}, x.nome, el("div",{class:"hint"}, fmtCnpj(x.cnpj))),
+        el("td",{}, el("span",{class:"pill "+(x.situacao==="emitida"?"emitida":x.situacao==="pendente"?"pendente":"semprev")}, x.situacao)),
+        el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, fmtDia(x.ultimaNota)))) : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhuma empresa cadastrada."))]));
+    $("d-hist").replaceChildren(...p.historico.slice().reverse().map(h => el("tr",{}, el("td",{class:"val"}, fmtComp(h.competencia)), el("td",{class:"val"}, String(h.autorizadas)), el("td",{class:"val"}, brl(h.valor)), el("td",{class:"val"}, String(h.canceladas)), el("td",{class:"val"}, String(h.pendentes)), el("td",{class:"val"}, String(h.falhas)))));
+  }
+
+  // ---------- clientes e tomadores ----------
+  let tomadores = [];
+  async function carregarTomadores(){
+    try { tomadores = await api("/api/tomadores"); } catch { tomadores = []; }
+    $("s-tomador").replaceChildren(el("option",{value:""},"Digitar um novo"), ...tomadores.map(t => el("option",{value:t.doc}, `${t.nome || "(sem nome)"} · ${fmtCnpj(t.doc)}`)));
+  }
+  $("s-tomador").onchange = () => {
+    const t = tomadores.find(x => x.doc === $("s-tomador").value); if(!t) return;
+    const m = { "s-doc": t.doc, "s-nome": t.nome, "s-email": t.email, "s-fone": t.fone, "s-cep": t.cep, "s-log": t.logradouro, "s-num": t.numero, "s-comp": t.complemento, "s-bairro": t.bairro, "s-cmun": t.cMun };
+    for(const [k,v] of Object.entries(m)) $(k).value = v || "";
+  };
+  async function renderClientes(){
+    let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
+    $("k-emp").replaceChildren(...r.clientes.map(x => el("tr",{},
+      el("td",{}, x.nome, x.razao && x.razao!==x.nome ? el("div",{class:"hint"}, x.razao) : null), el("td",{class:"val"}, fmtCnpj(x.cnpj) || "—"),
+      el("td",{}, x.aberto ? "aberto" : x.certificado ? "fechado" : "não enviado"), el("td",{}, x.emiteTodoMes ? "sim" : "não"),
+      el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));
+    await carregarTomadores();
+    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),
+      el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :
+      [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));
+  }
+
+  // ---------- relatórios ----------
+  ["r-emp","r-comp","r-amb","r-sit"].forEach(i => $(i).onchange = renderRel);
+  async function renderRel(){
+    const sel = $("r-emp"), atual = sel.value;
+    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome))); sel.value = atual;
+    const q = new URLSearchParams({ emp: sel.value, comp: $("r-comp").value, amb: $("r-amb").value, sit: $("r-sit").value });
+    $("r-csv").href = link("/relatorio/notas.csv") + "&" + q; $("r-zip").href = link("/relatorio/notas.zip") + "&" + q;
+    let p; try { p = await api(`/api/painel?comp=${$("r-comp").value || mesAtual()}&amb=${$("r-amb").value}`); } catch(e){ return; }
+    let lin = p.ambiente===1 ? p.clientes : [];
+    if(sel.value) lin = lin.filter(x => x.id === sel.value);
+    $("r-tab").replaceChildren(...(lin.length ? lin.map(x => el("tr",{}, el("td",{}, x.nome), el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, String(x.canceladas)), el("td",{class:"val"}, String(x.pendentes)), el("td",{class:"val"}, String(x.falhas)))) :
+      [el("tr",{}, el("td",{colspan:"6",class:"empty"}, p.ambiente===1 ? "Nenhuma empresa." : "Totais por cliente consideram só produção. Use a planilha para as notas de teste."))]));
+  }
 
   // ---------- histórico ----------
   let histTimer = null;

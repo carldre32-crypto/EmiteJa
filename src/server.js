@@ -13,7 +13,7 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { danfseHtml } from "./danfse.js";
-import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe } from "./store.js";
+import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
 import { criarZip } from "./zip.js";
@@ -281,6 +281,7 @@ async function emitirNFSe(b) {
     const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
     avancarDps(reg);
+    lembrarTomador(b.dados.toma, reg);
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
     if (!r.status || r.status >= 500) registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", http: r.status, erro: reg.motivo.slice(0, 500) });
@@ -432,6 +433,72 @@ async function pdfDaNota(reg, xml, loja = store.atual) {
   return pdf;
 }
 
+// ---------- clientes (empresas emitentes) e tomadores ----------
+function lembrarTomador(t, reg) {
+  if (!t || !t.doc) return;
+  try {
+    store.salvarTomador({ doc: t.doc, nome: t.nome, email: t.email, fone: t.fone, cep: t.cep, logradouro: t.logradouro, numero: t.numero,
+      complemento: t.complemento, bairro: t.bairro, cMun: t.cMun, ultimaNota: reg.dhEmi });
+  } catch (e) { console.error("Não consegui guardar o tomador:", e.message); }
+}
+// Resumo de cada empresa emitente na competência pedida (só notas de produção e autorizadas contam como emitidas).
+function resumoClientes(comp) {
+  return store.empresas().map((e) => {
+    const notas = (() => { try { return store.lojaDe(e.id).notas(); } catch { return []; } })().filter((n) => n.tpAmb === 1);
+    const daComp = notas.filter((n) => competenciaDe(n) === comp);
+    const aut = daComp.filter((n) => n.status === "autorizada");
+    const ultima = notas.filter((n) => n.status === "autorizada").map((n) => n.dhEmi).sort().pop() || null;
+    return { ...e, aberto: certs.has(e.id), autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
+      canceladas: daComp.filter((n) => n.status === "cancelada").length, pendentes: daComp.filter((n) => n.status === "pendente").length,
+      falhas: daComp.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length, ultimaNota: ultima,
+      situacao: aut.length ? "emitida" : e.emiteTodoMes ? "pendente" : "sem previsão" };
+  });
+}
+
+// ---------- painel ----------
+// Só conta como emitida a nota autorizada; rejeitada e não enviada aparecem só em "falhas".
+function painel(comp, amb) {
+  const todas = todasNotas().filter((n) => String(n.tpAmb) === amb);
+  const conta = (l) => {
+    const aut = l.filter((n) => n.status === "autorizada");
+    return { autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
+      canceladas: l.filter((n) => n.status === "cancelada").length, pendentes: l.filter((n) => n.status === "pendente").length,
+      falhas: l.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length };
+  };
+  const comps = []; let [a, m] = comp.split("-").map(Number);
+  for (let i = 0; i < 6; i++) { comps.unshift(`${a}-${String(m).padStart(2, "0")}`); if (--m === 0) { m = 12; a--; } }
+  return {
+    competencia: comp, ambiente: Number(amb),
+    porCompetencia: conta(todas.filter((n) => n.competencia === comp)),
+    noMesDeEmissao: conta(todas.filter((n) => String(n.dhEmi || "").slice(0, 7) === comp)),
+    historico: comps.map((c) => ({ competencia: c, ...conta(todas.filter((n) => n.competencia === c)) })),
+    clientes: amb === "1" ? resumoClientes(comp) : [],
+  };
+}
+// Planilha (CSV com ; para abrir direto no Excel) das notas filtradas.
+function csvNotas(q) {
+  const cols = [["Empresa", "empresaNome"], ["CNPJ prestador", "cnpjPrestador"], ["Tipo", "tipo"], ["Ambiente", (n) => (n.tpAmb === 1 ? "produção" : "homologação")],
+    ["Número NFS-e/NF-e", (n) => n.nNFSe || (n.tipo === "nfe" ? n.numero : "")], ["Número DPS", (n) => (n.tipo === "nfse" ? n.numero : "")], ["Chave de acesso", (n) => n.chaveNfse || (n.tipo === "nfe" ? n.chave : "")],
+    ["Emissão", (n) => String(n.dhEmi || "").slice(0, 19).replace("T", " ")], ["Competência", "competencia"], ["Tomador", "cliente"], ["CPF/CNPJ tomador", "docTomador"],
+    ["Valor do serviço", (n) => (Number(n.total) || 0).toFixed(2).replace(".", ",")], ["Situação", "status"]];
+  const esc = (v) => { v = String(v ?? ""); return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const linhas = buscarNotas(q, Infinity).notas.map((n) => cols.map(([, k]) => esc(typeof k === "function" ? k(n) : n[k])).join(";"));
+  return "\uFEFF" + [cols.map(([t]) => t).join(";"), ...linhas].join("\r\n");
+}
+// ZIP com os XMLs autorizados (e eventos) das notas filtradas, em pastas empresa/competência.
+function zipNotas(q) {
+  const arqs = [];
+  for (const n of buscarNotas(q, Infinity).notas) {
+    if (!["autorizada", "cancelada"].includes(n.status)) continue;
+    const loja = store.lojaDe(n.empresa), reg = loja.nota(n.chave); if (!reg) continue;
+    const xml = loja.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe"); if (!xml) continue;
+    const nome = nomeArquivo(reg, loja), dir = `${n.cnpjPrestador}/${n.competencia}/`;
+    arqs.push({ nome: dir + nome + ".xml", dados: Buffer.from(xml, "utf8") });
+    for (const arq of Object.keys(loja.manifesto(reg))) if (/^(cancelamento|evento)|^danfse.*\.pdf$|^danfe.*\.pdf$/.test(arq)) arqs.push({ nome: `${dir}${nome}-${arq}`, dados: loja.lerArquivo(reg, arq) });
+  }
+  return arqs;
+}
+
 // ---------- pesquisa de notas (todas as empresas) ----------
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function linhaNota(n, e) {
@@ -446,7 +513,7 @@ function todasNotas() {
   for (const e of store.empresas()) { try { for (const n of store.lojaDe(e.id).notas()) out.push(linhaNota(n, e)); } catch {} }
   return out.sort((a, b) => String(b.dhEmi).localeCompare(String(a.dhEmi)));
 }
-function buscarNotas(q) {
+function buscarNotas(q, limite = 500) {
   const texto = semAcento(q.get("q")).trim(), dig = texto.replace(/\D/g, "");
   const f = { comp: q.get("comp") || "", de: q.get("de") || "", ate: q.get("ate") || "", sit: q.get("sit") || "", amb: q.get("amb") || "", emp: q.get("emp") || "", tipo: q.get("tipo") || "" };
   const lista = todasNotas().filter((n) => {
@@ -465,7 +532,7 @@ function buscarNotas(q) {
     }
     return true;
   });
-  return { total: lista.length, notas: lista.slice(0, 500) };
+  return { total: lista.length, notas: lista.slice(0, limite) };
 }
 
 // ---------- servidor ----------
@@ -524,6 +591,26 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
     if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
     if (req.method === "GET" && url.pathname === "/api/notas/busca") return json(res, 200, buscarNotas(url.searchParams));
+    if (req.method === "GET" && url.pathname === "/api/tomadores") return json(res, 200, store.tomadores());
+    if (req.method === "GET" && url.pathname === "/api/painel") {
+      const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
+      return json(res, 200, painel(comp, url.searchParams.get("amb") === "2" ? "2" : "1"));
+    }
+    if (req.method === "GET" && url.pathname === "/relatorio/notas.csv") {
+      res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="notas-${agoraBelem().iso.slice(0, 10)}.csv"` });
+      return res.end(csvNotas(url.searchParams));
+    }
+    if (req.method === "GET" && url.pathname === "/relatorio/notas.zip") {
+      const arqs = zipNotas(url.searchParams);
+      if (!arqs.length) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Nenhuma nota autorizada com esses filtros."); }
+      registro.operacao("baixar zip de notas", { filtros: Object.fromEntries(url.searchParams), arquivos: arqs.length });
+      res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="notas-${agoraBelem().iso.slice(0, 10)}.zip"` });
+      return res.end(criarZip(arqs));
+    }
+    if (req.method === "GET" && url.pathname === "/api/clientes") {
+      const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
+      return json(res, 200, { competencia: comp, clientes: resumoClientes(comp) });
+    }
     if (req.method === "GET" && url.pathname === "/api/registros") return json(res, 200, registro.ler(String(url.searchParams.get("tipo") || "operacoes"), String(url.searchParams.get("mes") || new Date().toISOString().slice(0, 7))));
     if (req.method === "GET" && url.pathname === "/api/lote/origem") return json(res, 200, loteOrigem(String(url.searchParams.get("mes") || "")));
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
@@ -596,7 +683,7 @@ const server = http.createServer(async (req, res) => {
           // Sob a trava, relendo a configuração: outro computador pode ter avançado a numeração depois que esta tela abriu.
           // O próximo número nunca volta para um número já usado ou em uso.
           store.atualizarConfig((cfg) => {
-            cfg.empresa = { ...cfg.empresa, ...b.empresa };
+            cfg.empresa = { ...cfg.empresa, ...b.empresa, conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
             const ajusta = (tipo, grupo, novo, sMin, sMax) => {
               if (!novo) return;
               for (const t of [1, 2]) {
@@ -610,6 +697,7 @@ const server = http.createServer(async (req, res) => {
             ajusta("nfse", cfg.nfse, b.nfse, 1, 49999);
           });
           aposRenomear(store.renomearPeloCnpj());
+          registro.operacao("salvar empresa", { empresa: store.ativa });
           return json(res, 200, estado());
         }
         case "/api/sefaz/status": {
@@ -621,6 +709,12 @@ const server = http.createServer(async (req, res) => {
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
         case "/api/nfe/consultar": return json(res, 200, await comTrava(() => comRegistro("consultar", b, consultarNFe)));
         case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => comRegistro("cancelar", b, cancelarNFe)));
+        case "/api/tomadores/salvar": {
+          const t = store.salvarTomador({ ...b.tomador, ultimaNota: undefined });
+          if (!t) throw usuario("Informe um CPF ou CNPJ válido.");
+          return json(res, 200, store.tomadores());
+        }
+        case "/api/tomadores/excluir": store.excluirTomador(String(b.doc || "")); return json(res, 200, store.tomadores());
         case "/api/lote/importar": return json(res, 200, await loteImportar(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }

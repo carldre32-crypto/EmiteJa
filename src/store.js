@@ -80,6 +80,21 @@ function lojaEmpresa(pasta) {
         gravar(INDICE, l);
       });
     },
+    // Tomadores (clientes da empresa emitente), guardados a cada nota autorizada ou cadastrados à mão.
+    tomadores() { return ler(path.join(pasta, "tomadores.json"), []); },
+    salvarTomador(t) {
+      const doc = String(t.doc || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+      if (doc.length !== 11 && doc.length !== 14) return null;
+      return comTravaArquivo(pasta, () => {
+        const f = path.join(pasta, "tomadores.json"); const l = ler(f, []);
+        const i = l.findIndex((x) => x.doc === doc);
+        const novo = { ...(i >= 0 ? l[i] : {}), ...Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined && v !== "")), doc };
+        if (i >= 0) l[i] = novo; else l.push(novo);
+        l.sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
+        gravar(f, l); return novo;
+      });
+    },
+    excluirTomador(doc) { comTravaArquivo(pasta, () => { const f = path.join(pasta, "tomadores.json"); gravar(f, ler(f, []).filter((x) => x.doc !== doc)); }); },
     // Menor número livre para a série: nunca abaixo de um número já usado ou em uso.
     minimoLivre(tipo, tpAmb, serie, notas = this.notas()) {
       let m = 1;
@@ -226,7 +241,7 @@ export function criarStore(base) {
       return lista().map((id) => {
         const l = lojaEmpresa(path.join(EMPRESAS, id));
         const e = l.config().empresa;
-        return { id, nome: e.fantasia || e.razao || "Empresa sem nome", razao: e.razao || "", cnpj: e.cnpj || "", certificado: fs.existsSync(l.pfxPath) };
+        return { id, nome: e.fantasia || e.razao || "Empresa sem nome", razao: e.razao || "", cnpj: e.cnpj || "", certificado: fs.existsSync(l.pfxPath), emiteTodoMes: e.emiteTodoMes === true };
       });
     },
     usar(id) {
@@ -267,7 +282,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "tomadores", "salvarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }
