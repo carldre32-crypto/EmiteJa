@@ -51,6 +51,10 @@ export const enviandoAgora = (n) => n.status === "pendente" && n.enviandoDesde &
 // Números já usados (ou em uso) não podem ser repetidos. Rejeitada e não enviada liberam o número.
 const OCUPA_NUMERO = ["pendente", "autorizada", "cancelada", "denegada", "substituida"];
 
+const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+// Competência da nota (AAAA-MM): a informada na emissão ou, sem ela, o mês de emissão.
+export const competenciaDe = (reg) => (/^\d{4}-\d{2}/.test(String(reg.competencia || "")) ? String(reg.competencia).slice(0, 7) : String(reg.dhEmi || new Date().toISOString()).slice(0, 7));
+
 const padrao = () => ({ empresa: { uf: "PA", municipio: "Belem", cMun: "1501402", crt: 1, csosn: "102", cstIcms: "00", cstPis: "07", cstCofins: "07", cfop: "5102", natOp: "Venda de mercadoria" },
   nfe: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } },
   nfse: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } } });
@@ -110,16 +114,69 @@ function lojaEmpresa(pasta) {
     avancar(tipo, tpAmb, numero) {
       this.atualizarConfig((c) => { const g = tipo === "nfse" ? c.nfse : c.nfe; if (!(Number(g.proximo[tpAmb]) > numero)) g.proximo[tpAmb] = numero + 1; });
     },
-    pastaMes(dhEmi) { const p = path.join(NOTAS, dhEmi.slice(0, 7)); fs.mkdirSync(p, { recursive: true }); return p; },
-    salvarXml(reg, sufixo, xml) {
-      const f = path.join(this.pastaMes(reg.dhEmi), `${reg.chave}-${sufixo}.xml`);
-      fs.writeFileSync(f, xml); return f;
+    // Documentos de cada nota: <ambiente>/<ano>/<competência AAAA-MM>/<id da nota>/ (dps.xml, nfse.xml, eventos, danfse.pdf).
+    // Cada arquivo é gravado uma única vez e tem o SHA-256 anotado em manifesto.json; o conteúdo fiscal nunca é reescrito.
+    pastaNota(reg) {
+      const comp = competenciaDe(reg);
+      return path.join(pasta, Number(reg.tpAmb) === 1 ? "producao" : "homologacao", comp.slice(0, 4), comp, String(reg.chave));
     },
-    salvarPdf(reg, nome, buf) { const f = path.join(this.pastaMes(reg.dhEmi), `${reg.chave}-${nome}.pdf`); fs.writeFileSync(f, buf); return f; },
-    lerPdf(reg, nome) { const f = path.join(NOTAS, reg.dhEmi.slice(0, 7), `${reg.chave}-${nome}.pdf`); return fs.existsSync(f) ? fs.readFileSync(f) : null; },
-    lerXml(reg, sufixo) {
-      const f = path.join(NOTAS, reg.dhEmi.slice(0, 7), `${reg.chave}-${sufixo}.xml`);
-      return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
+    salvarArquivo(reg, nome, conteudo) {
+      const dir = this.pastaNota(reg); fs.mkdirSync(dir, { recursive: true });
+      const buf = Buffer.isBuffer(conteudo) ? conteudo : Buffer.from(String(conteudo), "utf8");
+      const hash = sha256(buf);
+      return comTravaArquivo(pasta, () => {
+        const man = ler(path.join(dir, "manifesto.json"), {});
+        let final = nome;
+        if (man[nome] && man[nome].sha256 !== hash) {
+          // Já existe um documento com esse nome e conteúdo diferente: o original fica como está e o novo ganha outro nome.
+          if (Object.values(man).some((m) => m.sha256 === hash)) return path.join(dir, nome);
+          const [base, ext] = [nome.replace(/\.[^.]+$/, ""), nome.match(/\.[^.]+$/)?.[0] || ""];
+          final = `${base}-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}${ext}`;
+        } else if (man[nome]) return path.join(dir, nome);
+        const f = path.join(dir, final);
+        fs.writeFileSync(f, buf);
+        man[final] = { sha256: hash, bytes: buf.length, gravadoEm: new Date().toISOString() };
+        gravar(path.join(dir, "manifesto.json"), man);
+        return f;
+      });
+    },
+    lerArquivo(reg, nome) {
+      const f = path.join(this.pastaNota(reg), nome);
+      if (fs.existsSync(f)) return fs.readFileSync(f);
+      // Formato antigo (antes de 12/2026): notas/AAAA-MM/<id>-<tipo>.xml|pdf
+      const antigo = path.join(NOTAS, String(reg.dhEmi || "").slice(0, 7), `${reg.chave}-${nome}`);
+      return fs.existsSync(antigo) ? fs.readFileSync(antigo) : null;
+    },
+    manifesto(reg) { return ler(path.join(this.pastaNota(reg), "manifesto.json"), {}); },
+    salvarXml(reg, tipo, xml) { return this.salvarArquivo(reg, `${tipo}.xml`, xml); },
+    lerXml(reg, tipo) { const b = this.lerArquivo(reg, `${tipo}.xml`); return b ? b.toString("utf8") : null; },
+    salvarPdf(reg, nome, buf) { return this.salvarArquivo(reg, `${nome}.pdf`, buf); },
+    lerPdf(reg, nome) { return this.lerArquivo(reg, `${nome}.pdf`); },
+    // Copia as notas do formato antigo para as pastas novas (sem apagar nada). Roda uma vez por empresa.
+    migrar() {
+      const marca = path.join(pasta, ".organizado-v2");
+      if (fs.existsSync(marca)) return 0;
+      let n = 0;
+      for (const reg of this.notas()) {
+        const mes = String(reg.dhEmi || "").slice(0, 7);
+        const dirAntigo = path.join(NOTAS, mes);
+        if (!mes || !fs.existsSync(dirAntigo)) continue;
+        const extra = {};
+        if (!reg.competencia) {
+          const x = ["dps", "nfse", "nfe", "assinada"].map((t) => path.join(dirAntigo, `${reg.chave}-${t}.xml`)).find((f) => fs.existsSync(f));
+          const dc = x && fs.readFileSync(x, "utf8").match(/<(?:\w+:)?dCompet>(\d{4}-\d{2})/);
+          extra.competencia = dc ? dc[1] : mes;
+        }
+        const r2 = { ...reg, ...extra };
+        for (const f of fs.readdirSync(dirAntigo)) {
+          if (!f.startsWith(reg.chave + "-")) continue;
+          this.salvarArquivo(r2, f.slice(reg.chave.length + 1), fs.readFileSync(path.join(dirAntigo, f)));
+          n++;
+        }
+        if (extra.competencia) this.salvarNota({ chave: reg.chave, ...extra });
+      }
+      fs.writeFileSync(marca, new Date().toISOString());
+      return n;
     },
   };
 }
@@ -199,6 +256,8 @@ export function criarStore(base) {
       this.usar(cnpj);
       return { antes, depois: cnpj };
     },
+    // Organiza as notas antigas nas pastas novas, empresa por empresa (cópia; os arquivos antigos ficam).
+    migrarTodas() { let n = 0; for (const id of lista()) { try { n += lojaEmpresa(path.join(EMPRESAS, id)).migrar(); } catch (e) { console.error(`Não consegui organizar as notas de ${id}:`, e.message); } } return n; },
     cnpjEmUso(cnpj, exceto) {
       const so = (c) => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
       cnpj = so(cnpj);
@@ -206,7 +265,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }

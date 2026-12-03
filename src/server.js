@@ -13,8 +13,10 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { danfseHtml } from "./danfse.js";
-import { criarStore, enviandoAgora, ENVIO_MAX_MS } from "./store.js";
+import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe } from "./store.js";
 import * as registro from "./registro.js";
+import { htmlParaPdf } from "./pdf.js";
+import { criarZip } from "./zip.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 
@@ -136,7 +138,8 @@ async function emitirNFe(b) {
   let nfe;
   const reg = await reservarNumero("nfe", tpAmb, (numero, serie, c) => {
     nfe = montarNFe(c.empresa, b.dados, { tpAmb, serie, numero });
-    return { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, cliente: b.dados.dest.nome, total: nfe.total,
+    return { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, competencia: nfe.dhEmi.slice(0, 7), cliente: b.dados.dest.nome, total: nfe.total,
+      cnpjPrestador: docId(c.empresa.cnpj), docTomador: docId(b.dados.dest?.doc || b.dados.dest?.cnpj || b.dados.dest?.cpf),
       dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
   });
   let assinada;
@@ -241,7 +244,8 @@ async function emitirNFSe(b) {
   let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
-    return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, cliente: b.dados.toma?.nome || "Não identificado", total: dps.total,
+    return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
+      cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
   });
   const { serie, numero } = reg;
@@ -409,6 +413,24 @@ async function buscarCnpj(cnpj) {
   throw usuario("Não consegui consultar esse CNPJ agora. Preencha à mão.");
 }
 
+// ---------- documentos ----------
+// Nome dos arquivos baixados: CNPJ do emitente, número da nota e competência (ex.: 12345678000199_NFSe-15_2026-11).
+function nomeArquivo(reg) {
+  const n = reg.tipo === "nfse" ? (reg.nNFSe ? `NFSe-${reg.nNFSe}` : `DPS-${reg.numero}`) : `NFe-${reg.numero}`;
+  const amb = reg.tpAmb === 1 ? "" : "_TESTE";
+  return `${reg.cnpjPrestador || docId(store.config().empresa.cnpj)}_${n}_${competenciaDe(reg)}${amb}`.replace(/[^0-9A-Za-z_.-]/g, "");
+}
+// PDF do DANFSe/DANFE: gerado do XML autorizado e guardado junto da nota (refeito se a nota for cancelada depois).
+async function pdfDaNota(reg, xml) {
+  const nome = (reg.tipo === "nfse" ? "danfse" : "danfe") + (reg.status === "cancelada" ? "-cancelada" : "");
+  const salvo = store.lerPdf(reg, nome);
+  if (salvo) return salvo;
+  const opts = { cancelada: reg.status === "cancelada" };
+  const pdf = await htmlParaPdf(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
+  store.salvarPdf(reg, nome, pdf);
+  return pdf;
+}
+
 // ---------- servidor ----------
 const server = http.createServer(async (req, res) => {
   try {
@@ -433,12 +455,30 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
     }
+    if (req.method === "GET" && /^\/(pdf|zip)\//.test(url.pathname)) {
+      const [, tipo, chave] = url.pathname.split("/");
+      const reg = store.nota(decodeURIComponent(chave || ""));
+      const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
+      const xml = reg && store.lerXml(reg, suf);
+      if (!xml) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Documento indisponível: a nota não tem XML autorizado."); }
+      const pdf = await pdfDaNota(reg, xml);
+      const nome = nomeArquivo(reg);
+      if (tipo === "pdf") {
+        res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `${url.searchParams.has("baixar") ? "attachment" : "inline"}; filename="${nome}.pdf"` });
+        return res.end(pdf);
+      }
+      const arqs = [{ nome: `${nome}.xml`, dados: Buffer.from(xml, "utf8") }, { nome: `${nome}.pdf`, dados: pdf }];
+      for (const [arq] of Object.entries(store.manifesto(reg))) if (/^(cancelamento|evento)/.test(arq)) arqs.push({ nome: `${nome}-${arq}`, dados: store.lerArquivo(reg, arq) });
+      registro.operacao("baixar zip", resumo(reg));
+      res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${nome}.zip"` });
+      return res.end(criarZip(arqs));
+    }
     if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
       const reg = store.nota(url.pathname.slice(5));
       const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
       const xml = reg && store.lerXml(reg, suf);
       if (!xml) { res.writeHead(404); return res.end("XML indisponível."); }
-      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${reg.chaveNfse || reg.chave}-${suf}.xml"` });
+      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${nomeArquivo(reg)}.xml"` });
       return res.end(xml);
     }
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
@@ -568,3 +608,5 @@ function ouvir(porta, tentativas = 8) {
 }
 ouvir(Number(process.env.EMITEJA_PORTA || 8723));
 abrirSalvas();
+// Organiza as notas antigas nas pastas novas depois que a tela já abriu (não atrasa a abertura).
+setTimeout(() => { try { const n = store.migrarTodas(); if (n) console.log(`${n} arquivos de notas antigas copiados para as pastas novas.`); } catch (e) { console.error(e); } }, 3000);

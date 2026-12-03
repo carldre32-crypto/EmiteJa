@@ -597,7 +597,7 @@ a{color:var(--accent)}
         ? (r.tpAmb===1 ? "Emissor Nacional, PRODUÇÃO (nota real) · sefin.nfse.gov.br" : "Emissor Nacional, Produção Restrita (teste, sem valor fiscal) · sefin.producaorestrita.nfse.gov.br")
         : (r.tpAmb===1 ? "SEFAZ, PRODUÇÃO (nota real)" : "SEFAZ, homologação (teste, sem valor fiscal)"))) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
-      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
+      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)")) : null));
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
 
@@ -666,7 +666,7 @@ a{color:var(--accent)}
     if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhuma nota ainda. Emita a primeira em Emitir NF-e."))); return; }
     for(const r of h){
       const acoes = el("div",{class:"row"});
-      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"));
+      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"ZIP"));
       acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
       if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
       tb.append(el("tr",{},
