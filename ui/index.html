@@ -674,7 +674,7 @@ a{color:var(--accent)}
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, r.cliente||""),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }

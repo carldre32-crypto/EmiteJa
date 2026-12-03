@@ -2,10 +2,54 @@
 // com configuração, numeração, notas (XML) e certificado separados.
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import crypto from "node:crypto";
 
 const ler = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
 // Grava num arquivo temporário e troca, para não corromper se o PC desligar no meio.
-const gravar = (f, obj) => { const tmp = f + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj, null, 2)); fs.renameSync(tmp, f); };
+// No Windows a troca falha (EPERM/EBUSY) se outro computador estiver lendo o arquivo naquele instante: tenta de novo.
+const gravar = (f, obj) => {
+  const tmp = f + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  for (let t = 0; ; t++) {
+    try { fs.renameSync(tmp, f); return; } catch (e) {
+      if (t >= 20 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) { fs.rmSync(tmp, { force: true }); throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+};
+
+// Quem está usando o programa (a pasta "dados" fica no servidor e várias pessoas abrem o EmiteJá ao mesmo tempo).
+export const quem = () => { try { return { usuario: os.userInfo().username, computador: os.hostname() }; } catch { return { usuario: "?", computador: os.hostname() }; } };
+const quemTxt = () => { const q = quem(); return `${q.usuario} em ${q.computador}`; };
+
+// Trava entre computadores: um arquivo ".trava" criado de forma exclusiva na pasta da empresa.
+// Só protege trechos curtos (ler e gravar os arquivos JSON); o envio ao governo acontece fora dela.
+// Uma trava com mais de 30 s é de um programa que fechou no meio e pode ser descartada.
+const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export function comTravaArquivo(pasta, fn, { espera = 15000, velha = 30000 } = {}) {
+  const f = path.join(pasta, ".trava");
+  const ate = Date.now() + espera;
+  let fd;
+  for (;;) {
+    try { fd = fs.openSync(f, "wx"); break; } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      try { if (Date.now() - fs.statSync(f).mtimeMs > velha) { fs.rmSync(f, { force: true }); continue; } } catch { continue; }
+      if (Date.now() > ate) {
+        let dono = ""; try { dono = JSON.parse(fs.readFileSync(f, "utf8")).quem; } catch {}
+        throw Object.assign(new Error(`Os dados desta empresa estão sendo gravados por outro computador${dono ? " (" + dono + ")" : ""}. Tente de novo em alguns segundos.`), { usuario: true });
+      }
+      dorme(40 + Math.random() * 60);
+    }
+  }
+  try { fs.writeSync(fd, JSON.stringify({ quem: quemTxt(), desde: new Date().toISOString() })); } catch {}
+  try { return fn(); } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(f, { force: true }); }
+}
+
+// Nota sendo enviada agora (por este ou por outro computador). Passados 3 minutos sem resposta, vira "situação incerta".
+export const ENVIO_MAX_MS = 3 * 60 * 1000;
+export const enviandoAgora = (n) => n.status === "pendente" && n.enviandoDesde && Date.now() - Date.parse(n.enviandoDesde) < ENVIO_MAX_MS;
+// Números já usados (ou em uso) não podem ser repetidos. Rejeitada e não enviada liberam o número.
+const OCUPA_NUMERO = ["pendente", "autorizada", "cancelada", "denegada", "substituida"];
 
 const padrao = () => ({ empresa: { uf: "PA", municipio: "Belem", cMun: "1501402", crt: 1, csosn: "102", cstIcms: "00", cstPis: "07", cstCofins: "07", cfop: "5102", natOp: "Venda de mercadoria" },
   nfe: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } },
@@ -20,13 +64,51 @@ function lojaEmpresa(pasta) {
     pasta,
     pfxPath: path.join(pasta, "certificado.pfx"),
     config() { const p = padrao(); const c = ler(CONFIG, p); c.empresa = { ...p.empresa, ...c.empresa }; c.nfe = { ...p.nfe, ...c.nfe }; c.nfse = { ...p.nfse, ...c.nfse }; return c; },
-    salvarConfig(c) { gravar(CONFIG, c); },
+    salvarConfig(c) { comTravaArquivo(pasta, () => gravar(CONFIG, c)); },
+    // Lê, altera e grava a configuração sob a trava, sem apagar o que outro computador acabou de gravar.
+    atualizarConfig(fn) { return comTravaArquivo(pasta, () => { const c = this.config(); const r = fn(c); gravar(CONFIG, c); return r; }); },
     notas() { return ler(INDICE, []); },
     nota(chave) { return this.notas().find((n) => n.chave === chave); },
     salvarNota(reg) {
-      const l = this.notas(); const i = l.findIndex((n) => n.chave === reg.chave);
-      if (i >= 0) l[i] = { ...l[i], ...reg }; else l.unshift(reg);
-      gravar(INDICE, l);
+      comTravaArquivo(pasta, () => {
+        const l = this.notas(); const i = l.findIndex((n) => n.chave === reg.chave);
+        if (i >= 0) l[i] = { ...l[i], ...reg }; else l.unshift(reg);
+        gravar(INDICE, l);
+      });
+    },
+    // Menor número livre para a série: nunca abaixo de um número já usado ou em uso.
+    minimoLivre(tipo, tpAmb, serie, notas = this.notas()) {
+      let m = 1;
+      for (const n of notas) if ((n.tipo === "nfse") === (tipo === "nfse") && n.tpAmb === tpAmb && Number(n.serie) === Number(serie) && OCUPA_NUMERO.includes(n.status)) m = Math.max(m, Number(n.numero) + 1);
+      return m;
+    },
+    /**
+     * Reserva o próximo número e grava a nota como "pendente" (enviando), tudo sob a trava.
+     * montar(numero, serie, cfg) devolve o registro da nota. Retorna { reg } ou { ocupada } se outra nota da
+     * mesma empresa e ambiente está sendo enviada agora, ou lança erro se há nota com situação incerta.
+     */
+    reservar(tipo, tpAmb, montar) {
+      return comTravaArquivo(pasta, () => {
+        const cfg = this.config(); const notas = this.notas();
+        const mesmo = (n) => (n.tipo === "nfse") === (tipo === "nfse") && n.tpAmb === tpAmb;
+        const agora = notas.find((n) => mesmo(n) && enviandoAgora(n));
+        if (agora) return { ocupada: agora };
+        const pend = notas.find((n) => mesmo(n) && n.status === "pendente");
+        if (pend) throw Object.assign(new Error(tipo === "nfse"
+          ? `A NFS-e (DPS nº ${pend.numero}) ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`
+          : `A nota nº ${pend.numero} ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`), { usuario: true });
+        const grupo = tipo === "nfse" ? cfg.nfse : cfg.nfe;
+        const serie = grupo.serie[tpAmb];
+        const numero = Math.max(Number(grupo.proximo[tpAmb]) || 1, this.minimoLivre(tipo, tpAmb, serie, notas));
+        const reg = { ...montar(numero, serie, cfg), status: "pendente", enviandoDesde: new Date().toISOString(), enviadoPor: quemTxt() };
+        notas.unshift(reg);
+        gravar(INDICE, notas);
+        return { reg };
+      });
+    },
+    // Depois de usado, o próximo número passa a ser o seguinte (nunca volta para trás).
+    avancar(tipo, tpAmb, numero) {
+      this.atualizarConfig((c) => { const g = tipo === "nfse" ? c.nfse : c.nfe; if (!(Number(g.proximo[tpAmb]) > numero)) g.proximo[tpAmb] = numero + 1; });
     },
     pastaMes(dhEmi) { const p = path.join(NOTAS, dhEmi.slice(0, 7)); fs.mkdirSync(p, { recursive: true }); return p; },
     salvarXml(reg, sufixo, xml) {
@@ -45,7 +127,9 @@ function lojaEmpresa(pasta) {
 export function criarStore(base) {
   const DADOS = path.join(base, "dados");
   const EMPRESAS = path.join(DADOS, "empresas");
-  const ATIVA = path.join(DADOS, "ativa.json");
+  // Empresa selecionada lembrada por usuário do Windows (a pasta é compartilhada no servidor).
+  const ATIVA_GERAL = path.join(DADOS, "ativa.json");
+  const ATIVA = path.join(DADOS, "ativa-" + crypto.createHash("sha256").update(quemTxt().toLowerCase()).digest("hex").slice(0, 16) + ".json");
   fs.mkdirSync(EMPRESAS, { recursive: true });
   const idValido = (id) => /^[a-z0-9-]{1,40}$/.test(String(id));
   const lista = () => fs.readdirSync(EMPRESAS, { withFileTypes: true }).filter((d) => d.isDirectory() && idValido(d.name)).map((d) => d.name).sort();
@@ -72,7 +156,7 @@ export function criarStore(base) {
   };
   if (!lista().length) gravar(ATIVA, { id: nova() });
 
-  let ativaId = ler(ATIVA, {}).id;
+  let ativaId = ler(ATIVA, null)?.id || ler(ATIVA_GERAL, {}).id;
   if (!lista().includes(ativaId)) ativaId = lista()[0];
   let atual = lojaEmpresa(path.join(EMPRESAS, ativaId));
 
@@ -122,7 +206,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }
