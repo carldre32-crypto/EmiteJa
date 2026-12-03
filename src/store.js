@@ -256,6 +256,8 @@ export function criarStore(base) {
       this.usar(cnpj);
       return { antes, depois: cnpj };
     },
+    // Loja de qualquer empresa (para pesquisar e baixar documentos sem trocar a empresa selecionada).
+    lojaDe(id) { return id && id !== ativaId ? lojaEmpresa(this.pastaDe(id)) : atual; },
     // Organiza as notas antigas nas pastas novas, empresa por empresa (cópia; os arquivos antigos ficam).
     migrarTodas() { let n = 0; for (const id of lista()) { try { n += lojaEmpresa(path.join(EMPRESAS, id)).migrar(); } catch (e) { console.error(`Não consegui organizar as notas de ${id}:`, e.message); } } return n; },
     cnpjEmUso(cnpj, exceto) {

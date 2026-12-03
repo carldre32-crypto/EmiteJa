@@ -415,20 +415,57 @@ async function buscarCnpj(cnpj) {
 
 // ---------- documentos ----------
 // Nome dos arquivos baixados: CNPJ do emitente, número da nota e competência (ex.: 12345678000199_NFSe-15_2026-11).
-function nomeArquivo(reg) {
+function lojaPedida(url) { try { return store.lojaDe(String(url.searchParams.get("e") || "")); } catch { return store.atual; } }
+function nomeArquivo(reg, loja = store.atual) {
   const n = reg.tipo === "nfse" ? (reg.nNFSe ? `NFSe-${reg.nNFSe}` : `DPS-${reg.numero}`) : `NFe-${reg.numero}`;
   const amb = reg.tpAmb === 1 ? "" : "_TESTE";
-  return `${reg.cnpjPrestador || docId(store.config().empresa.cnpj)}_${n}_${competenciaDe(reg)}${amb}`.replace(/[^0-9A-Za-z_.-]/g, "");
+  return `${reg.cnpjPrestador || docId(loja.config().empresa.cnpj)}_${n}_${competenciaDe(reg)}${amb}`.replace(/[^0-9A-Za-z_.-]/g, "");
 }
 // PDF do DANFSe/DANFE: gerado do XML autorizado e guardado junto da nota (refeito se a nota for cancelada depois).
-async function pdfDaNota(reg, xml) {
+async function pdfDaNota(reg, xml, loja = store.atual) {
   const nome = (reg.tipo === "nfse" ? "danfse" : "danfe") + (reg.status === "cancelada" ? "-cancelada" : "");
-  const salvo = store.lerPdf(reg, nome);
+  const salvo = loja.lerPdf(reg, nome);
   if (salvo) return salvo;
   const opts = { cancelada: reg.status === "cancelada" };
   const pdf = await htmlParaPdf(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
-  store.salvarPdf(reg, nome, pdf);
+  loja.salvarPdf(reg, nome, pdf);
   return pdf;
+}
+
+// ---------- pesquisa de notas (todas as empresas) ----------
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function linhaNota(n, e) {
+  const toma = n.dados?.toma || n.dados?.dest || {};
+  return { chave: n.chave, empresa: e.id, empresaNome: e.nome, cnpjPrestador: n.cnpjPrestador || docId(e.cnpj), tipo: n.tipo || "nfe", tpAmb: n.tpAmb,
+    numero: n.numero, serie: n.serie, nNFSe: n.nNFSe || null, chaveNfse: n.chaveNfse || null, dhEmi: n.dhEmi, competencia: competenciaDe(n),
+    cliente: n.cliente || toma.nome || "", docTomador: n.docTomador || docId(toma.doc || toma.cnpj || toma.cpf), total: n.total, status: n.status,
+    motivo: n.motivo, enviandoDesde: n.enviandoDesde, enviadoPor: n.enviadoPor };
+}
+function todasNotas() {
+  const out = [];
+  for (const e of store.empresas()) { try { for (const n of store.lojaDe(e.id).notas()) out.push(linhaNota(n, e)); } catch {} }
+  return out.sort((a, b) => String(b.dhEmi).localeCompare(String(a.dhEmi)));
+}
+function buscarNotas(q) {
+  const texto = semAcento(q.get("q")).trim(), dig = texto.replace(/\D/g, "");
+  const f = { comp: q.get("comp") || "", de: q.get("de") || "", ate: q.get("ate") || "", sit: q.get("sit") || "", amb: q.get("amb") || "", emp: q.get("emp") || "", tipo: q.get("tipo") || "" };
+  const lista = todasNotas().filter((n) => {
+    if (f.emp && n.empresa !== f.emp) return false;
+    if (f.amb && String(n.tpAmb) !== f.amb) return false;
+    if (f.tipo && n.tipo !== f.tipo) return false;
+    if (f.sit && (f.sit === "falha" ? !["rejeitada", "nao_enviada", "denegada"].includes(n.status) : n.status !== f.sit)) return false;
+    if (f.comp && n.competencia !== f.comp) return false;
+    const dia = String(n.dhEmi || "").slice(0, 10);
+    if (f.de && dia < f.de) return false;
+    if (f.ate && dia > f.ate) return false;
+    if (texto) {
+      const nome = semAcento(n.cliente + " " + n.empresaNome).includes(texto);
+      const num = dig && (String(n.nNFSe || "") === dig || String(n.numero) === dig || (dig.length >= 8 && (String(n.docTomador).includes(dig) || String(n.cnpjPrestador).includes(dig))) || (dig.length >= 20 && String(n.chaveNfse || n.chave).includes(dig)));
+      if (!nome && !num) return false;
+    }
+    return true;
+  });
+  return { total: lista.length, notas: lista.slice(0, 500) };
 }
 
 // ---------- servidor ----------
@@ -447,8 +484,9 @@ const server = http.createServer(async (req, res) => {
     if (!tokenOk) { res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Abra o EmiteJá pelo atalho de novo."); }
 
     if (req.method === "GET" && url.pathname.startsWith("/danfe/")) {
-      const reg = store.nota(url.pathname.slice(7));
-      const xml = reg && store.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
+      const loja = lojaPedida(url);
+      const reg = loja.nota(url.pathname.slice(7));
+      const xml = reg && loja.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
       if (!xml) { res.writeHead(404); return res.end("Documento indisponível."); }
       const opts = { cancelada: reg.status === "cancelada" };
       // NFS-e: desde 03/08/2026 (NT 008/2026) o governo não gera mais o PDF; o EmiteJá monta o DANFSe v2.0 a partir do XML autorizado.
@@ -457,32 +495,35 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && /^\/(pdf|zip)\//.test(url.pathname)) {
       const [, tipo, chave] = url.pathname.split("/");
-      const reg = store.nota(decodeURIComponent(chave || ""));
+      const loja = lojaPedida(url);
+      const reg = loja.nota(decodeURIComponent(chave || ""));
       const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
-      const xml = reg && store.lerXml(reg, suf);
+      const xml = reg && loja.lerXml(reg, suf);
       if (!xml) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Documento indisponível: a nota não tem XML autorizado."); }
-      const pdf = await pdfDaNota(reg, xml);
-      const nome = nomeArquivo(reg);
+      const pdf = await pdfDaNota(reg, xml, loja);
+      const nome = nomeArquivo(reg, loja);
       if (tipo === "pdf") {
         res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `${url.searchParams.has("baixar") ? "attachment" : "inline"}; filename="${nome}.pdf"` });
         return res.end(pdf);
       }
       const arqs = [{ nome: `${nome}.xml`, dados: Buffer.from(xml, "utf8") }, { nome: `${nome}.pdf`, dados: pdf }];
-      for (const [arq] of Object.entries(store.manifesto(reg))) if (/^(cancelamento|evento)/.test(arq)) arqs.push({ nome: `${nome}-${arq}`, dados: store.lerArquivo(reg, arq) });
+      for (const [arq] of Object.entries(loja.manifesto(reg))) if (/^(cancelamento|evento)/.test(arq)) arqs.push({ nome: `${nome}-${arq}`, dados: loja.lerArquivo(reg, arq) });
       registro.operacao("baixar zip", resumo(reg));
       res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${nome}.zip"` });
       return res.end(criarZip(arqs));
     }
     if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
-      const reg = store.nota(url.pathname.slice(5));
+      const loja = lojaPedida(url);
+      const reg = loja.nota(url.pathname.slice(5));
       const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
-      const xml = reg && store.lerXml(reg, suf);
+      const xml = reg && loja.lerXml(reg, suf);
       if (!xml) { res.writeHead(404); return res.end("XML indisponível."); }
-      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${nomeArquivo(reg)}.xml"` });
+      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${nomeArquivo(reg, loja)}.xml"` });
       return res.end(xml);
     }
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
     if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
+    if (req.method === "GET" && url.pathname === "/api/notas/busca") return json(res, 200, buscarNotas(url.searchParams));
     if (req.method === "GET" && url.pathname === "/api/registros") return json(res, 200, registro.ler(String(url.searchParams.get("tipo") || "operacoes"), String(url.searchParams.get("mes") || new Date().toISOString().slice(0, 7))));
     if (req.method === "GET" && url.pathname === "/api/lote/origem") return json(res, 200, loteOrigem(String(url.searchParams.get("mes") || "")));
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));

@@ -26,10 +26,20 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
-.wrap{max-width:900px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}
+.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}
+.conteudo{display:grid;gap:18px;min-width:0}
+nav.menu{position:sticky;top:12px;display:grid;gap:2px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card, transparent)}
+nav.menu .grupo{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+nav.menu button{border:0;background:none;color:var(--fg);font:500 14px var(--font);padding:9px 10px;border-radius:8px;text-align:left;cursor:pointer}
+nav.menu button:hover{background:var(--line)}
+nav.menu button[aria-selected="true"]{background:var(--accent);color:#fff}
+@media (max-width:760px){.layout{grid-template-columns:1fr}nav.menu{position:static;display:flex;overflow-x:auto}nav.menu .grupo{display:none}nav.menu button{white-space:nowrap}}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.filtros .busca{grid-column:1/-1}
 /* Faixa de topo com as ondas do escritório */
 .hero{position:relative;background:linear-gradient(160deg,var(--navy-2),var(--navy) 60%,#102a66);color:var(--hero-fg);overflow:hidden;padding:22px 0 64px}
-.hero-in{max-width:900px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
+.hero-in{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
 .marca{display:flex;align-items:center;gap:14px;animation:entra .7s ease-out both}
 .marca svg.logo{width:52px;height:52px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
 .marca .nome{display:grid;line-height:1.15}
@@ -184,13 +194,18 @@ a{color:var(--accent)}
   <div id="aviso" class="banner info"><strong>Carregando…</strong></div>
   <div id="prodline" class="banner prodline" hidden><strong>Produção: as notas emitidas aqui são reais e têm valor fiscal.</strong><span>NF-e só pode ser cancelada até 24 horas depois da autorização.</span></div>
 
-  <nav class="tabs" role="tablist">
+  <div class="layout">
+  <nav class="menu" role="tablist" aria-label="Menu">
+    <span class="grupo">Emitir</span>
     <button type="button" role="tab" aria-selected="true" data-p="p-nfse">Serviço (NFS-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-lote">Lote do mês</button>
-    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas emitidas</button>
+    <span class="grupo">Consultar</span>
+    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas</button>
+    <span class="grupo">Ajustes</span>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
+  <div class="conteudo">
 
   <!-- NFS-e -->
   <section class="panel" id="p-nfse">
@@ -298,9 +313,19 @@ a{color:var(--accent)}
 
   <!-- Histórico -->
   <section class="panel" id="p-hist" hidden>
+    <form class="filtros" id="h-filtros" onsubmit="return false">
+      <label class="busca"><b>Pesquisar</b><input id="h-q" type="search" placeholder="Número da nota, CNPJ/CPF do tomador ou nome do cliente"></label>
+      <label><b>Empresa</b><select id="h-emp"><option value="">Todas</option></select></label>
+      <label><b>Competência</b><input id="h-comp" type="month"></label>
+      <label><b>Emitidas de</b><input id="h-de" type="date"></label>
+      <label><b>até</b><input id="h-ate" type="date"></label>
+      <label><b>Situação</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="pendente">Pendente (situação incerta)</option><option value="falha">Rejeitada ou não enviada</option></select></label>
+      <label><b>Ambiente</b><select id="h-amb"><option value="">Os dois</option><option value="1">Produção</option><option value="2">Homologação</option></select></label>
+    </form>
+    <span class="hint" id="h-total"></span>
     <span class="hint" id="h-pasta"></span>
     <div class="tablewrap"><table>
-      <thead><tr><th>Emissão</th><th>Nota</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+      <thead><tr><th>Emissão</th><th>Nota</th><th>Empresa / cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
       <tbody id="h-body"></tbody>
     </table></div>
     <div id="h-cancel"></div>
@@ -390,6 +415,7 @@ a{color:var(--accent)}
       <div id="x-confirma"></div>
     </fieldset>
   </section>
+  </div></div>
   <footer class="rodape">EmiteJá · Blois &amp; Oliveira Assessoria Contábil</footer>
 </div>
 
@@ -428,8 +454,8 @@ a{color:var(--accent)}
   $("env-p").onclick = () => setAmb(1);
 
   // ---------- abas ----------
-  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
-    document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll("nav.menu button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav.menu button").forEach(x => x.setAttribute("aria-selected", x===b));
     document.querySelectorAll("section.panel").forEach(p => p.hidden = p.id !== b.dataset.p);
     if(b.dataset.p==="p-hist") renderHist();
   });
@@ -445,7 +471,7 @@ a{color:var(--accent)}
   async function trocarEmpresa(rota, body){
     $("emp-sel").disabled = true; $("emp-nova").disabled = true;
     try { await api(rota, body); limparTelas(); await carregar();
-      if($("emp-sel").value && rota.endsWith("nova")) { document.querySelector('nav.tabs button[data-p="p-cfg"]').click(); $("emp-hint").textContent = "Empresa nova criada. Envie o certificado dela e preencha os dados aqui embaixo."; }
+      if($("emp-sel").value && rota.endsWith("nova")) { document.querySelector('nav.menu button[data-p="p-cfg"]').click(); $("emp-hint").textContent = "Empresa nova criada. Envie o certificado dela e preencha os dados aqui embaixo."; }
       else $("emp-hint").textContent = "Cada empresa tem o próprio certificado, numeração e notas.";
       if(!$("p-hist").hidden) renderHist();
     } catch(e){ $("emp-hint").textContent = e.message; $("emp-sel").value = estado.ativa; }
@@ -659,25 +685,39 @@ a{color:var(--accent)}
   $("s-clear").onclick = () => { ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); };
 
   // ---------- histórico ----------
+  let histTimer = null;
+  ["h-q","h-emp","h-comp","h-de","h-ate","h-sit","h-amb"].forEach(i => $(i).addEventListener(i==="h-q"?"input":"change", () => { clearTimeout(histTimer); histTimer = setTimeout(renderHist, 250); }));
   async function renderHist(){
-    const tb = $("h-body"); let h = [];
-    try { h = await api("/api/notas"); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }
+    const tb = $("h-body"); let res;
+    const sel = $("h-emp"), atual = sel.value;
+    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""))));
+    sel.value = atual;
+    const q = new URLSearchParams({ q:$("h-q").value, emp:sel.value, comp:$("h-comp").value, de:$("h-de").value, ate:$("h-ate").value, sit:$("h-sit").value, amb:$("h-amb").value });
+    try { res = await api("/api/notas/busca?" + q); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }
+    const h = res.notas;
+    $("h-total").textContent = res.total ? `${res.total} nota${res.total>1?"s":""}` + (res.total>h.length ? ` (mostrando as ${h.length} mais recentes)` : "") : "";
     tb.replaceChildren();
-    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhuma nota ainda. Emita a primeira em Emitir NF-e."))); return; }
+    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"}, q.toString().replace(/[^=&]+=(&|$)/g,"") ? "Nenhuma nota encontrada com esses filtros." : "Nenhuma nota ainda."))); return; }
     for(const r of h){
       const acoes = el("div",{class:"row"});
-      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"ZIP"));
-      acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
-      if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
+      const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);
+      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
+      if(r.empresa === estado.ativa){
+        acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
+        if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
+      } else {
+        acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));
+      }
       tb.append(el("tr",{},
-        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)} ${r.dhEmi.slice(11,16)}` : ""),
+        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)}/${r.dhEmi.slice(2,4)} ${r.dhEmi.slice(11,16)}` : "", el("div",{class:"hint"}, "Comp. " + r.competencia.slice(5,7) + "/" + r.competencia.slice(0,4))),
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
-        el("td",{}, r.cliente||""),
+        el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
         el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }
+
   function pedirCancel(r){
     const j = el("textarea",{placeholder:"Motivo do cancelamento (15 a 255 caracteres)"});
     const mot = el("select",{}, el("option",{value:"1"},"Erro na emissão"), el("option",{value:"2"},"Serviço não prestado"), el("option",{value:"9"},"Outros"));
