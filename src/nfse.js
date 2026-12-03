@@ -1,8 +1,9 @@
-// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.01.
+// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.01,
+// leiaute da NT SE/CGNFS-e 009 (XSD de 20/10/2026): finNFSe obrigatório e xDescServ no fim de cServ.
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
 import zlib from "node:zlib";
-import { esc, agoraBelem } from "./nfe.js";
+import { esc, agoraBelem, docId, cnpjValido, docValido } from "./nfe.js";
 import { assinar, caList } from "./sefaz.js";
 
 export const SEFIN = {
@@ -17,29 +18,38 @@ const n2 = (v) => Number(v).toFixed(2);
 function erro(msg) { return Object.assign(new Error(msg), { usuario: true }); }
 
 export function idDps({ cLocEmi, cnpj, serie, nDPS }) {
-  return `DPS${String(cLocEmi).padStart(7, "0")}2${dig(cnpj).padStart(14, "0")}${String(serie).padStart(5, "0")}${String(nDPS).padStart(15, "0")}`;
+  return `DPS${String(cLocEmi).padStart(7, "0")}2${docId(cnpj).padStart(14, "0")}${String(serie).padStart(5, "0")}${String(nDPS).padStart(15, "0")}`;
 }
 
 /** emp: config.empresa; d: dados do formulário. Retorna { xml, id, total }. */
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
+// Leiautes da DPS 1.01 em uso: "20261124" (Produção Restrita desde 25/11/2026: indDest direto em infDPS, logo depois de toma)
+// e "20261020" (indDest dentro do grupo IBSCBS). A produção pode estar em qualquer um; o servidor troca sozinho se o
+// Emissor Nacional recusar por causa do indDest (ver emitirNFSe em server.js).
+export const LEIAUTES = ["20261124", "20261020"];
+export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
+export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
+
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false }) {
+  const novo = leiaute !== "20261020";
   const faltas = [];
-  if (dig(emp.cnpj).length !== 14) faltas.push("CNPJ da empresa");
+  if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
   if (!dig(d.cTribNac || emp.cTribNac) || dig(d.cTribNac || emp.cTribNac).length !== 6) faltas.push("código de tributação nacional (6 dígitos)");
-  const doc = dig(d.toma?.doc);
-  if (doc && doc.length !== 11 && doc.length !== 14) faltas.push("CPF ou CNPJ do cliente");
+  const doc = docId(d.toma?.doc);
+  if (doc && !docValido(doc)) faltas.push("CPF ou CNPJ do cliente");
   if (doc && !d.toma?.nome) faltas.push("nome do cliente");
   if (!d.descricao || String(d.descricao).trim().length < 3) faltas.push("descrição do serviço");
   if (!(Number(d.valor) > 0)) faltas.push("valor do serviço");
   if (Number(d.retencao) === 2 && !(Number(d.aliquota ?? emp.aliqIss) > 0)) faltas.push("alíquota do ISS (obrigatória quando o ISS é retido)");
   if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
+  if (Number(d.retencao) === 2 && Number(d.aliquota ?? emp.aliqIss) < 1.8) throw erro("Com ISS retido, a alíquota mínima é 1,8% (regra E0621 do Emissor Nacional).");
 
   const t = agoraBelem(agora);
   const cLocEmi = dig(emp.cMun || "1501402");
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
 
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
-  const prest = `<prest><CNPJ>${dig(emp.cnpj)}</CNPJ>${tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
   if (doc) {
@@ -51,30 +61,42 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date() }) {
   }
 
   const cTribNac = dig(d.cTribNac || emp.cTribNac);
-  const cTribMun = dig(d.cTribMun || emp.cTribMun);
+  const cTribMun = semCTribMun ? "" : dig(d.cTribMun || emp.cTribMun);
   const cNBS = dig(d.cNBS || emp.cNBS);
   const serv = `<serv><locPrest><cLocPrestacao>${dig(d.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest>` +
-    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ>${tag("cNBS", cNBS)}</cServ>` +
+    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}${tag("cNBS", cNBS)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ></cServ>` +
     (d.observacoes ? `<infoCompl><xInfComp>${txt(d.observacoes, 2000)}</xInfComp></infoCompl>` : "") + `</serv>`;
 
   const aliq = d.aliquota ?? emp.aliqIss;
-  const pAliq = opSimpNac !== 1 && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
+  // Alíquota do ISS na DPS (regras E0625 e afins): não optante usa a do município (não informa); MEI não informa;
+  // ME/EPP com ISS apurado pelo Simples (regApTribSN=1) só informa quando o cliente retém o ISS.
+  const retido = Number(d.retencao || 1) !== 1;
+  const informaAliq = opSimpNac === 3 && (retido || Number(emp.regApTribSN || 1) !== 1);
+  const pAliq = informaAliq && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
   const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao || 1)}</tpRetISSQN>${pAliq}</tribMun>`;
   let totTrib;
-  if (opSimpNac === 1) totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
-  else if (Number(emp.pTotTribSN) > 0) totTrib = `<totTrib><pTotTribSN>${n2(emp.pTotTribSN)}</pTotTribSN></totTrib>`;
-  else totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
+  // Tributos aproximados (Lei 12.741), regras E0710/E0712/E0713: ME/EPP usa pTotTribSN (indTotTrib proibido);
+  // MEI usa indTotTrib (pTotTribSN proibido); não optante usa percentuais (indTotTrib e pTotTribSN proibidos).
+  if (opSimpNac === 3) totTrib = `<totTrib><pTotTribSN>${n2(Number(emp.pTotTribSN) > 0 ? emp.pTotTribSN : 0)}</pTotTribSN></totTrib>`;
+  else if (opSimpNac === 2) totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
+  else totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
   const valores = `<valores><vServPrest><vServ>${n2(d.valor)}</vServ></vServPrest><trib>${tribMun}${totTrib}</trib></valores>`;
+
+  // Reforma tributária: grupo IBS/CBS (opcional no leiaute atual). Vai quando a nota copiada tinha ou a empresa configurou.
+  const rt = d.ibsCbs || (emp.cstIbsCbs && emp.cClassTrib ? { cst: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp } : null);
+  const ibsCbs = rt && dig(rt.cst).length === 3 && dig(rt.cClassTrib).length === 6
+    ? `<IBSCBS>${dig(rt.cIndOp).length === 6 ? `<cIndOp>${dig(rt.cIndOp)}</cIndOp>` : ""}${novo ? "" : "<indDest>0</indDest>"}<valores><trib><CST>${dig(rt.cst)}</CST><cClassTrib>${dig(rt.cClassTrib)}</cClassTrib></trib></valores></IBSCBS>`
+    : "";
 
   const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
-    `<tpEmit>1</tpEmit><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${serv}${valores}</infDPS></DPS>`;
-  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso };
+    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
+  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm };
 }
 
 export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {
   return `<pedRegEvento xmlns="${NS}" versao="1.01"><infPedReg Id="PRE${chave}101101"><tpAmb>${tpAmb}</tpAmb>` +
-    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${dig(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
+    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${docId(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
     `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${Number(cMotivo || 1)}</cMotivo><xMotivo>${txt(xMotivo, 255)}</xMotivo></e101101></infPedReg></pedRegEvento>`;
 }
 
@@ -138,6 +160,26 @@ export async function consultarNfse(tpAmb, chave, cert) {
   const r = await req(tpAmb, "GET", `/nfse/${chave}`, undefined, cert);
   if (r.status === 200 && r.json && r.json.nfseXmlGZipB64) return { nfseXml: ungz64(r.json.nfseXmlGZipB64) };
   throw new Error("Consulta da NFS-e falhou: " + errosSefin(r.json, r.texto).join("; "));
+}
+
+// PDF oficial do DANFSe, gerado pelo Ambiente de Dados Nacional (ADN). Pode estar fora do ar: quem chama tem plano B.
+export const ADN = { 1: "https://adn.nfse.gov.br", 2: "https://adn.producaorestrita.nfse.gov.br" };
+export function baixarDanfse(tpAmb, chave, cert) {
+  const u = new URL(`${ADN[tpAmb]}/danfse/${chave}`);
+  return new Promise((resolve, reject) => {
+    const r = https.request({ hostname: u.hostname, path: u.pathname, method: "GET", key: cert.keyPem, cert: cert.chainPem || cert.certPem,
+      ca: caList() || undefined, headers: { Accept: "application/pdf" }, timeout: 25000 }, (res) => {
+      const partes = []; res.on("data", (c) => partes.push(c));
+      res.on("end", () => {
+        const b = Buffer.concat(partes);
+        if (res.statusCode === 200 && b.subarray(0, 4).toString() === "%PDF") resolve(b);
+        else reject(new Error(`o ADN respondeu ${res.statusCode}${b.length < 400 ? ": " + b.toString("utf8").replace(/\s+/g, " ").slice(0, 200) : ""}`));
+      });
+    });
+    r.on("timeout", () => r.destroy(new Error("o ADN não respondeu a tempo")));
+    r.on("error", reject);
+    r.end();
+  });
 }
 
 export async function cancelar(tpAmb, dados, cert) {

@@ -46,7 +46,7 @@ export function abrirCertificado(pfxBuffer, senha) {
   const certBag = certBags.find((b) => b.cert.publicKey.n && b.cert.publicKey.n.equals(key.n)) || certBags[0];
   const cert = certBag.cert;
   const cn = (cert.subject.getField("CN") || {}).value || "";
-  const cnpj = (cn.match(/:(\d{14})/) || [])[1] || "";
+  const cnpj = (cn.toUpperCase().match(/:([0-9A-Z]{12}[0-9]{2})(?![0-9A-Z])/) || [])[1] || "";
   return {
     pfx: pfxBuffer,
     senha,

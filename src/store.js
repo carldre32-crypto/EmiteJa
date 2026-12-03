@@ -33,6 +33,8 @@ function lojaEmpresa(pasta) {
       const f = path.join(this.pastaMes(reg.dhEmi), `${reg.chave}-${sufixo}.xml`);
       fs.writeFileSync(f, xml); return f;
     },
+    salvarPdf(reg, nome, buf) { const f = path.join(this.pastaMes(reg.dhEmi), `${reg.chave}-${nome}.pdf`); fs.writeFileSync(f, buf); return f; },
+    lerPdf(reg, nome) { const f = path.join(NOTAS, reg.dhEmi.slice(0, 7), `${reg.chave}-${nome}.pdf`); return fs.existsSync(f) ? fs.readFileSync(f) : null; },
     lerXml(reg, sufixo) {
       const f = path.join(NOTAS, reg.dhEmi.slice(0, 7), `${reg.chave}-${sufixo}.xml`);
       return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
@@ -51,7 +53,7 @@ export function criarStore(base) {
   // Versão antiga guardava uma empresa só direto em "dados": move para dados/empresas/<CNPJ>.
   const antigo = path.join(DADOS, "config.json");
   if (fs.existsSync(antigo)) {
-    const cnpj = String(ler(antigo, {}).empresa?.cnpj || "").replace(/\D/g, "");
+    const cnpj = String(ler(antigo, {}).empresa?.cnpj || "").toLowerCase().replace(/[^0-9a-z]/g, "");
     let id = cnpj.length === 14 ? cnpj : "empresa-1";
     if (lista().includes(id)) id = id + "-" + Date.now().toString(36);
     const destino = path.join(EMPRESAS, id);
@@ -105,7 +107,8 @@ export function criarStore(base) {
     },
     // Quando uma empresa nova ganha CNPJ, a pasta passa a ter o CNPJ como nome.
     renomearPeloCnpj() {
-      const cnpj = String(atual.config().empresa.cnpj || "").replace(/\D/g, "");
+      // Pasta com o CNPJ em minúsculas (o CNPJ alfanumérico tem letras).
+      const cnpj = String(atual.config().empresa.cnpj || "").toLowerCase().replace(/[^0-9a-z]/g, "");
       if (!ativaId.startsWith("nova-") || cnpj.length !== 14 || lista().includes(cnpj)) return null;
       const antes = ativaId;
       fs.renameSync(path.join(EMPRESAS, antes), path.join(EMPRESAS, cnpj));
@@ -113,12 +116,13 @@ export function criarStore(base) {
       return { antes, depois: cnpj };
     },
     cnpjEmUso(cnpj, exceto) {
-      cnpj = String(cnpj || "").replace(/\D/g, "");
-      return cnpj && this.empresas().find((e) => e.id !== exceto && String(e.cnpj).replace(/\D/g, "") === cnpj);
+      const so = (c) => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+      cnpj = so(cnpj);
+      return cnpj && this.empresas().find((e) => e.id !== exceto && so(e.cnpj) === cnpj);
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }
