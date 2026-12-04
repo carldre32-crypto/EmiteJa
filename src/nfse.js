@@ -3,7 +3,7 @@
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
 import zlib from "node:zlib";
-import { esc, agoraBelem, docId, cnpjValido, docValido } from "./nfe.js";
+import { esc, agoraBelem, docId, cnpjValido, docValido, regimeIbsCbs } from "./nfe.js";
 import { assinar, caList } from "./sefaz.js";
 
 export const SEFIN = {
@@ -59,7 +59,9 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
 
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  // ME/EPP que optou pelo regime regular do IBS/CBS (a partir de 2027): regApIBSCBSSN da NT 009. No Simples puro o campo fica de fora.
+  const regIbs = opSimpNac === 3 ? regimeIbsCbs(emp, d.competencia || t.data) : null;
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";

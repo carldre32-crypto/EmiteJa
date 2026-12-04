@@ -137,7 +137,7 @@ textarea{min-height:64px;resize:vertical}
 .total{font-family:var(--mono);font-size:20px}
 .prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}
 .prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}
-.prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
 .confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
@@ -215,6 +215,7 @@ a{color:var(--accent)}
     <button type="button" role="tab" aria-selected="false" data-p="p-cli">Clientes</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-rel">Relatórios</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-lei">Base legal (LC 214)</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-preco">Calculadora de preço</button>
     <span class="grupo">Ajustes</span>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
@@ -263,6 +264,32 @@ a{color:var(--accent)}
     </div>
     <span class="hint" id="l2-fonte">Funciona sem internet: o PDF oficial da lei vem dentro do EmiteJá. Ao abrir um item, o PDF vai direto à página e o trecho que fundamenta fica grifado em amarelo e sublinhado em vermelho.</span>
     <div class="tablewrap"><table><thead><tr><th>cClassTrib</th><th>Tratamento</th><th>Redução</th><th>Base legal</th><th></th></tr></thead><tbody id="l2-tab"></tbody></table></div>
+  </section>
+
+  <!-- Calculadora de preço (reforma tributária) -->
+  <section class="panel" id="p-preco" hidden>
+    <span class="hint">Parte do preço sem nenhum imposto sobre consumo (o valor que a empresa quer receber limpo) e monta o preço de venda e o valor da nota. Ordem do cálculo: IS, depois IBS/CBS por fora e, por último, ICMS ou ISS por dentro. Começa com os dados da empresa selecionada no topo.</span>
+    <div class="filtros">
+      <label><b>Atividade</b><select id="pc-tipo"><option value="s">Serviço (ISS)</option><option value="c">Comércio (ICMS)</option><option value="i">Indústria (ICMS e IS)</option></select></label>
+      <label><b>Preço sem impostos (R$)</b><input id="pc-base" class="num" placeholder="ex.: 2.000,00"></label>
+      <label><b>Ano</b><select id="pc-ano"></select></label>
+      <label><b>Regime do vendedor</b><select id="pc-reg"><option value="normal">Regime normal (Presumido/Real)</option><option value="sn1">Simples puro (IBS/CBS no DAS)</option><option value="sn3">Simples no regime regular do IBS/CBS</option><option value="sn2">Simples híbrido (CBS no DAS, IBS regular)</option><option value="mei">MEI</option></select></label>
+      <label><b>cClassTrib</b><input id="pc-cct" class="num" placeholder="ex.: 200052" list="pc-cct-lista"><datalist id="pc-cct-lista"></datalist></label>
+    </div>
+    <div class="filtros" style="margin-top:10px">
+      <label><b>CBS (%)</b><input id="pc-cbs" class="num"></label>
+      <label><b>IBS (%)</b><input id="pc-ibs" class="num"></label>
+      <label data-pc="dentro"><b id="pc-dentro-rot">ISS (%)</b><input id="pc-dentro" class="num"></label>
+      <label data-pc="is"><b>Imposto Seletivo (%)</b><input id="pc-is" class="num" placeholder="0"></label>
+      <label data-pc="pc"><b>PIS+COFINS (%)</b><input id="pc-pc" class="num"></label>
+      <label data-pc="das"><b>DAS, alíquota efetiva (%)</b><input id="pc-das" class="num"></label>
+      <label data-pc="das"><b>Parte do DAS que é CBS/IBS (% do DAS)</b><input id="pc-dasp" class="num" placeholder="ex.: 15,6"></label>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px" data-pc="dentro"><input type="checkbox" id="pc-incl"> <span id="pc-incl-rot">Somar a CBS/IBS na base do ISS</span></label>
+    <span class="hint" id="pc-aliq-hint"></span>
+    <div class="prev" id="pc-res"></div>
+    <div class="prev" id="pc-cmp" hidden></div>
+    <div class="prev" id="pc-lei"></div>
   </section>
 
   <!-- Relatórios -->
@@ -439,6 +466,18 @@ a{color:var(--accent)}
         <label><b>Telefone</b><input id="e-fone" class="num"></label>
       </div>
     </fieldset>
+    <fieldset id="e-rtc">
+      <legend>Reforma tributária: como a empresa paga o IBS e a CBS</legend>
+      <div class="grid" id="e-rtc-sn">
+        <label class="wide"><b>Regime do IBS/CBS (ME/EPP do Simples)</b><select id="e-regIbsCbs">
+          <option value="1">Simples puro: IBS e CBS dentro do DAS, só destacados na nota</option>
+          <option value="3">Regime regular: IBS e CBS fora do DAS, crédito integral para o cliente</option>
+          <option value="2">Híbrido: CBS dentro do DAS e IBS no regime regular</option></select></label>
+        <label><b>Vale a partir de</b><input id="e-regIbsCbsDesde" type="month" min="2027-01" placeholder="2027-01"><span class="hint">Janeiro ou julho.</span></label>
+        <label><b>Parte do DAS que é CBS/IBS (% do DAS)</b><input id="e-pDasIbsCbs" class="num" placeholder="ex.: 15,6"><span class="hint">Pela repartição do anexo. Ex.: Anexo III, 1ª faixa: PIS 2,78% + COFINS 12,82% = 15,6% do DAS (viram CBS em 2027).</span></label>
+      </div>
+      <span class="hint" id="e-rtc-hint"></span>
+    </fieldset>
     <fieldset>
       <legend>NFS-e (Emissor Nacional)</legend>
       <div class="grid">
@@ -527,7 +566,7 @@ a{color:var(--accent)}
   const TOKEN = new URLSearchParams(location.search).get("t") || "";
   const $ = (id) => document.getElementById(id);
   let tpAmb = 2, estado = null, lote = [], loteRodando = false;
-  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp"];
+  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp","regIbsCbs","regIbsCbsDesde","pDasIbsCbs"];
 
   // ---------- util ----------
   const dig = (s) => String(s||"").replace(/\D/g,"");
@@ -565,6 +604,7 @@ a{color:var(--accent)}
     if(b.dataset.p==="p-cli") renderClientes();
     if(b.dataset.p==="p-rel") renderRel();
     if(b.dataset.p==="p-lei") renderLei();
+    if(b.dataset.p==="p-preco") abrirPreco();
     if(b.dataset.p==="p-cfg") renderAjustes();
   });
 
@@ -595,6 +635,8 @@ a{color:var(--accent)}
     sel.value = estado.ativa;
     CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });
     $("e-todoMes").checked = emp.emiteTodoMes === true;
+    if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";
+    rtcVer();
     $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
     carregarTomadores();
     const ativo = document.querySelector('nav.menu button[aria-selected="true"]')?.dataset.p;
@@ -690,6 +732,44 @@ a{color:var(--accent)}
   function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); mostrarPrev("n", t); return t; }
   $("n-add").onclick = addItem;
 
+  // ---------- reforma tributária: alíquotas por ano e regime do Simples ----------
+  // Alíquotas cheias (antes de redução). 2026: ano de teste, só destacado (arts. 343 e 346 da LC 214).
+  // 2027: CBS = referência calculada pelo TCU (11,3%) menos 0,1 ponto (art. 347); o Senado fixa até 15/12/2026. IBS 0,1% (art. 344).
+  // 2028: mesma referência de 2027 (estimativa). 2029 a 2033: exemplo didático da palestra do Pêgas, sem valor oficial.
+  // "dentro": quanto do ICMS/ISS ainda é cobrado (redução de 10% ao ano de 2029 a 2032; extintos em 2033).
+  const ALIQ_ANO = {
+    2026: { cbs: 0.9, ibs: 0.1, dentro: 1, teste: true, fonte: "ano de teste: CBS 0,9% e IBS 0,1% só destacados, não pagos" },
+    2027: { cbs: 11.2, ibs: 0.1, dentro: 1, fonte: "CBS 11,2% = 11,3% calculados pelo TCU menos 0,1 ponto; o Senado fixa até 15/12/2026. IBS 0,1%" },
+    2028: { cbs: 11.2, ibs: 0.1, dentro: 1, est: true, fonte: "estimativa: mesma referência de 2027" },
+    2029: { cbs: 9.5, ibs: 1.75, dentro: 0.9, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 90%" },
+    2030: { cbs: 9.0, ibs: 3.5, dentro: 0.8, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 80%" },
+    2031: { cbs: 9.0, ibs: 5.25, dentro: 0.7, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 70%" },
+    2032: { cbs: 9.0, ibs: 7.0, dentro: 0.6, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 60%" },
+    2033: { cbs: 9.0, ibs: 17.5, dentro: 0, est: true, fonte: "exemplo didático (Pêgas, 26,5% no total), sem valor oficial; ICMS e ISS extintos" },
+  };
+  const aliqAno = (ano) => ALIQ_ANO[Math.min(2033, Math.max(2026, ano))];
+  // Regime do IBS/CBS da ME/EPP na competência (igual ao regApIBSCBSSN da DPS): 1 Simples puro, 2 híbrido, 3 regular.
+  function regimeIbs(emp, mes){
+    const crt = Number(emp.crt||1); if(crt!==1 && crt!==2) return null;
+    const desde = String(emp.regIbsCbsDesde || "2027-01").slice(0,7), r = Number(emp.regIbsCbs||1);
+    return String(mes).slice(0,7) >= "2027-01" && String(mes).slice(0,7) >= desde && [2,3].includes(r) ? r : 1;
+  }
+  const NOME_REG = { 1: "Simples puro (IBS e CBS dentro do DAS)", 2: "Simples híbrido (CBS no DAS, IBS por fora)", 3: "Simples no regime regular (IBS e CBS por fora do DAS)" };
+  // Trechos da lei (PDF grifado) usados aqui: carregados uma vez do servidor.
+  let TRECHOS = {};
+  api("/api/lc214/trechos").then(t => { TRECHOS = t || {}; rtcVer(); }).catch(() => {});
+  const linkTrecho = (k, texto) => TRECHOS[k] ? el("a",{href:TRECHOS[k].url, target:"_blank", rel:"noopener", title:"Abre a lei com o trecho grifado"}, texto || TRECHOS[k].rotulo) : el("span",{}, texto || k);
+  function rtcVer(){
+    const crt = Number($("e-crt").value||1), sn = crt===1 || crt===2;
+    $("e-rtc-sn").hidden = !sn;
+    const h = $("e-rtc-hint");
+    if(crt===4) h.replaceChildren("MEI fica sempre no Simples: não destaca IBS/CBS e, na prática, o cliente não tem crédito.");
+    else if(crt===3) h.replaceChildren("Regime normal: IBS e CBS sempre no regime regular, por fora do preço, com crédito integral para o cliente. ", linkTrecho("regime-regular", "LC 214/2025, art. 41"));
+    else h.replaceChildren("A escolha vale por semestre (janeiro e julho), é feita em setembro e em março e não pode ser desfeita dentro do semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, §§ 9º e 10"),
+      ". No Simples puro o cliente só aproveita como crédito o IBS/CBS destacado, que é a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, § 3º"), ". Até 2026 nada muda: o regime só conta a partir de 2027.");
+  }
+  $("e-crt").addEventListener("change", rtcVer);
+
   // ---------- imposto previsto ----------
   // Reduções do IBS/CBS pelo cClassTrib (CST 200), com o artigo da LC 214/2025 que fundamenta.
   // "trecho" é o início e o fim do texto que o navegador sublinha ao abrir a lei.
@@ -706,7 +786,7 @@ a{color:var(--accent)}
     api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) : "")).then(f => {
       const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;
       REDUCOES[c] = { pct, motivo: String(f.descricao || f.motivo || "").replace(/\.+$/, "") || (REDUCOES[c] && REDUCOES[c].motivo) || "Redução prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };
-      mostrarPrev("s");
+      mostrarPrev("s"); if(!$("p-preco").hidden) calcPreco();
     }).catch(() => {});
   }
   const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
@@ -720,17 +800,23 @@ a{color:var(--accent)}
     const ret = tipo==="s" && Number($("s-ret").value)===2;
     const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();
     const ano = Number(comp.slice(0,4));
+    const reg = ano>=2027 ? regimeIbs(emp, comp) : null;
+    const parteDas = Math.min(100, Math.max(0, pnum(emp.pDasIbsCbs) || 0));
     if(crt===4) notas.push("MEI paga o DAS-MEI fixo por mês: esta nota não aumenta o imposto.");
     else if(crt===1 || crt===2){
       const p = pnum(emp.pTotTribSN);
-      if(p>0) add(`Simples Nacional (DAS), alíquota efetiva ${fmtP(p)}`, r2(valor*p/100));
-      else notas.push("Para prever o DAS, informe o “% total de tributos (Simples)” (alíquota efetiva) em Configuração.");
+      if(reg) notas.push("Regime do IBS/CBS: " + NOME_REG[reg] + ".");
+      if(p>0 && reg===3 && parteDas>0) add(`Simples Nacional (DAS) sem a parte de CBS/IBS, ${fmtP(p*(1-parteDas/100))}`, r2(valor*p*(1-parteDas/100)/100), "No regime regular essa parte sai do DAS e é paga por fora.");
+      else if(p>0) add(`Simples Nacional (DAS), alíquota efetiva ${fmtP(p)}`, r2(valor*p/100));
+      if(p>0 && reg===1 && parteDas>0) add(`CBS/IBS destacados dentro do DAS`, r2(valor*p*parteDas/10000), "Já estão no DAS. É o crédito que o cliente regular pode aproveitar.", false);
+      if(reg && reg!==1 && !(parteDas>0)) notas.push("Informe em Configuração a “Parte do DAS que é CBS/IBS” para tirar essa parte do DAS na previsão.");
+      if(!(p>0)) notas.push("Para prever o DAS, informe o “% total de tributos (Simples)” (alíquota efetiva) em Configuração.");
       if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido: o cliente desconta do pagamento e essa parte sai do DAS." : "Já está dentro do DAS.", p>0 ? false : true); }
       else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"102"}).`, false);
     } else {
       if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido pelo cliente." : ""); }
       else if(String(emp.cstIcms||"00")==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }
-      for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }
+      if(ano<=2026) for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }
       notas.push("IRPJ e CSLL não entram nesta previsão.");
     }
     let reducao = null;
@@ -745,7 +831,17 @@ a{color:var(--accent)}
         if(red) reducao = { ...red, v: r2(valor*0.01) - r2(valor*0.009*f) - r2(valor*0.001*f) };
       } else if(red) reducao = { ...red, v: NaN };
       if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
-      if(ano>=2027 && crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS: confira as alíquotas com o contador.");
+    }
+    // A partir de 2027: IBS/CBS por fora do preço no regime regular (empresa normal ou Simples que optou), NFS-e e NF-e.
+    if(ano>=2027 && (crt===3 || reg===2 || reg===3)){
+      const red = cst==="200" ? REDUCOES[cct] : null, f = red ? 1 - red.pct/100 : 1, A = aliqAno(ano);
+      const obs = "Por fora: soma ao preço e vira crédito integral do cliente regular.";
+      if(reg!==2) add(`CBS ${fmtP(A.cbs*f)}`, r2(valor*A.cbs*f/100), obs);
+      add(`IBS ${fmtP(A.ibs*f)}`, r2(valor*A.ibs*f/100), reg===2 ? obs : "");
+      if(red) reducao = { ...red, v: r2(valor*((reg!==2 ? A.cbs : 0) + A.ibs)*(1-f)/100) };
+      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
+      notas.push(`Alíquotas de ${ano}: ${A.fonte}.`);
+      if(crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS.");
     }
     return { L, notas, total: r2(total), pct: total/valor*100, reducao };
   }
@@ -765,6 +861,139 @@ a{color:var(--accent)}
     return r;
   }
   ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });
+
+  // ---------- calculadora de preço (reforma tributária) ----------
+  // Parte do preço sem impostos sobre consumo (P). Regular: IS sobre P; IBS/CBS por fora sobre P+IS (ICMS, ISS e PIS/COFINS
+  // ficam fora da base até 2032, art. 12, § 2º); ICMS/ISS por dentro, com ou sem a CBS/IBS na base (tema em discussão).
+  // Simples puro: DAS por dentro e IBS/CBS só destacados (parte do DAS). MEI: sem destaque.
+  let precoIniciado = false;
+  function abrirPreco(){
+    const emp = (estado && estado.empresa) || {};
+    if(!precoIniciado){
+      precoIniciado = true;
+      $("pc-ano").replaceChildren(...Object.keys(ALIQ_ANO).map(a => el("option",{value:a}, a + (ALIQ_ANO[a].teste ? " (teste)" : ALIQ_ANO[a].est ? " (estimativa)" : ""))));
+      $("pc-ano").value = "2027";
+      ["pc-base","pc-cbs","pc-ibs","pc-dentro","pc-is","pc-pc","pc-das","pc-dasp"].forEach(i => $(i).addEventListener("input", calcPreco));
+      $("pc-incl").addEventListener("change", calcPreco);
+      $("pc-cct").addEventListener("change", () => { buscarFundamento(dig($("pc-cct").value)); calcPreco(); });
+      $("pc-ano").addEventListener("change", () => { aliqDoAno(); calcPreco(); });
+      $("pc-tipo").addEventListener("change", () => { dentroPadrao(); calcPreco(); });
+      $("pc-reg").addEventListener("change", calcPreco);
+      api("/api/lc214/pesquisa?q=").then(r => $("pc-cct-lista").replaceChildren(...r.itens.filter(f => f.temReducao).map(f => el("option",{value:f.cClassTrib}, `${f.reducao}: ${f.descricao}`.slice(0,120))))).catch(() => {});
+    }
+    // Sempre recomeça com os dados da empresa selecionada no topo.
+    const crt = Number(emp.crt||1), r = regimeIbs(emp, $("pc-ano").value + "-01");
+    $("pc-reg").value = crt===4 ? "mei" : crt===3 ? "normal" : "sn" + (r || Number(emp.regIbsCbs||1));
+    $("pc-cct").value = emp.cClassTrib || "";
+    $("pc-das").value = emp.pTotTribSN || ""; $("pc-dasp").value = emp.pDasIbsCbs || "";
+    $("pc-pc").value = String((pnum(emp.aliqPis)||0) + (pnum(emp.aliqCofins)||0) || 9.25).replace(".",",");
+    $("pc-tipo").value = emp.cTribNac || emp.aliqIss ? "s" : "c";
+    buscarFundamento(dig(emp.cClassTrib));
+    aliqDoAno(); dentroPadrao(); calcPreco();
+  }
+  const fmtV = (n) => String(Math.round(n*100)/100).replace(".",",");
+  function aliqDoAno(){ const A = aliqAno(Number($("pc-ano").value)); $("pc-cbs").value = fmtV(A.cbs); $("pc-ibs").value = fmtV(A.ibs);
+    $("pc-aliq-hint").textContent = `Alíquotas de ${$("pc-ano").value}: ${A.fonte}. Pode mudar os campos à vontade.` + (A.dentro < 1 ? ` O ICMS/ISS digitado é cobrado a ${A.dentro*100}% neste ano.` : ""); }
+  function dentroPadrao(){ const emp = (estado && estado.empresa) || {}, s = $("pc-tipo").value==="s";
+    $("pc-dentro-rot").textContent = s ? "ISS (%)" : "ICMS (%)"; $("pc-dentro").value = (s ? emp.aliqIss : emp.aliqIcms) || (s ? "5" : "19");
+    $("pc-incl-rot").textContent = `Somar a CBS/IBS na base do ${s ? "ISS" : "ICMS"} (tema em discussão: ${s ? "algumas prefeituras, como SP, querem incluir" : "estados como SP, RS e PR querem incluir"})`;
+    $("pc-incl").checked = !s; }
+
+  /** Um cenário. o: { P, ano, reg, tipo, cbs, ibs, dentro, is, pc, das, dasp, incl, red } (percentuais em %). */
+  function cenario(o){
+    const A = aliqAno(o.ano), pos = o.ano >= 2027, fr = o.red ? 1 - o.red.pct/100 : 1;
+    const d = (o.dentro||0)/100 * A.dentro, L = [];
+    const linha = (rot, v, obs, cls) => L.push({ rot, v, obs, cls });
+    let rb, fb, cbs = 0, ibs = 0, dentroV = 0, credito = 0, pagoEmp = 0;
+    const isV = o.tipo==="i" ? o.P * (o.is||0)/100 : 0;
+    linha("Preço sem impostos sobre consumo", o.P, "Custos, despesas e lucro: o que a empresa quer receber limpo.");
+    if(isV) linha(`Imposto Seletivo ${fmtP(o.is)}`, isV, "Primeiro da fila: entra na base do IBS/CBS.");
+    const nomeD = o.tipo==="s" ? "ISS" : "ICMS";
+    if(o.reg==="mei"){
+      rb = fb = o.P + isV;
+      linha("IBS/CBS", 0, "MEI não destaca IBS/CBS; o DAS-MEI é fixo por mês. O cliente não tem crédito.");
+    } else if(o.reg==="sn1" || (!pos && o.reg!=="normal")){
+      // Simples puro (ou Simples antes de 2027): DAS por dentro; IBS/CBS destacados fazem parte do DAS.
+      const das = (o.das||0)/100;
+      rb = fb = (o.P + isV) / (1 - das); pagoEmp = fb * das;
+      linha(`DAS ${fmtP(o.das||0)} (por dentro)`, pagoEmp, `Inclui ${nomeD}, PIS/COFINS ou CBS/IBS, IRPJ, CSLL e CPP.`);
+      if(pos){ credito = pagoEmp * (o.dasp||0)/100;
+        linha("CBS/IBS destacados (parte do DAS)", o.dasp>0 ? credito : NaN, o.dasp>0 ? "Já estão no DAS; é o único crédito do cliente regular." : "Informe a “Parte do DAS que é CBS/IBS” para ver o crédito do cliente.", "info"); }
+      else linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: só aparecem na nota, não são pagos.", "info");
+    } else if(!pos){
+      // 2026, regime normal: tudo por dentro (como hoje). CBS/IBS de teste não mudam o preço.
+      const pc = (o.pc||0)/100;
+      rb = fb = (o.P + isV) / (1 - d - pc*(1-d));
+      dentroV = rb*d; const pcV = (rb - dentroV)*pc; pagoEmp = dentroV + pcV; credito = 0;
+      if(d) linha(`${nomeD} ${fmtP(d*100)} (por dentro)`, dentroV);
+      linha(`PIS+COFINS ${fmtP(o.pc||0)} (sobre a receita sem ${nomeD})`, pcV);
+      linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: só aparecem na nota, não são pagos.", "info");
+    } else {
+      // Regime regular (empresa normal, Simples regular ou híbrido).
+      let dd = d, das = 0;
+      if(o.reg!=="normal"){ // Simples: o DAS fica por dentro, sem a parte de CBS/IBS (regular) ou sem a parte de IBS (híbrido, aproximado).
+        das = (o.das||0)/100 * (o.reg==="sn3" ? 1 - (o.dasp||0)/100 : 1); dd = 0; }
+      const baseIva = o.reg==="normal" ? o.P + isV : (o.P + isV) / (1 - das);
+      cbs = o.reg==="sn2" ? 0 : baseIva * o.cbs/100 * fr; ibs = baseIva * o.ibs/100 * fr;
+      if(o.reg==="normal"){
+        if(o.incl){ fb = (o.P + isV + cbs + ibs) / (1 - dd); dentroV = fb*dd; rb = fb - cbs - ibs; }
+        else { rb = (o.P + isV) / (1 - dd); dentroV = rb*dd; fb = rb + cbs + ibs; }
+        if(dd) linha(`${nomeD} ${fmtP(dd*100)} (por dentro, ${o.incl ? "com" : "sem"} CBS/IBS na base)`, dentroV);
+      } else {
+        rb = baseIva; fb = rb + cbs + ibs; dentroV = rb*das;
+        linha(`DAS ${fmtP(das*100)} (por dentro${o.reg==="sn3" ? ", sem a parte de CBS/IBS" : ""})`, dentroV, o.reg==="sn3" && !(o.dasp>0) ? "Informe a “Parte do DAS que é CBS/IBS”: no regime regular ela sai do DAS." : o.reg==="sn2" ? "A CBS continua dentro do DAS." : "");
+      }
+      if(o.reg!=="sn2") linha(`CBS ${fmtP(o.cbs*fr)} (por fora)`, cbs, o.reg==="normal" ? `Sobre ${brl(baseIva)}: ${nomeD} fica fora da base.` : `Sobre ${brl(baseIva)}, o preço com o DAS (simplificado: o DAS mistura ISS/ICMS com IRPJ, CSLL e CPP).`);
+      linha(`IBS ${fmtP(o.ibs*fr)} (por fora)`, ibs);
+      credito = cbs + ibs + (o.reg==="sn2" ? dentroV * (o.dasp||0)/100 : 0); pagoEmp = dentroV + cbs + ibs;
+    }
+    linha("Preço de venda (receita bruta, sem CBS/IBS por fora)", rb, "", "sub");
+    linha("Valor total da nota (o cliente paga)", fb, "", "tot");
+    linha("Crédito do cliente regular", credito, "O cliente que apura IBS/CBS no regime regular desconta esse valor do que paga ao governo.", "info");
+    linha("Custo líquido para o cliente regular", fb - credito, "Valor da nota menos o crédito. Para consumidor final e MEI o custo é o valor da nota.", "sub");
+    return { L, fb, rb, credito, pagoEmp, liquido: fb - credito };
+  }
+  function lerPreco(){
+    const cct = dig($("pc-cct").value);
+    const red = REDUCOES[cct] || null;
+    return { P: money($("pc-base").value), ano: Number($("pc-ano").value), reg: $("pc-reg").value, tipo: $("pc-tipo").value,
+      cbs: pnum($("pc-cbs").value)||0, ibs: pnum($("pc-ibs").value)||0, dentro: pnum($("pc-dentro").value)||0, is: pnum($("pc-is").value)||0,
+      pc: pnum($("pc-pc").value)||0, das: pnum($("pc-das").value)||0, dasp: pnum($("pc-dasp").value)||0, incl: $("pc-incl").checked, red, cct };
+  }
+  function tabelaPreco(r){
+    const tb = el("table",{});
+    for(const l of r.L) tb.append(el("tr",{class: l.cls||""}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "—")));
+    return tb;
+  }
+  function calcPreco(){
+    const o = lerPreco(), sn = o.reg.startsWith("sn");
+    document.querySelectorAll("[data-pc]").forEach(e => { const k = e.dataset.pc;
+      e.hidden = k==="is" ? o.tipo!=="i" : k==="pc" ? !(o.reg==="normal" && o.ano<=2026) : k==="das" ? !sn : k==="dentro" ? o.reg!=="normal" : false; });
+    const res = $("pc-res"), cmp = $("pc-cmp"), lei = $("pc-lei");
+    if(!(o.P > 0)){ res.replaceChildren(el("b",{},"Preço"), el("span",{class:"hint"},"Digite o preço sem impostos para montar o preço de venda.")); cmp.hidden = true; lei.replaceChildren(); return; }
+    const r = cenario(o);
+    const kids = [el("b",{}, `Preço em ${o.ano}: ${$("pc-reg").selectedOptions[0].textContent}`), tabelaPreco(r)];
+    if(o.red) kids.push(el("span",{class:"hint red"}, `Redução de ${o.red.pct}% no IBS/CBS (cClassTrib ${o.cct}): ${o.red.motivo}. Fundamento: `, el("a",{href:linkLei(o.red), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, `LC 214/2025, ${o.red.art}`)));
+    else if(o.cct) kids.push(el("span",{class:"hint"}, `cClassTrib ${o.cct}: sem redução cadastrada no EmiteJá, usei a alíquota cheia.`));
+    if(aliqAno(o.ano).est) kids.push(el("span",{class:"hint"}, "Alíquotas estimadas: confira quando forem publicadas."));
+    res.replaceChildren(...kids);
+    // Comparação para a escolha semestral do Simples: puro x regular, com o mesmo preço sem impostos.
+    if(sn && o.ano >= 2027){
+      const a = cenario({ ...o, reg: "sn1" }), b = cenario({ ...o, reg: "sn3" });
+      const tb = el("table",{}, el("tr",{}, el("td",{}), el("td",{class:"v"}, el("b",{},"Simples puro")), el("td",{class:"v"}, el("b",{},"Regime regular"))));
+      for(const [rot, k, obs] of [["Valor da nota", "fb"], ["Imposto pago pela empresa", "pagoEmp", "DAS e, no regular, CBS/IBS por fora (antes dos créditos das compras)."], ["Crédito do cliente regular", "credito"], ["Custo líquido para o cliente regular", "liquido", "Quanto menor, mais competitivo para clientes empresas."], ["Custo para consumidor final ou MEI", "fb"]])
+        tb.append(el("tr",{}, el("td",{}, rot, obs ? el("div",{class:"hint"}, obs) : null), el("td",{class:"v"}, brl(a[k])), el("td",{class:"v"}, brl(b[k]))));
+      cmp.replaceChildren(el("b",{},"Simples puro ou regime regular?"), tb,
+        el("span",{class:"hint"}, "Cliente empresa no regime regular tende a preferir o regime regular (crédito integral). Cliente consumidor final só vê o valor da nota. No regular a empresa também toma crédito do que compra, o que esta conta não mostra. A escolha vale por semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, §§ 9º e 10"), "."));
+      cmp.hidden = false;
+    } else cmp.hidden = true;
+    const ls = [el("b",{},"Base legal (abre o PDF da lei com o trecho grifado)")];
+    const item = (k, txt) => TRECHOS[k] ? ls.push(el("span",{class:"hint"}, txt + " ", linkTrecho(k))) : null;
+    item("base-fora", "ICMS, ISS e PIS/COFINS não entram na base do IBS/CBS:");
+    if(o.ano >= 2027 && o.ano <= 2028){ item("cbs-2027", "CBS de 2027 e 2028:"); item("ibs-2027", "IBS de 2027 e 2028:"); }
+    if(sn){ item("regime-regular", "Simples pode apurar IBS/CBS no regime regular:"); item("credito-simples", "Crédito na compra de optante do Simples:"); }
+    lei.replaceChildren(...ls); lei.hidden = ls.length < 2;
+  }
 
   // ---------- emissão ----------
   function dados(){

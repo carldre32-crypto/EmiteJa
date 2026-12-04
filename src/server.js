@@ -668,10 +668,11 @@ const server = http.createServer(async (req, res) => {
       const q = url.searchParams;
       return json(res, 200, { fonte: lc214.FONTE, itens: lc214.pesquisar(q.get("q") || "", { token: TOKEN, soNfse: q.get("nfse") === "1" }) || [] });
     }
+    if (req.method === "GET" && url.pathname === "/api/lc214/trechos") return json(res, 200, lc214.trechos({ token: TOKEN }));
     if (req.method === "GET" && url.pathname === "/api/lc214/pdf") {
       const q = url.searchParams;
-      const { pdf, pagina } = await lc214.pdfGrifado({ c: q.get("c"), nbs: q.get("nbs"), art: q.get("art"), anexo: q.get("anexo"), item: q.get("item") });
-      const nome = q.get("c") ? `LC214-cClassTrib-${q.get("c")}` : q.get("art") ? `LC214-art-${q.get("art")}` : "LC214-2025";
+      const { pdf, pagina } = await lc214.pdfGrifado({ c: q.get("c"), nbs: q.get("nbs"), art: q.get("art"), anexo: q.get("anexo"), item: q.get("item"), trecho: q.get("trecho") });
+      const nome = q.get("c") ? `LC214-cClassTrib-${q.get("c")}` : q.get("art") ? `LC214-art-${q.get("art")}` : q.get("trecho") ? `LC214-${q.get("trecho")}` : "LC214-2025";
       res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${nome.replace(/[^\w-]/g, "")}.pdf"`, "X-Pagina": String(pagina) });
       return res.end(Buffer.from(pdf));
     }

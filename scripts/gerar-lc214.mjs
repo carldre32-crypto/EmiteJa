@@ -174,6 +174,31 @@ for (const l of linhas) {
   if (a) artigos[m[1]] = { p: a.p, y: a.y, marcas: marcas(a.caput.ls) };
 }
 
+// Trechos citados pela calculadora de preço e pelo regime do Simples (abrem o PDF já grifados: /api/lc214/pdf?trecho=).
+// "ref" usa a mesma leitura de dispositivos da tabela; "de"/"ate" procuram o texto (para a LC 123 alterada pela LC 214).
+function porTexto(de, ate) {
+  const i = linhas.findIndex((l) => l.t.startsWith(de));
+  if (i < 0) return null;
+  let f = i;
+  while (f < linhas.length - 1 && !linhas[f].t.includes(ate)) f++;
+  const ls = linhas.slice(i, f + 1);
+  return { p: ls[0].p, y: ls[0].y, marcas: marcas(ls), trecho: ls.map((l) => l.t).join(" ").slice(0, 1500) };
+}
+const TRECHOS = {
+  "regime-regular": { rotulo: "LC 214/2025, art. 41, § 3º (Simples pode optar pelo regime regular do IBS/CBS)", ref: "Art. 41, § 3º" },
+  "credito-simples": { rotulo: "LC 214/2025, art. 47, § 3º (crédito na compra de optante do Simples)", ref: "Art. 47, § 3º" },
+  "base-fora": { rotulo: "LC 214/2025, art. 12, § 2º (ICMS, ISS e PIS/COFINS fora da base do IBS/CBS até 2032)", ref: "Art. 12, § 2º, I e V" },
+  "ibs-2027": { rotulo: "LC 214/2025, art. 344 (IBS de 0,1% em 2027 e 2028)", ref: "Art. 344" },
+  "cbs-2027": { rotulo: "LC 214/2025, art. 347 (CBS de 2027 e 2028: referência menos 0,1 ponto)", ref: "Art. 347" },
+  "opcao-semestral": { rotulo: "LC 123/2006, art. 13, §§ 9º e 10 (opção semestral pelo regime regular, em setembro e março)", de: "§ 9º É facultado ao optante pelo Simples Nacional apurar", ate: "a cada semestre, na forma regulamentada pelo CGSN" },
+};
+const trechos = {};
+for (const [k, t] of Object.entries(TRECHOS)) {
+  const g = t.ref ? grifos(t.ref) : porTexto(t.de, t.ate);
+  if (!g) { semPosicao.push(`trecho ${k}`); continue; }
+  trechos[k] = { rotulo: t.rotulo, p: g.p, y: g.y, marcas: g.marcas, trecho: g.trecho };
+}
+
 const dados = {
   geradoEm: new Date().toISOString().slice(0, 10),
   fonte: {
@@ -182,7 +207,7 @@ const dados = {
   },
   paginas: pdf.numPages, cst, classTrib,
   anexos: Object.fromEntries(Object.entries(anexos).filter(([, v]) => Object.keys(v.itens).length && !/Simples Nacional|Lei Complementar nº 123/.test(v.titulo))),
-  artigos,
+  artigos, trechos,
   nbs: Object.fromEntries(Object.entries(nbs).map(([k, v]) => [k, [...v].sort()])),
   itemNbs,
 };

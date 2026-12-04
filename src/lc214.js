@@ -71,6 +71,12 @@ export function pesquisar(termo = "", opts = {}) {
     .sort((a, b) => (b.temReducao - a.temReducao) || a.cClassTrib.localeCompare(b.cClassTrib));
 }
 
+/** Trechos fixos (regime do Simples e calculadora de preço): rótulo e link do PDF grifado. */
+export function trechos(opts = {}) {
+  return Object.fromEntries(Object.entries(DADOS.trechos || {}).map(([k, t]) => [k, { rotulo: t.rotulo, trecho: t.trecho,
+    url: `/api/lc214/pdf?trecho=${k}${opts.token ? `&t=${encodeURIComponent(opts.token)}` : ""}#page=${t.p}` }]));
+}
+
 export function artigo(n) { return DADOS.artigos[String(n).replace(/[^\dA-Z-]/gi, "").toUpperCase()] || null; }
 
 // ---------- PDF grifado ----------
@@ -79,15 +85,18 @@ const AMARELO = rgb(1, 0.9, 0.2), SUBLINHA = rgb(0.8, 0.1, 0.1), AZUL = rgb(0.10
 const semAcento = (s) => String(s).normalize("NFC").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7E -ÿ–—]/g, "");
 
 /**
- * pedido: { c (cClassTrib), nbs, art, anexo, item }. Devolve { pdf: Uint8Array, pagina }.
+ * pedido: { c (cClassTrib), nbs, art, anexo, item, trecho }. Devolve { pdf: Uint8Array, pagina }.
  * Sem pedido, devolve a lei inteira sem grifo.
  */
 export async function pdfGrifado(pedido = {}) {
-  const chave = JSON.stringify([pedido.c || "", pedido.nbs || "", pedido.art || "", pedido.anexo || "", pedido.item || ""]);
+  const chave = JSON.stringify([pedido.c || "", pedido.nbs || "", pedido.art || "", pedido.anexo || "", pedido.item || "", pedido.trecho || ""]);
   if (cache.has(chave)) return cache.get(chave);
   const marcas = [];
   let rotulo = "", destino = null;
-  if (pedido.c) {
+  if (pedido.trecho && DADOS.trechos?.[pedido.trecho]) {
+    const t = DADOS.trechos[pedido.trecho];
+    marcas.push(...t.marcas); destino = { p: t.p, y: t.y }; rotulo = `EmiteJá · ${t.rotulo}`;
+  } else if (pedido.c) {
     const f = fundamento(pedido.c, { nbs: pedido.nbs });
     const c = DADOS.classTrib[f?.cClassTrib];
     if (c?.marcas) { marcas.push(...c.marcas); destino = { p: c.p, y: c.y }; }
