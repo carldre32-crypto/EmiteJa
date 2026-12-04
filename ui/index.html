@@ -686,9 +686,9 @@ a{color:var(--accent)}
   const fundBuscado = {};
   function buscarFundamento(c){
     if(!c || fundBuscado[c]) return; fundBuscado[c] = true;
-    api("/api/lc214/fundamento?c=" + encodeURIComponent(c)).then(f => {
+    api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) : "")).then(f => {
       const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;
-      REDUCOES[c] = { pct, motivo: f.descricao || (REDUCOES[c] && REDUCOES[c].motivo) || "Redução prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };
+      REDUCOES[c] = { pct, motivo: String(f.descricao || f.motivo || "").replace(/\.+$/, "") || (REDUCOES[c] && REDUCOES[c].motivo) || "Redução prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };
       mostrarPrev("s");
     }).catch(() => {});
   }
