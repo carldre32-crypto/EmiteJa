@@ -6,15 +6,17 @@
   "description": "EmiteJá: emissor de NF-e direto na SEFAZ, rodando no computador",
   "scripts": {
     "start": "node dist/emiteja.cjs",
-    "build": "esbuild src/server.js --bundle --platform=node --format=cjs --target=node22 --loader:.html=text --loader:.pem=text --loader:.png=dataurl --loader:.csv=text --outfile=dist/emiteja.cjs"
+    "build": "esbuild src/server.js --bundle --platform=node --format=cjs --target=node22 --loader:.html=text --loader:.pem=text --loader:.png=dataurl --loader:.csv=text --loader:.pdf=binary --outfile=dist/emiteja.cjs"
   },
   "dependencies": {
     "node-forge": "1.3.1",
+    "pdf-lib": "1.17.1",
     "qrcode-generator": "1.4.4",
     "unpdf": "1.4.0",
     "xml-crypto": "6.1.2"
   },
   "devDependencies": {
+    "@sinete/ibs-cbs-dados": "2026.9.3",
     "esbuild": "0.25.5"
   }
 }

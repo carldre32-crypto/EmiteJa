@@ -211,6 +211,7 @@ a{color:var(--accent)}
     <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-cli">Clientes</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-rel">Relatórios</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-lei">Base legal (LC 214)</button>
     <span class="grupo">Ajustes</span>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
@@ -244,6 +245,21 @@ a{color:var(--accent)}
       <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emissão, escolha em "Tomador cadastrado".</span>
       <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
     </fieldset>
+  </section>
+
+  <!-- Base legal: LC 214/2025 -->
+  <section class="panel" id="p-lei" hidden>
+    <div class="filtros">
+      <label style="flex:1 1 320px"><b>Pesquisar</b><input id="l2-q" placeholder="cClassTrib, NBS (9 dígitos), artigo ou palavra, ex.: 200052, 117010000, Art. 127, contabilistas, educação"></label>
+      <label><b>Mostrar</b><select id="l2-f"><option value="red">Só com redução ou alíquota zero</option><option value="nfse">Tudo que vale na NFS-e</option><option value="">Toda a tabela</option></select></label>
+    </div>
+    <div class="row">
+      <a class="btn" id="l2-tudo" target="_blank">Abrir a LC 214/2025 inteira (PDF)</a>
+      <label style="display:flex;gap:6px;align-items:center"><b>Artigo</b><input id="l2-art" style="width:90px" placeholder="127"></label>
+      <button type="button" class="btn small" id="l2-ir">Abrir no artigo</button>
+    </div>
+    <span class="hint" id="l2-fonte">Funciona sem internet: o PDF oficial da lei vem dentro do EmiteJá. Ao abrir um item, o PDF vai direto à página e o trecho que fundamenta fica grifado em amarelo e sublinhado em vermelho.</span>
+    <div class="tablewrap"><table><thead><tr><th>cClassTrib</th><th>Tratamento</th><th>Redução</th><th>Base legal</th><th></th></tr></thead><tbody id="l2-tab"></tbody></table></div>
   </section>
 
   <!-- Relatórios -->
@@ -543,6 +559,7 @@ a{color:var(--accent)}
     if(b.dataset.p==="p-painel") renderPainel();
     if(b.dataset.p==="p-cli") renderClientes();
     if(b.dataset.p==="p-rel") renderRel();
+    if(b.dataset.p==="p-lei") renderLei();
     if(b.dataset.p==="p-cfg") renderAjustes();
   });
 
@@ -906,12 +923,37 @@ a{color:var(--accent)}
   }
   $("g-op").onclick = () => verRegistros("operacoes"); $("g-err").onclick = () => verRegistros("erros");
 
+  // ---------- base legal (LC 214) ----------
+  let leiTimer = null;
+  ["l2-q","l2-f"].forEach(i => $(i).addEventListener(i==="l2-q"?"input":"change", () => { clearTimeout(leiTimer); leiTimer = setTimeout(renderLei, 200); }));
+  $("l2-tudo").href = link("/api/lc214/pdf");
+  $("l2-ir").onclick = () => { const a = $("l2-art").value.replace(/[^0-9A-Za-z-]/g,""); if(a) window.open(link("/api/lc214/pdf") + "&art=" + encodeURIComponent(a), "_blank"); };
+  $("l2-art").onkeydown = (ev) => { if(ev.key==="Enter") $("l2-ir").click(); };
+  async function renderLei(){
+    const tb = $("l2-tab"); let r;
+    const q = $("l2-q").value.trim().replace(/^art(igo)?\.?\s*/i, "Art. ");
+    try { r = await api("/api/lc214/pesquisa?" + new URLSearchParams({ q, nfse: $("l2-f").value==="nfse" ? "1" : "" })); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
+    $("l2-fonte").title = `${r.fonte.pdf}. ${r.fonte.tabela}.`;
+    const itens = r.itens.filter(f => $("l2-f").value!=="red" || f.temReducao || /^4/.test(f.cst));
+    const red = (f) => f.temReducao ? (f.pRedCBS===f.pRedIBSUF ? `${f.pRedCBS}% IBS e CBS` : `${f.pRedCBS}% CBS / ${f.pRedIBSUF}% IBS`) : (f.cstDescricao || "—");
+    tb.replaceChildren(...(itens.length ? itens.slice(0, 300).map(f => el("tr",{},
+      el("td",{}, el("strong",{}, f.cClassTrib), el("div",{class:"hint"}, "CST " + f.cst)),
+      el("td",{}, f.descricao, f.itemAnexo ? el("div",{class:"hint"}, `Anexo ${f.itemAnexo.replace("/", ", item ")}: ${f.textoItemAnexo}`) : null, el("div",{class:"hint"}, [f.nfse ? "NFS-e" : "", f.nfe ? "NF-e" : ""].filter(Boolean).join(" · "))),
+      el("td",{}, red(f)),
+      el("td",{}, f.lc214),
+      el("td",{}, f.pagina || f.itemAnexo ? botaoLeiCurto(f) : null)))
+      : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nada encontrado."))]));
+  }
+  const botaoLeiCurto = (f) => el("a",{class:"btn small",style:"white-space:nowrap",href:f.url,target:"_blank",title:f.motivo}, "Abrir no PDF");
+
   // ---------- histórico ----------
   $("h-validar").onclick = () => {
     if(!$("h-emp").value || !$("h-comp").value){ $("h-cancel").replaceChildren(el("div",{class:"result err"},"Escolha a empresa e a competência nos filtros acima.")); return; }
     validar({ empresa:$("h-emp").value, competencia:$("h-comp").value, tpAmb: $("h-amb").value ? Number($("h-amb").value) : undefined });
   };
-  const TIPO_ERRO = { dados:"inconsistência de dados", apresentacao:"erro de apresentação", comunicacao:"falha de comunicação" };
+  const TIPO_ERRO = { dados:"inconsistência de dados", apresentacao:"erro de apresentação", comunicacao:"falha de comunicação", tributario:"ponto tributário" };
+  // Link para o PDF da LC 214 já no artigo, com o trecho grifado (a url vem pronta do servidor).
+  const botaoLei = (f) => el("a",{class:"btn small",href:f.url,target:"_blank",title:f.motivo||""}, `Ver base legal: ${f.cClassTrib}${f.artigo ? " · " + f.artigo : ""}`);
   async function validar(pedido){
     const box = $("h-cancel");
     box.replaceChildren(el("div",{class:"result wait"},"Validando… (gera o PDF e confere com o XML" + (pedido.empresa===estado.ativa && estado.certificado.aberto ? " e com a consulta oficial" : "") + ")"));
@@ -919,7 +961,8 @@ a{color:var(--accent)}
     let r; try { r = await api("/api/validar", { ...pedido, consultar: true }); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }
     const blocos = r.notas.map(n => el("div",{class:"result "+(n.ok?"ok":"err")},
       el("strong",{}, `NFS-e ${n.numero} · ${n.cliente||""}: ` + (n.ok ? "tudo confere" : Object.entries(n.porTipo).filter(([,v])=>v).map(([k,v]) => `${v} ${TIPO_ERRO[k]}`).join(", "))),
-      el("ul",{style:"margin:6px 0 0 18px;padding:0"}, ...n.itens.map(i => el("li",{}, (i.ok ? "✓ " : "✗ ") + i.conferencia + (i.ok ? "" : ` (${TIPO_ERRO[i.tipo]})`) + ": " + i.detalhe)))));
+      el("ul",{style:"margin:6px 0 0 18px;padding:0"}, ...n.itens.map(i => el("li",{}, (i.ok ? "✓ " : "✗ ") + i.conferencia + (i.ok ? "" : ` (${TIPO_ERRO[i.tipo]})`) + ": " + i.detalhe,
+        i.fundamentos ? el("div",{class:"row",style:"margin:4px 0 2px"}, ...i.fundamentos.map(botaoLei)) : null)))));
     box.replaceChildren(r.consultouOficial ? null : el("span",{class:"hint"},"Sem consulta ao Emissor Nacional: para isso, selecione a empresa no topo e abra o certificado dela."), ...blocos);
     renderHist();
   }

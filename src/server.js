@@ -22,6 +22,7 @@ import * as backup from "./backup.js";
 import * as usuarios from "./usuarios.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
+import * as lc214 from "./lc214.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
@@ -655,6 +656,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
     if (req.method === "GET" && url.pathname.startsWith("/api/cnpj/")) return json(res, 200, await buscarCnpj(url.pathname.slice(10)));
 
+    // Base legal (LC 214/2025): fundamento de um cClassTrib, pesquisa e o PDF da lei com o trecho grifado. Tudo offline.
+    if (req.method === "GET" && url.pathname === "/api/lc214/fundamento") {
+      const q = url.searchParams, nbs = q.get("nbs") || "";
+      if (!q.get("c") && nbs) return json(res, 200, { nbs, possiveis: lc214.possiveisPorNbs(nbs, { token: TOKEN }) || [] });
+      const f = lc214.fundamento(q.get("c"), { nbs, token: TOKEN });
+      if (!f) return json(res, 404, { erro: `cClassTrib ${q.get("c") || "(vazio)"} não existe na tabela oficial.` });
+      return json(res, 200, { ...f, possiveis: nbs ? lc214.possiveisPorNbs(nbs, { token: TOKEN }) : undefined });
+    }
+    if (req.method === "GET" && url.pathname === "/api/lc214/pesquisa") {
+      const q = url.searchParams;
+      return json(res, 200, { fonte: lc214.FONTE, itens: lc214.pesquisar(q.get("q") || "", { token: TOKEN, soNfse: q.get("nfse") === "1" }) || [] });
+    }
+    if (req.method === "GET" && url.pathname === "/api/lc214/pdf") {
+      const q = url.searchParams;
+      const { pdf, pagina } = await lc214.pdfGrifado({ c: q.get("c"), nbs: q.get("nbs"), art: q.get("art"), anexo: q.get("anexo"), item: q.get("item") });
+      const nome = q.get("c") ? `LC214-cClassTrib-${q.get("c")}` : q.get("art") ? `LC214-art-${q.get("art")}` : "LC214-2025";
+      res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${nome.replace(/[^\w-]/g, "")}.pdf"`, "X-Pagina": String(pagina) });
+      return res.end(Buffer.from(pdf));
+    }
     if (req.method === "GET" && url.pathname === "/api/usuarios") return json(res, 200, { atual: usuarios.atual(), lista: usuarios.lista() });
     if (req.method === "GET" && url.pathname === "/api/backup") return json(res, 200, backup.config(store.DADOS));
     if (req.method === "GET" && url.pathname === "/api/registros/ver") {
@@ -780,6 +800,7 @@ const server = http.createServer(async (req, res) => {
             const r = await validarNfse(reg, loja, {
               consultar: usaCert ? async (t, ch) => (await nfse.consultarNfse(t, ch, cert)).nfseXml : null,
               pdf: b.pdf === false ? null : () => pdfDaNota(reg, loja.lerXml(reg, "nfse"), loja),
+              token: TOKEN,
             });
             out.push({ chave: reg.chave, numero: reg.nNFSe || reg.numero, cliente: reg.cliente, ...r });
             loja.salvarNota({ chave: reg.chave, validacao: { ok: r.ok, quando: r.quando, porTipo: r.porTipo } });
