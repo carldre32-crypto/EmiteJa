@@ -6,6 +6,7 @@ import { SignedXml } from "xml-crypto";
 import { DOMParser } from "@xmldom/xmldom";
 import { getDocumentProxy } from "unpdf";
 import { URL_CONSULTA } from "./danfse.js";
+import * as lc214 from "./lc214.js";
 
 const DSIG = "http://www.w3.org/2000/09/xmldsig#";
 const sha256 = (b) => crypto.createHash("sha256").update(b).digest("hex");
@@ -48,7 +49,7 @@ const fmtDoc = (d) => (d.length === 14 ? d.replace(/^(\w{2})(\w{3})(\w{3})(\w{4}
  */
 export async function validarNfse(reg, loja, opts = {}) {
   const itens = [];
-  const add = (conferencia, ok, tipo, detalhe) => itens.push({ conferencia, ok, tipo, detalhe });
+  const add = (conferencia, ok, tipo, detalhe, fundamentos) => itens.push({ conferencia, ok, tipo, detalhe, ...(fundamentos?.length ? { fundamentos } : {}) });
   const xml = loja.lerXml(reg, "nfse");
 
   // 1. Autorização
@@ -105,6 +106,9 @@ export async function validarNfse(reg, loja, opts = {}) {
   const vLiq = num(tag(grupo(nf, "valores"), "vLiq"));
   add("Valores tributários", !difs.length, "dados", difs.length ? difs.join("; ") + "." : `Serviço ${vServ !== null ? brl(vServ) : "?"}${vLiq !== null ? `, líquido ${brl(vLiq)}` : ""}: conferem entre DPS enviada, NFS-e e índice.`);
 
+  // 5b. Reforma tributária: cClassTrib, redução de IBS/CBS e base legal na LC 214/2025 (com link para o PDF grifado).
+  conferirIbsCbs(dps, nf, add, opts.token);
+
   // 6. QR Code e 7. PDF × XML
   const qr = URL_CONSULTA + chaveXml;
   add("QR Code", /^[0-9A-Z]{50}$/.test(chaveXml), "apresentacao", `O QR Code do DANFSe aponta para ${qr} (endereço da NT 008/2026), montado com a chave do XML.`);
@@ -122,7 +126,37 @@ export async function validarNfse(reg, loja, opts = {}) {
   return resumo(itens);
 }
 
+/** Confere o tratamento de IBS/CBS da nota com a tabela oficial de cClassTrib e aponta a base legal. */
+export function conferirIbsCbs(dps, nf, add, token) {
+  const dIbs = grupo(dps, "IBSCBS"), nIbs = grupo(nf, "IBSCBS");
+  const g = grupo(grupo(dIbs, "valores"), "trib");
+  const cClass = tag(g, "cClassTrib"), cst = tag(g, "CST");
+  const cNBS = tag(grupo(dps, "cServ"), "cNBS");
+  const possiveis = cNBS ? lc214.possiveisPorNbs(cNBS, { token }) || [] : [];
+  const comReducao = possiveis.filter((f) => f.temReducao && f.cClassTrib !== cClass);
+  const sugestao = comReducao.length
+    ? ` Pelo NBS ${cNBS}, a tabela oficial também admite: ${comReducao.map((f) => `${f.cClassTrib} (${f.reducao}, ${f.lc214})`).join("; ")}. Confira se a empresa se enquadra.`
+    : "";
+  if (!cClass) {
+    add("IBS/CBS e base legal", true, "tributario", `A nota não informa cClassTrib de IBS/CBS.${sugestao}`, comReducao);
+    return;
+  }
+  const f = lc214.fundamento(cClass, { nbs: cNBS, token });
+  if (!f) { add("IBS/CBS e base legal", false, "tributario", `O cClassTrib ${cClass} não existe na tabela oficial (IT 2025.002).`); return; }
+  const probl = [];
+  if (cst && cst !== f.cst) probl.push(`o CST informado é ${cst}, mas o cClassTrib ${cClass} pertence ao CST ${f.cst} (${f.cstDescricao})`);
+  if (!f.nfse) probl.push(`o cClassTrib ${cClass} não é admitido na NFS-e pela tabela oficial`);
+  if (cClass !== "000001" && cNBS && possiveis.length && !possiveis.some((x) => x.cClassTrib === cClass)) probl.push(`a tabela oficial não admite o cClassTrib ${cClass} para o NBS ${cNBS}`);
+  // Percentuais de redução que o Emissor Nacional aplicou na NFS-e × os da tabela.
+  const vals = grupo(nIbs, "valores");
+  const pr = { "da CBS": tag(grupo(vals, "fed"), "pRedAliqCBS"), "do IBS estadual": tag(grupo(vals, "uf"), "pRedAliqUF"), "do IBS municipal": tag(grupo(vals, "mun"), "pRedAliqMun") };
+  const esperado = { "da CBS": f.pRedCBS, "do IBS estadual": f.pRedIBSUF, "do IBS municipal": f.pRedIBSMun };
+  for (const [k, v] of Object.entries(pr)) if (v !== "" && num(v) !== num(esperado[k])) probl.push(`a redução ${k} na NFS-e é ${String(num(v)).replace(".", ",")}%, mas a tabela prevê ${esperado[k]}%`);
+  const base = f.temReducao ? `${f.reducao[0].toUpperCase() + f.reducao.slice(1)}: ${f.descricao}. Base legal: ${f.lc214}${f.itemAnexo ? `, Anexo ${f.itemAnexo.replace("/", ", item ")}` : ""}.` : `cClassTrib ${cClass} (${f.descricao}), sem redução de alíquota.${f.artigo ? ` Base legal: ${f.lc214}.` : ""}`;
+  add("IBS/CBS e base legal", !probl.length, "tributario", (probl.length ? "Atenção: " + probl.join("; ") + ". " : "") + base + (f.temReducao ? "" : sugestao), [f, ...comReducao].filter((x) => x.pagina));
+}
+
 function resumo(itens) {
   const falhas = itens.filter((i) => !i.ok);
-  return { ok: !falhas.length, quando: new Date().toISOString(), porTipo: { dados: falhas.filter((i) => i.tipo === "dados").length, apresentacao: falhas.filter((i) => i.tipo === "apresentacao").length, comunicacao: falhas.filter((i) => i.tipo === "comunicacao").length }, itens };
+  return { ok: !falhas.length, quando: new Date().toISOString(), porTipo: { dados: falhas.filter((i) => i.tipo === "dados").length, apresentacao: falhas.filter((i) => i.tipo === "apresentacao").length, comunicacao: falhas.filter((i) => i.tipo === "comunicacao").length, tributario: falhas.filter((i) => i.tipo === "tributario").length }, itens };
 }
