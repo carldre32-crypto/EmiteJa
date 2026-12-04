@@ -135,6 +135,9 @@ textarea{min-height:64px;resize:vertical}
 .item{border:1px dashed var(--line);border-radius:8px;padding:10px;display:grid;gap:10px}
 .item .grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .total{font-family:var(--mono);font-size:20px}
+.prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}
+.prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}
+.prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
 .confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
@@ -294,6 +297,7 @@ a{color:var(--accent)}
         <label class="wide"><b>Informações complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>
       </div>
       <span class="hint">O código de tributação e a alíquota vêm da Configuração. Confirme com o contador.</span>
+      <div class="prev" id="s-prev"></div>
     </fieldset>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
@@ -339,6 +343,7 @@ a{color:var(--accent)}
         <label><b>Total da nota</b><span class="total" id="n-total">R$ 0,00</span></label>
         <label class="wide"><b>Observações na nota</b><textarea id="n-obs" placeholder="opcional"></textarea></label>
       </div>
+      <div class="prev" id="n-prev"></div>
     </fieldset>
     <div class="row">
       <button type="button" class="btn primary" id="n-go">Revisar e emitir NF-e</button>
@@ -582,7 +587,7 @@ a{color:var(--accent)}
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
     $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
-    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || "";
+    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); mostrarPrev("n");
     $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
     const c = estado.certificado;
     $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;
@@ -665,8 +670,72 @@ a{color:var(--accent)}
     $("n-items").append(box); calcTotal();
   }
   function itens(){ return [...$("n-items").children].map(b => { const o={}; b.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f]=i.value.trim()); return o; }); }
-  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); return t; }
+  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); mostrarPrev("n", t); return t; }
   $("n-add").onclick = addItem;
+
+  // ---------- imposto previsto ----------
+  // Reduções do IBS/CBS pelo cClassTrib (CST 200), com o artigo da LC 214/2025 que fundamenta.
+  // "trecho" é o início e o fim do texto que o navegador sublinha ao abrir a lei.
+  const LC214 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm";
+  const REDUCOES = {
+    "200052": { pct: 30, motivo: "Serviço de profissão intelectual regulamentada, fiscalizada por conselho profissional (ex.: contador, advogado, administrador)", art: "art. 127", trecho: ["Art. 127.", "profissões intelectuais"] }
+  };
+  const linkLei = (r) => r.url || (LC214 + "#:~:text=" + r.trecho.map(encodeURIComponent).join(","));
+  const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
+  const pnum = (v) => money(v);
+  const r2 = (x) => Math.round(x*100)/100;
+  function previsao(tipo, valor){
+    if(!(valor>0)) return null;
+    const emp = (estado && estado.empresa) || {}; const crt = Number(emp.crt||1);
+    const L = [], notas = []; let total = 0;
+    const add = (rot, v, obs, conta) => { L.push({rot, v, obs}); if(conta !== false && isFinite(v)) total += v; };
+    const ret = tipo==="s" && Number($("s-ret").value)===2;
+    const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();
+    const ano = Number(comp.slice(0,4));
+    if(crt===4) notas.push("MEI paga o DAS-MEI fixo por mês: esta nota não aumenta o imposto.");
+    else if(crt===1 || crt===2){
+      const p = pnum(emp.pTotTribSN);
+      if(p>0) add(`Simples Nacional (DAS), alíquota efetiva ${fmtP(p)}`, r2(valor*p/100));
+      else notas.push("Para prever o DAS, informe o “% total de tributos (Simples)” (alíquota efetiva) em Configuração.");
+      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido: o cliente desconta do pagamento e essa parte sai do DAS." : "Já está dentro do DAS.", p>0 ? false : true); }
+      else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"102"}).`, false);
+    } else {
+      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido pelo cliente." : ""); }
+      else if(String(emp.cstIcms||"00")==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }
+      for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }
+      notas.push("IRPJ e CSLL não entram nesta previsão.");
+    }
+    let reducao = null;
+    const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);
+    if(tipo==="s" && cst.length===3){
+      const red = cst==="200" ? REDUCOES[cct] : null;
+      if(ano===2026){
+        const f = red ? 1 - red.pct/100 : 1;
+        add(`CBS ${fmtP(0.9*f)}`, r2(valor*0.009*f), "Ano de teste (2026): só aparece na nota, não é pago.", false);
+        add(`IBS ${fmtP(0.1*f)}`, r2(valor*0.001*f), "", false);
+        if(red) reducao = { ...red, v: r2(valor*0.01) - r2(valor*0.009*f) - r2(valor*0.001*f) };
+      } else if(red) reducao = { ...red, v: NaN };
+      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
+      if(ano>=2027 && crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS: confira as alíquotas com o contador.");
+    }
+    return { L, notas, total: r2(total), pct: total/valor*100, reducao };
+  }
+  function mostrarPrev(tipo, valor){
+    const box = $(tipo+"-prev"); if(!box) return null;
+    if(valor===undefined) valor = tipo==="s" ? money($("s-valor").value) : calcTotal();
+    const r = previsao(tipo, valor);
+    if(!r){ box.replaceChildren(el("b",{},"Imposto previsto"), el("span",{class:"hint"}, tipo==="s" ? "Digite o valor do serviço para ver o imposto previsto." : "Preencha os produtos para ver o imposto previsto.")); return null; }
+    const tb = el("table",{});
+    for(const l of r.L) tb.append(el("tr",{}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "—")));
+    if(r.reducao){
+      const a = el("a",{href:linkLei(r.reducao), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho sublinhado"}, `LC 214/2025, ${r.reducao.art}`);
+      tb.append(el("tr",{class:"red"}, el("td",{}, `Redução de ${r.reducao.pct}% no IBS/CBS`, el("div",{class:"hint"}, r.reducao.motivo + ". Fundamento: ", a)), el("td",{class:"v"}, isFinite(r.reducao.v) ? "− " + brl(r.reducao.v) : "")));
+    }
+    tb.append(el("tr",{class:"tot"}, el("td",{}, "Total aproximado de tributos (Lei 12.741/2012)"), el("td",{class:"v"}, `${brl(r.total)} (${fmtP(r.pct)})`)));
+    box.replaceChildren(el("b",{},"Imposto previsto"), tb, ...r.notas.map(n => el("span",{class:"hint"}, n)), el("span",{class:"hint"},"Estimativa para conferência. O valor oficial é o da apuração do mês."));
+    return r;
+  }
+  ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });
 
   // ---------- emissão ----------
   function dados(){
@@ -681,7 +750,7 @@ a{color:var(--accent)}
   $("n-go").onclick = () => {
     const d = dados(); const prod = tpAmb===1; const box = $("n-confirm"); $("n-result").replaceChildren();
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "—"],["Documento", d.dest.doc || "—"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Próximo número", estado ? estado.nfe.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "—"],["Documento", d.dest.doc || "—"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("n"))],["Próximo número", estado ? estado.nfe.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologação");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
@@ -762,6 +831,7 @@ a{color:var(--accent)}
         "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };
       for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";
       if(d.retencao) $("s-ret").value = String(d.retencao);
+      mostrarPrev("s");
     }
     substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };
     if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);
@@ -795,7 +865,7 @@ a{color:var(--accent)}
       substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };
     }
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
@@ -809,7 +879,7 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); };
+  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
 
   // ---------- painel ----------
   const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
