@@ -680,7 +680,18 @@ a{color:var(--accent)}
   const REDUCOES = {
     "200052": { pct: 30, motivo: "Serviço de profissão intelectual regulamentada, fiscalizada por conselho profissional (ex.: contador, advogado, administrador)", art: "art. 127", trecho: ["Art. 127.", "profissões intelectuais"] }
   };
-  const linkLei = (r) => r.url || (LC214 + "#:~:text=" + r.trecho.map(encodeURIComponent).join(","));
+  // Com a área da LC 214 instalada, o servidor devolve o fundamento e o link do PDF oficial com o trecho grifado.
+  const linkLei = (r) => { if(!r.url) return LC214 + "#:~:text=" + r.trecho.map(encodeURIComponent).join(",");
+    const u = new URL(r.url, location.href); if(u.origin===location.origin && !u.searchParams.has("t")) u.searchParams.set("t", TOKEN); return u.href; };
+  const fundBuscado = {};
+  function buscarFundamento(c){
+    if(!c || fundBuscado[c]) return; fundBuscado[c] = true;
+    api("/api/lc214/fundamento?c=" + encodeURIComponent(c)).then(f => {
+      const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;
+      REDUCOES[c] = { pct, motivo: f.descricao || (REDUCOES[c] && REDUCOES[c].motivo) || "Redução prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };
+      mostrarPrev("s");
+    }).catch(() => {});
+  }
   const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
   const pnum = (v) => money(v);
   const r2 = (x) => Math.round(x*100)/100;
@@ -707,6 +718,7 @@ a{color:var(--accent)}
     }
     let reducao = null;
     const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);
+    buscarFundamento(cct);
     if(tipo==="s" && cst.length===3){
       const red = cst==="200" ? REDUCOES[cct] : null;
       if(ano===2026){
