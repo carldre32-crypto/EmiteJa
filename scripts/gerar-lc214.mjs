@@ -190,6 +190,13 @@ const TRECHOS = {
   "base-fora": { rotulo: "LC 214/2025, art. 12, § 2º (ICMS, ISS e PIS/COFINS fora da base do IBS/CBS até 2032)", ref: "Art. 12, § 2º, I e V" },
   "ibs-2027": { rotulo: "LC 214/2025, art. 344 (IBS de 0,1% em 2027 e 2028)", ref: "Art. 344" },
   "cbs-2027": { rotulo: "LC 214/2025, art. 347 (CBS de 2027 e 2028: referência menos 0,1 ponto)", ref: "Art. 347" },
+  // Cancelamento de nota (aviso do botão "Cancelar"): multas da LC 227/2026 incluídas na LC 214.
+  "multa-involuntaria": { rotulo: "LC 214/2025, art. 341-A (infração vale mesmo sem intenção)", de: "Art. 341-A. Constitui infração", ate: "obrigação tributária principal ou acessória." },
+  "multa-cancelamento": { rotulo: "LC 214/2025, art. 341-G, XVII (multa por cancelar documento fiscal: 66% e 33%)", de: "XVII - cancelar documento fiscal", ate: "(trinta e três por cento) do valor do tributo de referência" },
+  "multa-reincidencia": { rotulo: "LC 214/2025, art. 341-G, §§ 1º e 2º (multa 50% maior se repetir em 3 anos)", de: "§ 1º As penalidades de que trata este artigo serão majoradas", ate: "efetuado o lançamento anterior." },
+  "tributo-referencia": { rotulo: "LC 214/2025, art. 341-G, § 5º (tributo de referência: 6% + 12% do valor em 2026)", de: "§ 5º Para fins do disposto nos incisos XI, XII", ate: "b) para o IBS, a 12%" },
+  "multa-2026-60dias": { rotulo: "LC 214/2025, art. 348, §§ 3º e 4º (em 2026, 60 dias para regularizar após a intimação)", de: "§ 3º Durante o período a que se refere o caput deste artigo, caso seja lavrado", ate: "imposta ao sujeito passivo." },
+  "multa-reducoes": { rotulo: "LC 214/2025, art. 341-H (desconto de 50% a 20% na multa paga ou parcelada)", de: "Art. 341-H. As multas de que tratam", ate: "antes da sua inscrição em dívida" },
   "opcao-semestral": { rotulo: "LC 123/2006, art. 13, §§ 9º e 10 (opção semestral pelo regime regular, em setembro e março)", de: "§ 9º É facultado ao optante pelo Simples Nacional apurar", ate: "a cada semestre, na forma regulamentada pelo CGSN" },
 };
 const trechos = {};

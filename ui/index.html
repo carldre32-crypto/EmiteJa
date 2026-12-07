@@ -140,6 +140,13 @@ textarea{min-height:64px;resize:vertical}
 .prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
+dialog.aviso{max-width:680px;width:calc(100% - 32px);border:2px solid var(--prod);border-radius:var(--r);background:var(--surface);color:var(--fg);padding:0}
+dialog.aviso::backdrop{background:rgba(8,15,35,.55)}
+dialog.aviso .corpo{padding:16px 18px;display:grid;gap:12px;max-height:78vh;overflow:auto}
+dialog.aviso h3{margin:0;font-size:18px} dialog.aviso h4{margin:4px 0 0;font-size:14px}
+dialog.aviso ul{margin:0;padding-left:20px;display:grid;gap:6px} dialog.aviso li{line-height:1.4}
+dialog.aviso .lei{font-size:12px;margin-left:4px}
+dialog.aviso .pe{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--sunken)}
 .confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
 .confirm dt{color:var(--muted);font-size:13px} .confirm dd{margin:0;overflow-wrap:anywhere}
 .result{border-radius:var(--r);padding:12px 14px;display:grid;gap:6px;overflow-wrap:anywhere}
@@ -1298,7 +1305,7 @@ a{color:var(--accent)}
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
         if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));
-        if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
+        if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>avisoCancel(r)},"Cancelar"));
       } else {
         acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));
       }
@@ -1310,6 +1317,83 @@ a{color:var(--accent)}
         el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
+  }
+
+  // Aviso antes de cancelar: multas da LC 214/2025 (incluídas pela LC 227/2026), prazos e como corrigir sem cancelar.
+  // Só entra aqui o que foi conferido na lei e nas normas da NF-e/NFS-e; cada multa tem o link do PDF grifado.
+  function avisoCancel(r){
+    const nfse = r.tipo === "nfse", teste = r.tpAmb !== 1, total = Number(r.total) || 0;
+    const ano = Number(String(nfse ? (r.competencia || r.dhEmi) : (r.dhEmi || r.competencia) || "").slice(0,4)) || new Date().getFullYear();
+    const lei = (k) => TRECHOS[k] ? el("span",{class:"lei"}, "(", linkTrecho(k, TRECHOS[k].rotulo.split(" (")[0]), ")") : null;
+    const li = (k, ...txt) => el("li",{}, ...txt, " ", lei(k));
+    const horas = r.dhEmi ? (Date.now() - new Date(r.dhEmi).getTime()) / 36e5 : null;
+    const corpo = el("div",{class:"corpo"});
+    corpo.append(el("h3",{}, `Antes de cancelar a ${nfse ? "NFS-e nº " + (r.nNFSe || "") : "NF-e nº " + r.numero}`),
+      el("div",{class:"hint"}, `${r.cliente || ""} · ${brl(total)}`));
+    if(teste) corpo.append(el("div",{class:"banner info"}, "Esta é uma nota de teste (homologação), sem valor fiscal: cancelar não gera multa. O aviso abaixo é o que vale para as notas reais."));
+
+    // Multas
+    const multas = el("ul",{},
+      li("multa-cancelamento", el("b",{}, "66% do tributo de referência"), nfse ? " se cancelar depois que o serviço foi prestado (o fato gerador já ocorreu)." : " se cancelar depois que a mercadoria saiu (o fato gerador já ocorreu)."),
+      li("multa-cancelamento", el("b",{}, "33% do tributo de referência"), " se cancelar depois do prazo de cancelamento."),
+      li("multa-reincidencia", "Repetir a mesma infração em até 3 anos aumenta a multa em ", el("b",{}, "50%"), "."),
+      li("multa-involuntaria", "Vale mesmo sem má-fé: erro de digitação também é infração."));
+    corpo.append(el("h4",{}, "Cancelar pode gerar multa"), multas);
+
+    // Quanto seria nesta nota
+    if(ano <= 2026){
+      const ref = total * 0.18;
+      corpo.append(el("div",{class:"banner warn"},
+        el("div",{}, el("b",{}, "Nesta nota (2026): "), `o tributo de referência é 18% do valor (6% CBS + 12% IBS), ou seja ${brl(ref)}. A multa seria de até `, el("b",{}, brl(ref*0.66)), ` (66%) ou `, el("b",{}, brl(ref*0.33)), ` (33%). `, lei("tributo-referencia")),
+        el("div",{class:"hint"}, "Em 2026, se houver auto de infração, a empresa é intimada e tem 60 dias para regularizar; atendendo, a multa é extinta. Essa folga vale só para fatos geradores de 2026. ", lei("multa-2026-60dias"))));
+    } else {
+      corpo.append(el("div",{class:"banner warn"},
+        el("div",{}, el("b",{}, `Nesta nota (${ano}): `), "o tributo de referência é a alíquota de referência da CBS fixada pelo Senado vezes o valor da nota, mais o dobro dela para o IBS (até 2032). Vale mesmo para optante do Simples, nota isenta ou com redução. ", lei("tributo-referencia")),
+        el("div",{class:"hint"}, "A folga de 60 dias para regularizar depois da intimação valia só para 2026. ", lei("multa-2026-60dias"))));
+    }
+    corpo.append(el("div",{class:"hint"}, "Se a multa for aplicada, pagar no prazo de impugnação dá 50% de desconto (parcelar, 40%). ", lei("multa-reducoes")));
+
+    // Prazo
+    const prazo = el("ul",{});
+    if(nfse){
+      prazo.append(el("li",{}, "O prazo para cancelar a NFS-e é definido pela prefeitura no Emissor Nacional. Passou do prazo, o Emissor Nacional recusa o cancelamento (erro E0822)."));
+    } else {
+      prazo.append(el("li",{}, el("b",{}, "NF-e: até 24 horas depois da autorização"), " e só se a mercadoria ainda não saiu. ", el("span",{class:"hint"}, "(Ajuste SINIEF 07/05, cláusula 12ª; no Pará, RICMS-PA art. 182-N)")));
+      if(horas != null) prazo.append(el("li",{}, horas > 24 ? el("b",{style:"color:var(--bad)"}, `Esta nota foi emitida há ${Math.floor(horas)} horas: o prazo normal já passou.`) : `Esta nota foi emitida há ${horas < 1 ? "menos de 1 hora" : Math.floor(horas) + " hora" + (Math.floor(horas) > 1 ? "s" : "")}.`));
+    }
+    corpo.append(el("h4",{}, "Prazo"), prazo);
+
+    // Como corrigir sem cancelar
+    const alt = el("ul",{});
+    if(nfse){
+      alt.append(
+        el("li",{}, el("b",{}, "Dado errado (tomador, descrição, código do serviço, valor): "), "use ", el("b",{}, "Substituir"), ". O EmiteJá emite a nota corrigida e o Emissor Nacional cancela a original por substituição, ligando uma à outra."),
+        el("li",{}, "A NFS-e do Emissor Nacional não tem carta de correção: a correção é feita pela substituição."),
+        el("li",{class:"hint"}, "A LC 214 não fala da substituição. Até sair o regulamento, não dá para garantir que ela fique fora da multa; na dúvida, confirme com o contador."));
+    } else {
+      alt.append(
+        el("li",{}, el("b",{}, "Erro simples"), " (descrição, endereço, dados que não mudam valor, imposto, quem compra ou vende, nem a data): ", el("b",{}, "carta de correção (CC-e)"), ". ", el("span",{class:"hint"}, "(Convênio SINIEF s/nº de 1970, art. 7º, § 1º-A)")),
+        el("li",{}, el("b",{}, "Valor a menos: "), "NF-e complementar."),
+        el("li",{}, el("b",{}, "Mercadoria devolvida: "), "NF-e de devolução. ", el("b",{}, "Valor a mais"), " ou abatimento: quem apura IBS/CBS por fora do DAS (Simples híbrido ou regime regular) usa a nota de crédito. ", el("span",{class:"hint"}, "(NT 2025.002-RTC, finalidades 4 e 5)")),
+        el("li",{class:"hint"}, "O EmiteJá ainda não emite CC-e, complementar, devolução nem nota de crédito: use o sistema da SEFAZ ou fale com o contador."));
+    }
+    corpo.append(el("h4",{}, "Como corrigir sem cancelar"), alt,
+      el("div",{class:"hint"}, "Para não precisar cancelar: antes de emitir, confira o cliente, o valor e o código do serviço."));
+
+    const dlg = el("dialog",{class:"aviso"});
+    const fechar = () => { dlg.close(); dlg.remove(); };
+    const pe = el("div",{class:"pe"});
+    if(nfse && r.chaveNfse) pe.append(el("button",{type:"button",class:"btn"}, "Corrigir com substituição"));
+    pe.append(el("button",{type:"button",class:"btn primary"}, "Não cancelar"), el("button",{type:"button",class:"btn danger"}, "Entendi, quero cancelar"));
+    const bts = pe.querySelectorAll("button");
+    if(nfse && r.chaveNfse) bts[0].onclick = () => { fechar(); iniciarSubst(r); };
+    bts[bts.length-2].onclick = fechar;
+    bts[bts.length-1].onclick = () => { fechar(); pedirCancel(r); $("h-cancel").scrollIntoView({behavior:"smooth", block:"center"}); };
+    dlg.addEventListener("cancel", () => dlg.remove());
+    dlg.append(corpo, pe);
+    document.body.append(dlg);
+    dlg.showModal();
+    bts[bts.length-2].focus();
   }
 
   function pedirCancel(r){
