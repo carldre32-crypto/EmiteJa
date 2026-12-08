@@ -1,4 +1,4 @@
-name: Gerar EmiteJa.exe
+name: Gerar o pacote do EmiteJá
 
 on:
   push:
@@ -27,27 +27,26 @@ jobs:
       - name: Empacotar o código
         run: npm run build
 
-      - name: Gerar o executável (Node SEA)
+      - name: Montar o pacote (EmiteJa.bat + node.exe portátil)
         shell: pwsh
         run: |
-          node --experimental-sea-config sea-config.json
-          node -e "require('fs').copyFileSync(process.execPath, 'dist/EmiteJa.exe')"
-          npx --yes postject@1.0.0-alpha.6 dist/EmiteJa.exe NODE_SEA_BLOB dist/sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
-          New-Item -ItemType Directory -Force -Path pacote/EmiteJa | Out-Null
-          Copy-Item dist/EmiteJa.exe pacote/EmiteJa/
+          New-Item -ItemType Directory -Force -Path pacote/EmiteJa/programa | Out-Null
+          node -e "require('fs').copyFileSync(process.execPath, 'pacote/EmiteJa/programa/node.exe')"
+          Copy-Item dist/emiteja.cjs pacote/EmiteJa/programa/
+          Copy-Item EmiteJa.bat pacote/EmiteJa/
           Copy-Item LEIA-ME.md pacote/EmiteJa/
           Copy-Item atualizar.bat pacote/EmiteJa/
           Compress-Archive -Path pacote/EmiteJa -DestinationPath dist/EmiteJa-windows.zip -Force
 
-      - name: Testar se o executável abre
+      - name: Testar se o programa abre
         shell: pwsh
         run: |
           $env:EMITEJA_NAO_ABRIR = "1"
-          $env:EMITEJA_BASE = "$env:RUNNER_TEMP"
-          $p = Start-Process -FilePath dist/EmiteJa.exe -PassThru -NoNewWindow
-          Start-Sleep -Seconds 4
+          $p = Start-Process -FilePath cmd.exe -ArgumentList '/c', 'pacote\EmiteJa\EmiteJa.bat' -PassThru -NoNewWindow
+          Start-Sleep -Seconds 5
           $r = Invoke-WebRequest -Uri http://127.0.0.1:8723/ -UseBasicParsing
           if ($r.StatusCode -ne 200) { throw "A tela não abriu" }
+          if (-not (Test-Path pacote/EmiteJa/dados)) { throw "A pasta dados não ficou ao lado do EmiteJa.bat" }
           Stop-Process -Id $p.Id
 
       - uses: actions/upload-artifact@v4
@@ -61,7 +60,7 @@ jobs:
           tag_name: v${{ github.run_number }}
           name: EmiteJá (versão ${{ github.run_number }})
           body: |
-            Baixe **EmiteJa-windows.zip**, extraia e dê dois cliques em **EmiteJa.exe**.
+            Baixe **EmiteJa-windows.zip**, extraia e dê dois cliques em **EmiteJa.bat**.
             Instruções completas no LEIA-ME que vem dentro do zip.
           files: dist/EmiteJa-windows.zip
           make_latest: true

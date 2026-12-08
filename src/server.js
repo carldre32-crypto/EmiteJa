@@ -25,7 +25,14 @@ import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
-const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
+// Pasta onde fica "dados": a do EmiteJa.exe (versão antiga) ou, aberta pelo EmiteJa.bat, a pasta acima de "programa".
+function pastaBase() {
+  if (process.env.EMITEJA_BASE) return process.env.EMITEJA_BASE;
+  if (ehSea()) return path.dirname(process.execPath);
+  const dir = path.dirname(path.resolve(process.argv[1]));
+  return path.basename(dir).toLowerCase() === "programa" ? path.dirname(dir) : dir;
+}
+const BASE = pastaBase();
 const store = criarStore(BASE);
 registro.iniciar(store.DADOS);
 usuarios.iniciar(store.DADOS);

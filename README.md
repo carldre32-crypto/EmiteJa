@@ -4,7 +4,7 @@ Emissor de NF-e (modelo 55) para empresas de Belém/PA. A nota é enviada direto
 
 ## Para usar (Windows)
 
-Baixe o **EmiteJa-windows.zip** em [Releases](../../releases), extraia e abra o **EmiteJa.exe**. Não precisa instalar o Node.js. O passo a passo está no [LEIA-ME](LEIA-ME.md).
+Baixe o **EmiteJa-windows.zip** em [Releases](../../releases), extraia e abra o **EmiteJa.bat**. Não precisa instalar o Node.js: o pacote leva um node.exe portátil na pasta `programa`. O passo a passo está no [LEIA-ME](LEIA-ME.md).
 
 ## O que já faz
 
@@ -33,4 +33,4 @@ npm start       # abre o EmiteJá a partir do código
 
 O certificado e a pasta `dados/` nunca vão para o repositório (veja `.gitignore`).
 
-O executável do Windows é gerado pelo GitHub Actions (`.github/workflows/windows.yml`) como um Node Single Executable Application. O build embute as raízes da ICP-Brasil (`scripts/baixar-icp.mjs`), que é a cadeia usada nos sites do governo.
+O pacote do Windows é gerado pelo GitHub Actions (`.github/workflows/windows.yml`): `EmiteJa.bat` + `programa/node.exe` (Node portátil, sem instalar) + `programa/emiteja.cjs` (o código empacotado pelo esbuild). Atualizar é só trocar o `emiteja.cjs`. O build embute as raízes da ICP-Brasil (`scripts/baixar-icp.mjs`), que é a cadeia usada nos sites do governo.

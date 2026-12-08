@@ -4,22 +4,34 @@ O EmiteJá emite **NFS-e** (serviço) pelo Emissor Nacional e **NF-e** (produto)
 
 ## Abrir
 
-1. Baixe o **EmiteJa-windows.zip** mais recente em https://github.com/carldre32-crypto/EmiteJa/releases, entrando com a sua conta do GitHub.
-2. Clique com o botão direito no zip, escolha **Extrair tudo** e mova a pasta **EmiteJa** para **Documentos**.
-3. Dê dois cliques em **EmiteJa.exe**. Uma janela preta abre, e o EmiteJá aparece no navegador.
-   - Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o programa é novo e ainda não tem assinatura digital de fabricante.
+1. Baixe o **EmiteJa-windows.zip** mais recente.
+2. Clique com o botão direito no zip, escolha **Extrair tudo** e coloque a pasta **EmiteJa** onde o escritório guarda o programa (por exemplo, no servidor).
+3. Dê dois cliques em **EmiteJa.bat**. Uma janela preta abre, e o EmiteJá aparece no navegador. Não precisa instalar nada: o Node.js portátil vai junto, na pasta `programa`.
 4. Para fechar, clique em **Fechar EmiteJá** ou feche a janela preta.
 
-Dica: clique com o botão direito em EmiteJa.exe e escolha **Enviar para → Área de trabalho (criar atalho)**.
+Dica: clique com o botão direito em EmiteJa.bat e escolha **Enviar para → Área de trabalho (criar atalho)**. No atalho, em **Propriedades → Alterar ícone**, dá para escolher um ícone.
+
+A pasta fica assim:
+
+```
+EmiteJa\
+  EmiteJa.bat      ← abre o programa
+  atualizar.bat    ← troca o programa por uma versão nova
+  LEIA-ME.md
+  programa\        ← node.exe e emiteja.cjs (o código do EmiteJá)
+  dados\           ← empresas, certificados, senhas e notas (criada na primeira vez)
+```
+
+### Quem usava o EmiteJa.exe
+
+Na primeira vez, extraia o zip novo **por cima** da pasta onde está o EmiteJa.exe (a pasta `dados` não vem no zip, então nada se perde) e passe a abrir pelo **EmiteJa.bat**. As próximas atualizações são pelo atualizar.bat, que também renomeia o EmiteJa.exe velho para EmiteJa-antigo.exe, para ninguém abrir a versão antiga sem querer.
 
 ## Atualizar para uma versão nova
 
-Na pasta do EmiteJá (ao lado do EmiteJa.exe) fica o **atualizar.bat**. Para atualizar:
-
 1. Baixe o zip novo (EmiteJa-windows….zip). Não precisa extrair.
-2. Dê dois cliques em **atualizar.bat** e responda **S**. Ele pega o zip mais novo da pasta Downloads (ou o zip que você arrastar para cima dele), troca o EmiteJa.exe e guarda o antigo como **EmiteJa-anterior.exe**.
+2. Dê dois cliques em **atualizar.bat** e responda **S**. Ele pega o zip mais novo da pasta Downloads (ou o zip que você arrastar para cima dele) e troca só os arquivos do programa.
 
-A pasta `dados` (empresas, certificados, senhas lembradas e notas) não é tocada. Quem estiver com o EmiteJá aberto precisa fechar e abrir de novo. Se o Windows não deixar trocar o arquivo, feche o EmiteJá em todos os computadores e rode de novo. Para voltar à versão anterior, apague o EmiteJa.exe e renomeie o EmiteJa-anterior.exe para EmiteJa.exe.
+A pasta `dados` não é tocada. Dá para atualizar mesmo com o EmiteJá aberto em outros computadores; quem estiver com ele aberto só precisa fechar e abrir de novo para pegar a versão nova. O node.exe só é trocado quando muda (raro); se ele estiver em uso, o atualizador avisa. Para voltar à versão anterior, apague `programa\emiteja.cjs` e renomeie `programa\emiteja-anterior.cjs` para `emiteja.cjs`.
 
 ## Primeira vez: aba Configuração
 
@@ -54,7 +66,7 @@ A tabela de cClassTrib vem do IT 2025.002 v1.60 e da Calculadora da Receita. Par
 
 ## Onde ficam as notas
 
-Tudo fica na pasta `dados`, ao lado do EmiteJa.exe. Cada empresa tem a própria pasta em `dados\empresas\<CNPJ>\`, com o certificado, a numeração e os XMLs (em `notas\AAAA-MM\`). Para trocar de empresa, use o campo "Emitindo por" no topo da tela; "+ Nova empresa" cadastra outra, e "Excluir esta empresa" (em Configuração) tira uma da lista, guardando os arquivos em `dados\excluidas\`. Se marcar "Lembrar a senha neste computador", o certificado abre sozinho; a senha fica cifrada pelo Windows e só funciona no seu login. **A lei pede que os XMLs sejam guardados por 5 anos**, então coloque a pasta `dados` no backup do OneDrive ou do Google Drive.
+Tudo fica na pasta `dados`, ao lado do EmiteJa.bat. Cada empresa tem a própria pasta em `dados\empresas\<CNPJ>\`, com o certificado, a numeração e os XMLs (em `notas\AAAA-MM\`). Para trocar de empresa, use o campo "Emitindo por" no topo da tela; "+ Nova empresa" cadastra outra, e "Excluir esta empresa" (em Configuração) tira uma da lista, guardando os arquivos em `dados\excluidas\`. Se marcar "Lembrar a senha neste computador", o certificado abre sozinho; a senha fica cifrada pelo Windows e só funciona no seu login. **A lei pede que os XMLs sejam guardados por 5 anos**, então coloque a pasta `dados` no backup do OneDrive ou do Google Drive.
 
 O DANFE (NF-e) e o DANFSe (NFS-e) abrem no navegador. Para mandar ao cliente, use **Imprimir ou salvar em PDF**.
 
