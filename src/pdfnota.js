@@ -45,7 +45,7 @@ export function lerDanfse(itens) {
 
   const revisar = [];
   const ySecTom = secao("TOMADOR"), ySecPre = secao("PRESTADOR");
-  const chave = (itens.map((i) => i.s.replace(/\s/g, "")).find((s) => /^\d{50}$/.test(s)) || "");
+  const chave = (itens.map((i) => i.s.replace(/\s/g, "")).find((s) => /^[0-9A-Z]{50}$/.test(s)) || "");
   const tpAmb = Number((itens.find((i) => /^TIPO DE AMBIENTE:/.test(i.k)) || { s: "" }).s.replace(/\D/g, "")) || undefined;
 
   // Tomador

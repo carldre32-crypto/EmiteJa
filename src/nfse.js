@@ -1,4 +1,4 @@
-// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.01,
+// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.02 (Produção Restrita) ou 1.01 (produção),
 // leiaute da NT SE/CGNFS-e 009 (XSD de 20/10/2026): finNFSe obrigatório e xDescServ no fim de cServ.
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
@@ -29,12 +29,21 @@ export const LEIAUTES = ["20261124", "20261020"];
 export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
 export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
 
+// Versão do esquema (atributo versao da DPS e do pedido de evento). Desde 07/12/2026 a Produção Restrita está no
+// Release 3 da NT 009 e só aceita versao="1.02" (com "1.01" volta E1235 citando TVerNFSe). Na produção, os endpoints
+// atuais seguem na 1.01 durante a transição (notícia do Portal NFS-e de 04/12/2026). Se o governo recusar a versão,
+// o servidor troca sozinho e guarda a que funcionou (config nfse.versao).
+export const VERSOES = ["1.02", "1.01"];
+export const versaoPadrao = (tpAmb) => (Number(tpAmb) === 2 ? "1.02" : "1.01");
+export const erroDeVersao = (msgs) => msgs.some((m) => /E1235/.test(m) && /TVerNFSe|'versao'|"versao"/.test(m));
+export const outraVersao = (v) => VERSOES.find((x) => x !== v);
+
 // Substituição (esquema DPS v1.01, TCSubstituicao): chave da NFS-e substituída, código da justificativa e descrição opcional.
 // Ao gerar a NFS-e substituta, o próprio Sistema Nacional registra o evento 105102 (cancelamento por substituição) na original.
 export const MOTIVOS_SUBST = { "01": "Desenquadramento de NFS-e do Simples Nacional", "02": "Enquadramento de NFS-e no Simples Nacional",
   "03": "Inclusão retroativa de imunidade/isenção", "04": "Exclusão retroativa de imunidade/isenção",
   "05": "Rejeição da NFS-e pelo tomador ou intermediário responsável pelo recolhimento", "99": "Outros" };
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, subst = null }) {
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, subst = null, versao = versaoPadrao(tpAmb) }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -102,14 +111,14 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
     : "";
 
   const substXml = subst ? `<subst><chSubstda>${subst.chave}</chSubstda><cMotivo>${subst.cMotivo}</cMotivo>${tag("xMotivo", txt(subst.xMotivo, 255))}</subst>` : "";
-  const xml = `<DPS xmlns="${NS}" versao="1.01"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
+  const xml = `<DPS xmlns="${NS}" versao="${VERSOES.includes(versao) ? versao : versaoPadrao(tpAmb)}"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
     `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
     `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${substXml}${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
-  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm };
+  return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm, versao };
 }
 
-export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo }) {
-  return `<pedRegEvento xmlns="${NS}" versao="1.01"><infPedReg Id="PRE${chave}101101"><tpAmb>${tpAmb}</tpAmb>` +
+export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo, versao = versaoPadrao(tpAmb) }) {
+  return `<pedRegEvento xmlns="${NS}" versao="${VERSOES.includes(versao) ? versao : versaoPadrao(tpAmb)}"><infPedReg Id="PRE${chave}101101"><tpAmb>${tpAmb}</tpAmb>` +
     `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${docId(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
     `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${Number(cMotivo || 1)}</cMotivo><xMotivo>${txt(xMotivo, 255)}</xMotivo></e101101></infPedReg></pedRegEvento>`;
 }
@@ -220,6 +229,6 @@ export async function consultarEventos(tpAmb, chave, cert) {
 export async function cancelar(tpAmb, dados, cert) {
   const ev = assinar(montarCancelamento({ tpAmb, ...dados }), "infPedReg", cert, "sha256");
   const r = await req(tpAmb, "POST", `/nfse/${dados.chave}/eventos`, { pedidoRegistroEventoXmlGZipB64: gz64(ev) }, cert);
-  if ((r.status === 200 || r.status === 201) && r.json && r.json.eventoXmlGZipB64) return { cancelada: true, eventoXml: ungz64(r.json.eventoXmlGZipB64) };
-  return { cancelada: false, erros: errosSefin(r.json, r.texto) };
+  if ((r.status === 200 || r.status === 201) && r.json && r.json.eventoXmlGZipB64) return { cancelada: true, eventoXml: ungz64(r.json.eventoXmlGZipB64), versao: dados.versao };
+  return { cancelada: false, erros: errosSefin(r.json, r.texto), versao: dados.versao };
 }
