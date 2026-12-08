@@ -24,18 +24,20 @@ EmiteJa\
 
 ### Baixar direto do GitHub (sem zip pronto)
 
-Também dá para usar o **Code → Download ZIP** do repositório no GitHub: extraia tudo e dê dois cliques em **EmiteJa.bat**. O código do programa já vem em `programa\emiteja.cjs`. Na primeira vez, o EmiteJa.bat baixa sozinho o Node portátil oficial (nodejs.org, cerca de 35 MB), confere a assinatura e guarda só o `node.exe` na pasta `programa`. Nada é instalado no Windows. O atualizar.bat também aceita esse zip (EmiteJa-main.zip).
+Também dá para usar o **Code → Download ZIP** do repositório no GitHub: extraia tudo e dê dois cliques em **EmiteJa.bat**. O código do programa já vem em `programa\emiteja.cjs`. Na primeira vez, o EmiteJa.bat baixa sozinho o Node portátil oficial (nodejs.org, cerca de 35 MB), confere a assinatura e guarda só o `node.exe` na pasta `programa`. Nada é instalado no Windows.
 
 ### Quem usava o EmiteJa.exe
 
-Na primeira vez, extraia o zip novo **por cima** da pasta onde está o EmiteJa.exe (a pasta `dados` não vem no zip, então nada se perde) e passe a abrir pelo **EmiteJa.bat**. As próximas atualizações são pelo atualizar.bat, que também renomeia o EmiteJa.exe velho para EmiteJa-antigo.exe, para ninguém abrir a versão antiga sem querer.
+Copie o **atualizar.bat** para a pasta onde está o EmiteJa.exe e dê dois cliques nele. Ele baixa o programa do GitHub, mantém a pasta `dados` e renomeia o EmiteJa.exe velho para EmiteJa-antigo.exe. Depois, abra pelo **EmiteJa.bat**.
 
 ## Atualizar para uma versão nova
 
-1. Baixe o zip novo (EmiteJa-windows….zip). Não precisa extrair.
-2. Dê dois cliques em **atualizar.bat** e responda **S**. Ele pega o zip mais novo da pasta Downloads (ou o zip que você arrastar para cima dele) e troca só os arquivos do programa.
+Dê dois cliques em **atualizar.bat**. Ele busca a versão mais nova direto no GitHub e troca só os arquivos do programa.
 
-A pasta `dados` não é tocada. Dá para atualizar mesmo com o EmiteJá aberto em outros computadores; quem estiver com ele aberto só precisa fechar e abrir de novo para pegar a versão nova. O node.exe só é trocado quando muda (raro); se ele estiver em uso, o atualizador avisa. Para voltar à versão anterior, apague `programa\emiteja.cjs` e renomeie `programa\emiteja-anterior.cjs` para `emiteja.cjs`.
+- Na primeira vez, se o computador não tiver o Git, ele instala sozinho (pelo winget do Windows). Depois abre uma janela do GitHub para você entrar com a sua conta, porque o repositório é privado. Entre e, se ele pedir, rode o atualizar.bat de novo.
+- A pasta `dados` (empresas, certificados, senhas e notas) e o `programa\node.exe` não são tocados. Nada que não esteja no GitHub é apagado.
+- Funciona numa pasta que já tem o EmiteJá (inclusive a do antigo EmiteJa.exe, que é renomeado para EmiteJa-antigo.exe).
+- Quem estiver com o EmiteJá aberto precisa fechar e abrir de novo para pegar a versão nova.
 
 ## Primeira vez: aba Configuração
 

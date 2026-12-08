@@ -6,3 +6,6 @@ dados/
 programa/node.exe
 programa/node-anterior*.exe
 programa/emiteja-anterior.cjs
+EmiteJa.exe
+EmiteJa-antigo*.exe
+EmiteJa-anterior*.exe
