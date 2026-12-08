@@ -36,6 +36,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path pacote/EmiteJa | Out-Null
           Copy-Item dist/EmiteJa.exe pacote/EmiteJa/
           Copy-Item LEIA-ME.md pacote/EmiteJa/
+          Copy-Item atualizar.bat pacote/EmiteJa/
           Compress-Archive -Path pacote/EmiteJa -DestinationPath dist/EmiteJa-windows.zip -Force
 
       - name: Testar se o executável abre

@@ -338,7 +338,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>Serviço</legend>
       <div class="grid">
-        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea></label>
+        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descrição para letras maiúsculas">AA Tudo em maiúsculas</button></span></label>
         <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
         <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
         <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
@@ -1478,12 +1478,20 @@ a{color:var(--accent)}
   const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };
   $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;
   const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);
+  // Botão que passa o texto inteiro (inclusive o já digitado) para MAIÚSCULAS.
+  function botaoMaiusculas(inp){
+    const b = el("button",{type:"button", class:"btn small", title:"Passa todo o texto da descrição para letras maiúsculas"}, "AA Tudo em maiúsculas");
+    b.onclick = (ev) => { ev.preventDefault(); inp.value = inp.value.toLocaleUpperCase("pt-BR"); inp.dispatchEvent(new Event("input", {bubbles:true})); inp.focus(); };
+    return b;
+  }
+  document.querySelectorAll("[data-maiusculas]").forEach(b => { const inp = document.getElementById(b.dataset.maiusculas); const n = botaoMaiusculas(inp); b.replaceWith(n); });
   function campo(label, valor, onv, opts){
     opts = opts || {};
     const inp = opts.area ? el("textarea",{}) : el("input",{class: opts.num ? "num" : "", inputmode: opts.num ? "decimal" : undefined});
     inp.value = valor==null ? "" : (opts.num && typeof valor==="number" ? (opts.dec ? valor.toFixed(opts.dec) : String(valor)).replace(".",",") : valor);
     inp.oninput = () => { onv(inp.value); rodapeLote(); };
-    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp);
+    const extra = opts.maiusculas ? el("span",{}, botaoMaiusculas(inp)) : null;
+    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp, extra);
   }
   // Bloco com o resto dos dados da nota, tudo editável. Abre sozinho quando a nota veio de PDF ou tem aviso.
   function maisCampos(o, titulo, ...campos){
@@ -1509,7 +1517,7 @@ a{color:var(--accent)}
       if(o.tipo==="nfse"){
         const ret = el("select",{}, el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);
         ret.onchange = () => { i.d.retencao = Number(ret.value); };
-        g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true }),
+        g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),
           campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),
           el("label",{}, el("b",{},"ISS"), ret),
           (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };
