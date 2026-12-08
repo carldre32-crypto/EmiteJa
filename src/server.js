@@ -25,7 +25,14 @@ import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
-const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
+// Pasta onde fica "dados": a do EmiteJa.exe (versão antiga) ou, aberta pelo EmiteJa.bat, a pasta acima de "programa".
+function pastaBase() {
+  if (process.env.EMITEJA_BASE) return process.env.EMITEJA_BASE;
+  if (ehSea()) return path.dirname(process.execPath);
+  const dir = path.dirname(path.resolve(process.argv[1]));
+  return path.basename(dir).toLowerCase() === "programa" ? path.dirname(dir) : dir;
+}
+const BASE = pastaBase();
 const store = criarStore(BASE);
 registro.iniciar(store.DADOS);
 usuarios.iniciar(store.DADOS);
@@ -255,7 +262,8 @@ async function emitirNFSe(b) {
     if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
     subst = { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
   }
-  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst };
+  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst,
+    versao: nfse.VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb) };
   let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
@@ -268,11 +276,13 @@ async function emitirNFSe(b) {
   try {
     r = await nfse.emitir(tpAmb, dps.xml, cert);
     // Recusas que o próprio EmiteJá sabe corrigir: reenvia (no máximo 2 vezes) e guarda o que funcionou.
+    // - E1235 citando TVerNFSe: o ambiente mudou a versão do esquema (1.01 <-> 1.02, Release 3 da NT 009); usa a outra.
     // - E1235 citando indDest: o governo mudou onde vai o indDest (leiautes de 20/10 e 24/11/2026); usa o outro.
     // - E0120: a inscrição municipal não pode ir porque o CNC NFS-e do município não tem os dados da empresa.
     // - E0314: o código de tributação municipal (opcional) não está cadastrado para o município (comum na Produção Restrita); vai sem ele.
-    for (let t = 0; t < 3 && !r.autorizada; t++) {
-      if (nfse.erroDeLeiaute(r.erros)) opc = { ...opc, leiaute: nfse.LEIAUTES.find((l) => l !== opc.leiaute) };
+    for (let t = 0; t < 4 && !r.autorizada; t++) {
+      if (nfse.erroDeVersao(r.erros) && !opc.versaoTrocada) opc = { ...opc, versao: nfse.outraVersao(opc.versao), versaoTrocada: true };
+      else if (nfse.erroDeLeiaute(r.erros)) opc = { ...opc, leiaute: nfse.LEIAUTES.find((l) => l !== opc.leiaute) };
       else if (r.erros.some((m) => /E0120/.test(m)) && !opc.semIm && dig(emp.im)) opc = { ...opc, semIm: true };
       else if (r.erros.some((m) => /E0314/.test(m)) && !opc.semCTribMun && dig(b.dados.cTribMun || emp.cTribMun)) opc = { ...opc, semCTribMun: true };
       else break;
@@ -281,6 +291,7 @@ async function emitirNFSe(b) {
     }
     store.atualizarConfig((c2) => {
       if (!nfse.erroDeLeiaute(r.erros || [])) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: opc.leiaute };
+      if (!nfse.erroDeVersao(r.erros || [])) c2.nfse.versao = { ...(c2.nfse.versao || {}), [tpAmb]: opc.versao };
       if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
     });
   } catch (e) {
@@ -354,7 +365,13 @@ async function cancelarNFSe(reg, b) {
   if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
   if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
-  const r = await nfse.cancelar(reg.tpAmb, { cnpj: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just }, cert);
+  const cfgV = store.config().nfse?.versao?.[reg.tpAmb];
+  const dadosCanc = { cnpj: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just,
+    versao: nfse.VERSOES.includes(cfgV) ? cfgV : nfse.versaoPadrao(reg.tpAmb) };
+  let r = await nfse.cancelar(reg.tpAmb, dadosCanc, cert);
+  // Mesma troca automática da emissão: se o ambiente recusar a versão do esquema, tenta a outra uma vez.
+  if (!r.cancelada && nfse.erroDeVersao(r.erros)) r = await nfse.cancelar(reg.tpAmb, { ...dadosCanc, versao: nfse.outraVersao(dadosCanc.versao) }, cert);
+  if (!nfse.erroDeVersao(r.erros || [])) store.atualizarConfig((c2) => { c2.nfse.versao = { ...(c2.nfse.versao || {}), [reg.tpAmb]: r.versao }; });
   if (!r.cancelada) throw usuario("O Emissor Nacional recusou o cancelamento: " + r.erros.join(" | "));
   store.salvarXml(reg, "cancelamento", r.eventoXml);
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
