@@ -530,15 +530,17 @@ a{color:var(--accent)}
     </fieldset>
     <fieldset>
       <legend>Numeração da NF-e</legend>
+      <p class="hint">Automática, em produção e em homologação: o EmiteJá usa o próximo número livre e, se a SEFAZ avisar que ele já foi usado (por outro sistema, por exemplo), pula para o seguinte e reenvia sozinho. Não precisa mexer aqui; o próximo número é só um ajuste manual, se quiser começar de outro ponto.</p>
       <div class="grid">
         <label><b>Série (produção)</b><input id="x-s1" class="num"></label>
-        <label><b>Próximo número (produção)</b><input id="x-p1" class="num"><span class="hint">Se já emitia NF-e por outro sistema, continue de onde parou.</span></label>
+        <label><b>Próximo número (produção)</b><input id="x-p1" class="num"></label>
         <label><b>Série (homologação)</b><input id="x-s2" class="num"></label>
         <label><b>Próximo número (homologação)</b><input id="x-p2" class="num"></label>
       </div>
     </fieldset>
     <fieldset>
       <legend>Numeração da NFS-e (DPS)</legend>
+      <p class="hint">Automática, em produção e em teste: o EmiteJá usa o próximo número de DPS livre e, se o Emissor Nacional avisar que ele já existe (nota feita no portal, por exemplo), pula para o seguinte e reenvia sozinho. Não precisa mexer aqui; o próximo número é só um ajuste manual.</p>
       <div class="grid">
         <label><b>Série (produção)</b><input id="y-s1" class="num"></label>
         <label><b>Próximo nº de DPS (produção)</b><input id="y-p1" class="num"></label>
@@ -1352,7 +1354,7 @@ a{color:var(--accent)}
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }
