@@ -27,6 +27,8 @@ export function idDps({ cLocEmi, cnpj, serie, nDPS }) {
 // Emissor Nacional recusar por causa do indDest (ver emitirNFSe em server.js).
 export const LEIAUTES = ["20261124", "20261020"];
 export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
+// Recusa ligada ao grupo de PIS/COFINS (tribFed/piscofins): o servidor reenvia sem o grupo, que é opcional.
+export const erroDePisCofins = (msgs) => msgs.some((m) => /piscofins|tpRetPisCofins|tribFed|vBCPisCofins/i.test(m) || (/E07(2\d|3\d)/.test(m) && /PIS|COFINS|CSLL/i.test(m)));
 export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
 
 // Versão do esquema (atributo versao da DPS e do pedido de evento). Desde 07/12/2026 a Produção Restrita está no
@@ -43,7 +45,7 @@ export const outraVersao = (v) => VERSOES.find((x) => x !== v);
 export const MOTIVOS_SUBST = { "01": "Desenquadramento de NFS-e do Simples Nacional", "02": "Enquadramento de NFS-e no Simples Nacional",
   "03": "Inclusão retroativa de imunidade/isenção", "04": "Exclusão retroativa de imunidade/isenção",
   "05": "Rejeição da NFS-e pelo tomador ou intermediário responsável pelo recolhimento", "99": "Outros" };
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, subst = null, versao = versaoPadrao(tpAmb) }) {
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb) }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -102,7 +104,11 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   if (opSimpNac === 3) totTrib = `<totTrib><pTotTribSN>${n2(Number(emp.pTotTribSN) > 0 ? emp.pTotTribSN : 0)}</pTotTribSN></totTrib>`;
   else if (opSimpNac === 2) totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
   else totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
-  const valores = `<valores><vServPrest><vServ>${n2(d.valor)}</vServ></vServPrest><trib>${tribMun}${totTrib}</trib></valores>`;
+  // PIS/COFINS/CSLL: optante do Simples (ME/EPP/MEI) não sofre retenção (IN SRF 459/2004) e não tem
+  // débito próprio a destacar. Vai explícito "0 - PIS/COFINS/CSLL Não Retidos" com CST 00 (Nenhum), como faz o Emitê.
+  // Se o Emissor Nacional recusar o grupo, o servidor reenvia sem ele (semPisCofins).
+  const tribFed = !semPisCofins && (opSimpNac === 2 || opSimpNac === 3) ? `<tribFed><piscofins><CST>00</CST><tpRetPisCofins>0</tpRetPisCofins></piscofins></tribFed>` : "";
+  const valores = `<valores><vServPrest><vServ>${n2(d.valor)}</vServ></vServPrest><trib>${tribMun}${tribFed}${totTrib}</trib></valores>`;
 
   // Reforma tributária: grupo IBS/CBS (opcional no leiaute atual). Vai quando a nota copiada tinha ou a empresa configurou.
   const rt = d.ibsCbs || (emp.cstIbsCbs && emp.cClassTrib ? { cst: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp } : null);
