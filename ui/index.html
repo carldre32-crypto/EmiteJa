@@ -1089,7 +1089,7 @@ a{color:var(--accent)}
         ? (r.tpAmb===1 ? "Emissor Nacional, PRODUÇÃO (nota real) · sefin.nfse.gov.br" : "Emissor Nacional, Produção Restrita (teste, sem valor fiscal) · sefin.producaorestrita.nfse.gov.br")
         : (r.tpAmb===1 ? "SEFAZ, PRODUÇÃO (nota real)" : "SEFAZ, homologação (teste, sem valor fiscal)"))) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
-      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)")) : null));
+      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)"), botaoConsultaPublica(r)) : null));
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
 
@@ -1324,6 +1324,30 @@ a{color:var(--accent)}
     box.replaceChildren(r.consultouOficial ? null : el("span",{class:"hint"},"Sem consulta ao Emissor Nacional: para isso, selecione a empresa no topo e abra o certificado dela."), ...blocos);
     renderHist();
   }
+  // Consulta Pública: copia a chave e abre a página oficial (a página exige captcha e não aceita a chave pela URL; basta colar com Ctrl+V).
+  const URL_CONSULTA = {
+    nfse: { 1:"https://www.nfse.gov.br/ConsultaPublica", 2:"https://www.producaorestrita.nfse.gov.br/ConsultaPublica" },
+    nfe: { 1:"https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=", 2:"https://hom.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=" }
+  };
+  const chavePublica = (r) => r.tipo==="nfse" ? r.chaveNfse : r.chave;
+  async function copiarTexto(t){
+    try { await navigator.clipboard.writeText(t); return true; } catch {}
+    const ta = el("textarea",{style:"position:fixed;opacity:0"}); ta.value = t; document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok;
+  }
+  function botaoConsultaPublica(r){
+    const chave = chavePublica(r);
+    if(!chave || !["autorizada","cancelada","substituida"].includes(r.status)) return null;
+    const url = URL_CONSULTA[r.tipo==="nfse"?"nfse":"nfe"][r.tpAmb===1?1:2];
+    const b = el("button",{type:"button",class:"btn small",title:"Copia a chave de acesso e abre a Consulta Pública "+(r.tpAmb===1?"oficial":"de teste")+". Na página, cole a chave com Ctrl+V."},"Consulta pública");
+    b.onclick = async () => {
+      const ok = await copiarTexto(chave);
+      window.open(url, "_blank", "noopener");
+      const txt = b.textContent; b.textContent = ok ? "Chave copiada ✓" : "Copie: " + chave;
+      setTimeout(() => { b.textContent = txt; }, ok ? 2500 : 15000);
+    };
+    return b;
+  }
   let histTimer = null;
   ["h-q","h-emp","h-comp","h-de","h-ate","h-sit","h-amb"].forEach(i => $(i).addEventListener(i==="h-q"?"input":"change", () => { clearTimeout(histTimer); histTimer = setTimeout(renderHist, 250); }));
   async function renderHist(){
@@ -1340,6 +1364,7 @@ a{color:var(--accent)}
     for(const r of h){
       const acoes = el("div",{class:"row"});
       const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);
+      const cp = botaoConsultaPublica(r); if(cp) acoes.append(cp);
       if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
       if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
       if(r.empresa === estado.ativa){
