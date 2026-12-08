@@ -26,10 +26,26 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}
-.wrap{max-width:900px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}
+.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}
+.conteudo{display:grid;gap:18px;min-width:0}
+nav.menu{position:sticky;top:12px;display:grid;gap:2px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card, transparent)}
+nav.menu .grupo{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+nav.menu button{border:0;background:none;color:var(--fg);font:500 14px var(--font);padding:9px 10px;border-radius:8px;text-align:left;cursor:pointer}
+nav.menu button:hover{background:var(--line)}
+nav.menu button[aria-selected="true"]{background:var(--accent);color:#fff}
+@media (max-width:760px){.layout{grid-template-columns:1fr}nav.menu{position:static;display:flex;overflow-x:auto}nav.menu .grupo{display:none}nav.menu button{white-space:nowrap}}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.filtros .busca{grid-column:1/-1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.kpi b{font:700 22px var(--font);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:13px}
+.kpi.ruim b{color:var(--bad)} .kpi.aviso b{color:var(--warn)}
+.pill.emitida{background:var(--good-soft);color:var(--good)} .pill.semprev{background:var(--line);color:var(--muted)}
 /* Faixa de topo com as ondas do escritório */
 .hero{position:relative;background:linear-gradient(160deg,var(--navy-2),var(--navy) 60%,#102a66);color:var(--hero-fg);overflow:hidden;padding:22px 0 64px}
-.hero-in{max-width:900px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
+.hero-in{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
 .marca{display:flex;align-items:center;gap:14px;animation:entra .7s ease-out both}
 .marca svg.logo{width:52px;height:52px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
 .marca .nome{display:grid;line-height:1.15}
@@ -119,8 +135,18 @@ textarea{min-height:64px;resize:vertical}
 .item{border:1px dashed var(--line);border-radius:8px;padding:10px;display:grid;gap:10px}
 .item .grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .total{font-family:var(--mono);font-size:20px}
+.prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}
+.prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}
+.prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
+dialog.aviso{max-width:680px;width:calc(100% - 32px);border:2px solid var(--prod);border-radius:var(--r);background:var(--surface);color:var(--fg);padding:0}
+dialog.aviso::backdrop{background:rgba(8,15,35,.55)}
+dialog.aviso .corpo{padding:16px 18px;display:grid;gap:12px;max-height:78vh;overflow:auto}
+dialog.aviso h3{margin:0;font-size:18px} dialog.aviso h4{margin:4px 0 0;font-size:14px}
+dialog.aviso ul{margin:0;padding-left:20px;display:grid;gap:6px} dialog.aviso li{line-height:1.4}
+dialog.aviso .lei{font-size:12px;margin-left:4px}
+dialog.aviso .pe{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--sunken)}
 .confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
 .confirm dt{color:var(--muted);font-size:13px} .confirm dd{margin:0;overflow-wrap:anywhere}
 .result{border-radius:var(--r);padding:12px 14px;display:grid;gap:6px;overflow-wrap:anywhere}
@@ -132,7 +158,7 @@ th{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-t
 td.val{font-family:var(--mono);white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}
 .pill.autorizada{background:var(--good-soft);color:var(--good)} .pill.pendente{background:var(--warn-soft);color:var(--warn)}
-.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada{text-decoration:line-through}
+.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada,.pill.substituida{text-decoration:line-through}
 .pill.h{background:var(--accent-soft);color:var(--accent)} .pill.p{background:var(--bad-soft);color:var(--prod)}
 .lote-item{background:var(--surface)}
 .lote-item.off{opacity:.6}
@@ -184,19 +210,119 @@ a{color:var(--accent)}
   <div id="aviso" class="banner info"><strong>Carregando…</strong></div>
   <div id="prodline" class="banner prodline" hidden><strong>Produção: as notas emitidas aqui são reais e têm valor fiscal.</strong><span>NF-e só pode ser cancelada até 24 horas depois da autorização.</span></div>
 
-  <nav class="tabs" role="tablist">
-    <button type="button" role="tab" aria-selected="true" data-p="p-nfse">Serviço (NFS-e)</button>
+  <div class="layout">
+  <nav class="menu" role="tablist" aria-label="Menu">
+    <button type="button" role="tab" aria-selected="true" data-p="p-painel">Painel</button>
+    <span class="grupo">Emitir</span>
+    <button type="button" role="tab" aria-selected="false" data-p="p-nfse">Serviço (NFS-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>
     <button type="button" role="tab" aria-selected="false" data-p="p-lote">Lote do mês</button>
-    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas emitidas</button>
+    <span class="grupo">Consultar</span>
+    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-cli">Clientes</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-rel">Relatórios</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-lei">Base legal (LC 214)</button>
+    <button type="button" role="tab" aria-selected="false" data-p="p-preco">Calculadora de preço</button>
+    <span class="grupo">Ajustes</span>
     <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configuração</button>
   </nav>
+  <div class="conteudo">
 
   <!-- NFS-e -->
-  <section class="panel" id="p-nfse">
+  <!-- Painel -->
+  <section class="panel" id="p-painel">
+    <div class="filtros">
+      <label><b>Competência</b><input id="d-comp" type="month"></label>
+      <label><b>Ambiente</b><select id="d-amb"><option value="1">Produção</option><option value="2">Homologação (teste)</option></select></label>
+    </div>
+    <div class="kpis" id="d-kpis"></div>
+    <span class="hint" id="d-nota">Rejeitadas e não enviadas nunca entram no total de autorizadas.</span>
+    <fieldset><legend>Clientes na competência</legend>
+      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Situação</th><th>Autorizadas</th><th>Valor</th><th>Última nota</th></tr></thead><tbody id="d-cli"></tbody></table></div>
+      <span class="hint">"Pendente" aparece para clientes marcados como "emite todo mês" (em Configuração) que ainda não têm nota autorizada na competência.</span>
+    </fieldset>
+    <fieldset><legend>Últimas 6 competências</legend>
+      <div class="tablewrap"><table><thead><tr><th>Competência</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="d-hist"></tbody></table></div>
+    </fieldset>
+  </section>
+
+  <!-- Clientes -->
+  <section class="panel" id="p-cli" hidden>
+    <fieldset><legend>Empresas clientes do escritório (emitentes)</legend>
+      <div class="tablewrap"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th>Certificado</th><th>Emite todo mês</th><th></th></tr></thead><tbody id="k-emp"></tbody></table></div>
+      <span class="hint">Os dados fiscais de cada empresa ficam em Configuração, com a empresa selecionada no topo. Confira-os com o cadastro oficial: o EmiteJá não presume regime nem alíquota.</span>
+    </fieldset>
+    <fieldset><legend>Tomadores da empresa selecionada</legend>
+      <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emissão, escolha em "Tomador cadastrado".</span>
+      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
+    </fieldset>
+  </section>
+
+  <!-- Base legal: LC 214/2025 -->
+  <section class="panel" id="p-lei" hidden>
+    <div class="filtros">
+      <label style="flex:1 1 320px"><b>Pesquisar</b><input id="l2-q" placeholder="cClassTrib, NBS (9 dígitos), artigo ou palavra, ex.: 200052, 117010000, Art. 127, contabilistas, educação"></label>
+      <label><b>Mostrar</b><select id="l2-f"><option value="red">Só com redução ou alíquota zero</option><option value="nfse">Tudo que vale na NFS-e</option><option value="">Toda a tabela</option></select></label>
+    </div>
+    <div class="row">
+      <a class="btn" id="l2-tudo" target="_blank">Abrir a LC 214/2025 inteira (PDF)</a>
+      <label style="display:flex;gap:6px;align-items:center"><b>Artigo</b><input id="l2-art" style="width:90px" placeholder="127"></label>
+      <button type="button" class="btn small" id="l2-ir">Abrir no artigo</button>
+    </div>
+    <span class="hint" id="l2-fonte">Funciona sem internet: o PDF oficial da lei vem dentro do EmiteJá. Ao abrir um item, o PDF vai direto à página e o trecho que fundamenta fica grifado em amarelo e sublinhado em vermelho.</span>
+    <div class="tablewrap"><table><thead><tr><th>cClassTrib</th><th>Tratamento</th><th>Redução</th><th>Base legal</th><th></th></tr></thead><tbody id="l2-tab"></tbody></table></div>
+  </section>
+
+  <!-- Calculadora de preço (reforma tributária) -->
+  <section class="panel" id="p-preco" hidden>
+    <span class="hint">Parte do preço sem nenhum imposto sobre consumo (o valor que a empresa quer receber limpo) e monta o preço de venda e o valor da nota. Ordem do cálculo: IS, depois IBS/CBS por fora e, por último, ICMS ou ISS por dentro. Começa com os dados da empresa selecionada no topo.</span>
+    <div class="filtros">
+      <label><b>Atividade</b><select id="pc-tipo"><option value="s">Serviço (ISS)</option><option value="c">Comércio (ICMS)</option><option value="i">Indústria (ICMS e IS)</option></select></label>
+      <label><b>Preço sem impostos (R$)</b><input id="pc-base" class="num" placeholder="ex.: 2.000,00"></label>
+      <label><b>Ano</b><select id="pc-ano"></select></label>
+      <label><b>Regime do vendedor</b><select id="pc-reg"><option value="normal">Regime normal (Presumido/Real)</option><option value="sn1">Simples puro (IBS/CBS no DAS)</option><option value="sn3">Simples no regime regular do IBS/CBS</option><option value="sn2">Simples híbrido (CBS no DAS, IBS regular)</option><option value="mei">MEI</option></select></label>
+      <label><b>cClassTrib</b><input id="pc-cct" class="num" placeholder="ex.: 200052" list="pc-cct-lista"><datalist id="pc-cct-lista"></datalist></label>
+    </div>
+    <div class="filtros" style="margin-top:10px">
+      <label><b>CBS (%)</b><input id="pc-cbs" class="num"></label>
+      <label><b>IBS (%)</b><input id="pc-ibs" class="num"></label>
+      <label data-pc="dentro"><b id="pc-dentro-rot">ISS (%)</b><input id="pc-dentro" class="num"></label>
+      <label data-pc="is"><b>Imposto Seletivo (%)</b><input id="pc-is" class="num" placeholder="0"></label>
+      <label data-pc="pc"><b>PIS+COFINS (%)</b><input id="pc-pc" class="num"></label>
+      <label data-pc="das"><b>DAS, alíquota efetiva (%)</b><input id="pc-das" class="num"></label>
+      <label data-pc="das"><b>Parte do DAS que é CBS/IBS (% do DAS)</b><input id="pc-dasp" class="num" placeholder="ex.: 15,6"></label>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px" data-pc="dentro"><input type="checkbox" id="pc-incl"> <span id="pc-incl-rot">Somar a CBS/IBS na base do ISS</span></label>
+    <span class="hint" id="pc-aliq-hint"></span>
+    <div class="prev" id="pc-res"></div>
+    <div class="prev" id="pc-cmp" hidden></div>
+    <div class="prev" id="pc-lei"></div>
+  </section>
+
+  <!-- Relatórios -->
+  <section class="panel" id="p-rel" hidden>
+    <div class="filtros">
+      <label><b>Empresa</b><select id="r-emp"><option value="">Todas</option></select></label>
+      <label><b>Competência</b><input id="r-comp" type="month"></label>
+      <label><b>Ambiente</b><select id="r-amb"><option value="1">Produção</option><option value="2">Homologação</option></select></label>
+      <label><b>Situação</b><select id="r-sit"><option value="">Todas</option><option value="autorizada">Autorizadas</option><option value="cancelada">Canceladas</option><option value="substituida">Substituídas</option></select></label>
+    </div>
+    <div class="row">
+      <a class="btn" id="r-csv">Planilha das notas (CSV)</a>
+      <a class="btn" id="r-zip">XMLs e PDFs (ZIP)</a>
+    </div>
+    <span class="hint">A planilha abre direto no Excel. O ZIP traz os XMLs originais, sem nenhuma alteração, separados por CNPJ e competência, com os PDFs já gerados e os eventos de cancelamento.</span>
+    <fieldset><legend>Totais por cliente</legend>
+      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="r-tab"></tbody></table></div>
+    </fieldset>
+  </section>
+
+  <section class="panel" id="p-nfse" hidden>
+    <div id="s-subst"></div>
     <fieldset>
       <legend>Cliente (tomador)</legend>
       <div class="grid">
+        <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
         <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
         <label><b>E-mail</b><input id="s-email" type="email"></label>
@@ -212,7 +338,7 @@ a{color:var(--accent)}
     <fieldset>
       <legend>Serviço</legend>
       <div class="grid">
-        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea></label>
+        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descrição para letras maiúsculas">AA Tudo em maiúsculas</button></span></label>
         <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
         <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
         <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
@@ -221,6 +347,7 @@ a{color:var(--accent)}
         <label class="wide"><b>Informações complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>
       </div>
       <span class="hint">O código de tributação e a alíquota vêm da Configuração. Confirme com o contador.</span>
+      <div class="prev" id="s-prev"></div>
     </fieldset>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
@@ -266,6 +393,7 @@ a{color:var(--accent)}
         <label><b>Total da nota</b><span class="total" id="n-total">R$ 0,00</span></label>
         <label class="wide"><b>Observações na nota</b><textarea id="n-obs" placeholder="opcional"></textarea></label>
       </div>
+      <div class="prev" id="n-prev"></div>
     </fieldset>
     <div class="row">
       <button type="button" class="btn primary" id="n-go">Revisar e emitir NF-e</button>
@@ -298,9 +426,19 @@ a{color:var(--accent)}
 
   <!-- Histórico -->
   <section class="panel" id="p-hist" hidden>
+    <form class="filtros" id="h-filtros" onsubmit="return false">
+      <label class="busca"><b>Pesquisar</b><input id="h-q" type="search" placeholder="Número da nota, CNPJ/CPF do tomador ou nome do cliente"></label>
+      <label><b>Empresa</b><select id="h-emp"><option value="">Todas</option></select></label>
+      <label><b>Competência</b><input id="h-comp" type="month"></label>
+      <label><b>Emitidas de</b><input id="h-de" type="date"></label>
+      <label><b>até</b><input id="h-ate" type="date"></label>
+      <label><b>Situação</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="substituida">Substituída</option><option value="pendente">Pendente (situação incerta)</option><option value="falha">Rejeitada ou não enviada</option></select></label>
+      <label><b>Ambiente</b><select id="h-amb"><option value="">Os dois</option><option value="1">Produção</option><option value="2">Homologação</option></select></label>
+    </form>
+    <div class="row"><span class="hint" id="h-total"></span><button type="button" class="btn small" id="h-validar">Validar NFS-e da empresa e competência escolhidas</button></div>
     <span class="hint" id="h-pasta"></span>
     <div class="tablewrap"><table>
-      <thead><tr><th>Emissão</th><th>Nota</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+      <thead><tr><th>Emissão</th><th>Nota</th><th>Empresa / cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
       <tbody id="h-body"></tbody>
     </table></div>
     <div id="h-cancel"></div>
@@ -334,6 +472,18 @@ a{color:var(--accent)}
         <label><b>Bairro</b><input id="e-bairro"></label>
         <label><b>Telefone</b><input id="e-fone" class="num"></label>
       </div>
+    </fieldset>
+    <fieldset id="e-rtc">
+      <legend>Reforma tributária: como a empresa paga o IBS e a CBS</legend>
+      <div class="grid" id="e-rtc-sn">
+        <label class="wide"><b>Regime do IBS/CBS (ME/EPP do Simples)</b><select id="e-regIbsCbs">
+          <option value="1">Simples puro: IBS e CBS dentro do DAS, só destacados na nota</option>
+          <option value="3">Regime regular: IBS e CBS fora do DAS, crédito integral para o cliente</option>
+          <option value="2">Híbrido: CBS dentro do DAS e IBS no regime regular</option></select></label>
+        <label><b>Vale a partir de</b><input id="e-regIbsCbsDesde" type="month" min="2027-01" placeholder="2027-01"><span class="hint">Janeiro ou julho.</span></label>
+        <label><b>Parte do DAS que é CBS/IBS (% do DAS)</b><input id="e-pDasIbsCbs" class="num" placeholder="ex.: 15,6"><span class="hint">Pela repartição do anexo. Ex.: Anexo III, 1ª faixa: PIS 2,78% + COFINS 12,82% = 15,6% do DAS (viram CBS em 2027).</span></label>
+      </div>
+      <span class="hint" id="e-rtc-hint"></span>
     </fieldset>
     <fieldset>
       <legend>NFS-e (Emissor Nacional)</legend>
@@ -382,6 +532,8 @@ a{color:var(--accent)}
         <label><b>Próximo nº de DPS (teste)</b><input id="y-p2" class="num"></label>
       </div>
     </fieldset>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-todoMes"> Esta empresa emite todo mês (o Painel avisa se a competência ficar sem nota)</label>
+    <span class="hint" id="e-conferido"></span>
     <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configuração</button><span id="e-msg" class="hint"></span></div>
     <fieldset>
       <legend>Excluir empresa</legend>
@@ -389,7 +541,30 @@ a{color:var(--accent)}
       <div class="row"><button type="button" class="btn danger" id="x-excluir">Excluir esta empresa</button></div>
       <div id="x-confirma"></div>
     </fieldset>
+    <fieldset>
+      <legend>Backup (todas as empresas)</legend>
+      <span class="hint">Copia a pasta de dados para outro lugar (outro disco, pendrive ou pasta sincronizada com a nuvem). Só copia o que é novo, nunca apaga nada no destino e confere cada XML copiado pelo SHA-256.</span>
+      <div class="grid">
+        <label><b>Pasta de destino</b><input id="b-dest" placeholder="ex.: D:\Backups ou \\servidor2\backup"></label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b-auto" checked> Fazer sozinho uma vez por dia, ao abrir o EmiteJá</label>
+      </div>
+      <div class="row"><button type="button" class="btn" id="b-salvar">Salvar destino</button><button type="button" class="btn primary" id="b-fazer">Fazer backup agora</button></div>
+      <div id="b-msg" class="hint"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Usuários</legend>
+      <span class="hint" id="u-atual"></span>
+      <span class="hint">Sem ninguém na lista, todos podem tudo. Com a lista preenchida, quem não estiver nela só consulta. Perfis: administrador (cadastros, certificados novos, usuários), emissor (emitir, cancelar, consultar), consulta (ver e baixar). Para proteger de verdade, limite também quem acessa a pasta do EmiteJá no servidor pelas permissões do Windows.</span>
+      <div class="tablewrap"><table><thead><tr><th>Login do Windows</th><th>Nome</th><th>Perfil</th><th>Ativo</th><th></th></tr></thead><tbody id="u-lista"></tbody></table></div>
+      <div class="row"><button type="button" class="btn" id="u-add">+ Usuário</button><button type="button" class="btn primary" id="u-salvar">Salvar usuários</button><span id="u-msg" class="hint"></span></div>
+    </fieldset>
+    <fieldset>
+      <legend>Registros</legend>
+      <div class="row"><input id="g-mes" type="month"><button type="button" class="btn small" id="g-op">Operações</button><button type="button" class="btn small" id="g-err">Erros de comunicação</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Resultado</th></tr></thead><tbody id="g-lista"></tbody></table></div>
+    </fieldset>
   </section>
+  </div></div>
   <footer class="rodape">EmiteJá · Blois &amp; Oliveira Assessoria Contábil</footer>
 </div>
 
@@ -398,7 +573,7 @@ a{color:var(--accent)}
   const TOKEN = new URLSearchParams(location.search).get("t") || "";
   const $ = (id) => document.getElementById(id);
   let tpAmb = 2, estado = null, lote = [], loteRodando = false;
-  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp"];
+  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp","regIbsCbs","regIbsCbsDesde","pDasIbsCbs"];
 
   // ---------- util ----------
   const dig = (s) => String(s||"").replace(/\D/g,"");
@@ -428,10 +603,16 @@ a{color:var(--accent)}
   $("env-p").onclick = () => setAmb(1);
 
   // ---------- abas ----------
-  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
-    document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll("nav.menu button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav.menu button").forEach(x => x.setAttribute("aria-selected", x===b));
     document.querySelectorAll("section.panel").forEach(p => p.hidden = p.id !== b.dataset.p);
     if(b.dataset.p==="p-hist") renderHist();
+    if(b.dataset.p==="p-painel") renderPainel();
+    if(b.dataset.p==="p-cli") renderClientes();
+    if(b.dataset.p==="p-rel") renderRel();
+    if(b.dataset.p==="p-lei") renderLei();
+    if(b.dataset.p==="p-preco") abrirPreco();
+    if(b.dataset.p==="p-cfg") renderAjustes();
   });
 
   // ---------- estado ----------
@@ -445,7 +626,7 @@ a{color:var(--accent)}
   async function trocarEmpresa(rota, body){
     $("emp-sel").disabled = true; $("emp-nova").disabled = true;
     try { await api(rota, body); limparTelas(); await carregar();
-      if($("emp-sel").value && rota.endsWith("nova")) { document.querySelector('nav.tabs button[data-p="p-cfg"]').click(); $("emp-hint").textContent = "Empresa nova criada. Envie o certificado dela e preencha os dados aqui embaixo."; }
+      if($("emp-sel").value && rota.endsWith("nova")) { document.querySelector('nav.menu button[data-p="p-cfg"]').click(); $("emp-hint").textContent = "Empresa nova criada. Envie o certificado dela e preencha os dados aqui embaixo."; }
       else $("emp-hint").textContent = "Cada empresa tem o próprio certificado, numeração e notas.";
       if(!$("p-hist").hidden) renderHist();
     } catch(e){ $("emp-hint").textContent = e.message; $("emp-sel").value = estado.ativa; }
@@ -460,12 +641,19 @@ a{color:var(--accent)}
     sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : " (certificado fechado)"))));
     sel.value = estado.ativa;
     CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });
+    $("e-todoMes").checked = emp.emiteTodoMes === true;
+    if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";
+    rtcVer();
+    $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
+    carregarTomadores();
+    const ativo = document.querySelector('nav.menu button[aria-selected="true"]')?.dataset.p;
+    if(ativo==="p-painel") renderPainel(); else if(ativo==="p-cli") renderClientes(); else if(ativo==="p-rel") renderRel();
     $("e-im-hint").textContent = emp.imNaDps === false ? "Não vai na NFS-e: o Emissor Nacional recusou a IM (E0120). Mude o número aqui para tentar de novo com ela." : "Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJá passa a emitir sem ela.";
     $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
     $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
-    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || "";
+    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); mostrarPrev("n");
     $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
     const c = estado.certificado;
     $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;
@@ -516,6 +704,7 @@ a{color:var(--accent)}
   $("e-save").onclick = async () => {
     const empresa = {};
     CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
+    empresa.emiteTodoMes = $("e-todoMes").checked;
     empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
       await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
@@ -547,8 +736,271 @@ a{color:var(--accent)}
     $("n-items").append(box); calcTotal();
   }
   function itens(){ return [...$("n-items").children].map(b => { const o={}; b.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f]=i.value.trim()); return o; }); }
-  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); return t; }
+  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); mostrarPrev("n", t); return t; }
   $("n-add").onclick = addItem;
+
+  // ---------- reforma tributária: alíquotas por ano e regime do Simples ----------
+  // Alíquotas cheias (antes de redução). 2026: ano de teste, só destacado (arts. 343 e 346 da LC 214).
+  // 2027: CBS = referência calculada pelo TCU (11,3%) menos 0,1 ponto (art. 347); o Senado fixa até 15/12/2026. IBS 0,1% (art. 344).
+  // 2028: mesma referência de 2027 (estimativa). 2029 a 2033: exemplo didático da palestra do Pêgas, sem valor oficial.
+  // "dentro": quanto do ICMS/ISS ainda é cobrado (redução de 10% ao ano de 2029 a 2032; extintos em 2033).
+  const ALIQ_ANO = {
+    2026: { cbs: 0.9, ibs: 0.1, dentro: 1, teste: true, fonte: "ano de teste: CBS 0,9% e IBS 0,1% só destacados, não pagos" },
+    2027: { cbs: 11.2, ibs: 0.1, dentro: 1, fonte: "CBS 11,2% = 11,3% calculados pelo TCU menos 0,1 ponto; o Senado fixa até 15/12/2026. IBS 0,1%" },
+    2028: { cbs: 11.2, ibs: 0.1, dentro: 1, est: true, fonte: "estimativa: mesma referência de 2027" },
+    2029: { cbs: 9.5, ibs: 1.75, dentro: 0.9, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 90%" },
+    2030: { cbs: 9.0, ibs: 3.5, dentro: 0.8, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 80%" },
+    2031: { cbs: 9.0, ibs: 5.25, dentro: 0.7, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 70%" },
+    2032: { cbs: 9.0, ibs: 7.0, dentro: 0.6, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 60%" },
+    2033: { cbs: 9.0, ibs: 17.5, dentro: 0, est: true, fonte: "exemplo didático (Pêgas, 26,5% no total), sem valor oficial; ICMS e ISS extintos" },
+  };
+  const aliqAno = (ano) => ALIQ_ANO[Math.min(2033, Math.max(2026, ano))];
+  // Regime do IBS/CBS da ME/EPP na competência (igual ao regApIBSCBSSN da DPS): 1 Simples puro, 2 híbrido, 3 regular.
+  function regimeIbs(emp, mes){
+    const crt = Number(emp.crt||1); if(crt!==1 && crt!==2) return null;
+    const desde = String(emp.regIbsCbsDesde || "2027-01").slice(0,7), r = Number(emp.regIbsCbs||1);
+    return String(mes).slice(0,7) >= "2027-01" && String(mes).slice(0,7) >= desde && [2,3].includes(r) ? r : 1;
+  }
+  const NOME_REG = { 1: "Simples puro (IBS e CBS dentro do DAS)", 2: "Simples híbrido (CBS no DAS, IBS por fora)", 3: "Simples no regime regular (IBS e CBS por fora do DAS)" };
+  // Trechos da lei (PDF grifado) usados aqui: carregados uma vez do servidor.
+  let TRECHOS = {};
+  api("/api/lc214/trechos").then(t => { TRECHOS = t || {}; rtcVer(); }).catch(() => {});
+  const linkTrecho = (k, texto) => TRECHOS[k] ? el("a",{href:TRECHOS[k].url, target:"_blank", rel:"noopener", title:"Abre a lei com o trecho grifado"}, texto || TRECHOS[k].rotulo) : el("span",{}, texto || k);
+  function rtcVer(){
+    const crt = Number($("e-crt").value||1), sn = crt===1 || crt===2;
+    $("e-rtc-sn").hidden = !sn;
+    const h = $("e-rtc-hint");
+    if(crt===4) h.replaceChildren("MEI fica sempre no Simples: não destaca IBS/CBS e, na prática, o cliente não tem crédito.");
+    else if(crt===3) h.replaceChildren("Regime normal: IBS e CBS sempre no regime regular, por fora do preço, com crédito integral para o cliente. ", linkTrecho("regime-regular", "LC 214/2025, art. 41"));
+    else h.replaceChildren("A escolha vale por semestre (janeiro e julho), é feita em setembro e em março e não pode ser desfeita dentro do semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, §§ 9º e 10"),
+      ". No Simples puro o cliente só aproveita como crédito o IBS/CBS destacado, que é a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, § 3º"), ". Até 2026 nada muda: o regime só conta a partir de 2027.");
+  }
+  $("e-crt").addEventListener("change", rtcVer);
+
+  // ---------- imposto previsto ----------
+  // Reduções do IBS/CBS pelo cClassTrib (CST 200), com o artigo da LC 214/2025 que fundamenta.
+  // "trecho" é o início e o fim do texto que o navegador sublinha ao abrir a lei.
+  const LC214 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm";
+  const REDUCOES = {
+    "200052": { pct: 30, motivo: "Serviço de profissão intelectual regulamentada, fiscalizada por conselho profissional (ex.: contador, advogado, administrador)", art: "art. 127", trecho: ["Art. 127.", "profissões intelectuais"] }
+  };
+  // Com a área da LC 214 instalada, o servidor devolve o fundamento e o link do PDF oficial com o trecho grifado.
+  const linkLei = (r) => { if(!r.url) return LC214 + "#:~:text=" + r.trecho.map(encodeURIComponent).join(",");
+    const u = new URL(r.url, location.href); if(u.origin===location.origin && !u.searchParams.has("t")) u.searchParams.set("t", TOKEN); return u.href; };
+  const fundBuscado = {};
+  function buscarFundamento(c){
+    if(!c || fundBuscado[c]) return; fundBuscado[c] = true;
+    api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) : "")).then(f => {
+      const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;
+      REDUCOES[c] = { pct, motivo: String(f.descricao || f.motivo || "").replace(/\.+$/, "") || (REDUCOES[c] && REDUCOES[c].motivo) || "Redução prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };
+      mostrarPrev("s"); if(!$("p-preco").hidden) calcPreco();
+    }).catch(() => {});
+  }
+  const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
+  const pnum = (v) => money(v);
+  const r2 = (x) => Math.round(x*100)/100;
+  function previsao(tipo, valor){
+    if(!(valor>0)) return null;
+    const emp = (estado && estado.empresa) || {}; const crt = Number(emp.crt||1);
+    const L = [], notas = []; let total = 0;
+    const add = (rot, v, obs, conta) => { L.push({rot, v, obs}); if(conta !== false && isFinite(v)) total += v; };
+    const ret = tipo==="s" && Number($("s-ret").value)===2;
+    const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();
+    const ano = Number(comp.slice(0,4));
+    const reg = ano>=2027 ? regimeIbs(emp, comp) : null;
+    const parteDas = Math.min(100, Math.max(0, pnum(emp.pDasIbsCbs) || 0));
+    if(crt===4) notas.push("MEI paga o DAS-MEI fixo por mês: esta nota não aumenta o imposto.");
+    else if(crt===1 || crt===2){
+      const p = pnum(emp.pTotTribSN);
+      if(reg) notas.push("Regime do IBS/CBS: " + NOME_REG[reg] + ".");
+      if(p>0 && reg===3 && parteDas>0) add(`Simples Nacional (DAS) sem a parte de CBS/IBS, ${fmtP(p*(1-parteDas/100))}`, r2(valor*p*(1-parteDas/100)/100), "No regime regular essa parte sai do DAS e é paga por fora.");
+      else if(p>0) add(`Simples Nacional (DAS), alíquota efetiva ${fmtP(p)}`, r2(valor*p/100));
+      if(p>0 && reg===1 && parteDas>0) add(`CBS/IBS destacados dentro do DAS`, r2(valor*p*parteDas/10000), "Já estão no DAS. É o crédito que o cliente regular pode aproveitar.", false);
+      if(reg && reg!==1 && !(parteDas>0)) notas.push("Informe em Configuração a “Parte do DAS que é CBS/IBS” para tirar essa parte do DAS na previsão.");
+      if(!(p>0)) notas.push("Para prever o DAS, informe o “% total de tributos (Simples)” (alíquota efetiva) em Configuração.");
+      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido: o cliente desconta do pagamento e essa parte sai do DAS." : "Já está dentro do DAS.", p>0 ? false : true); }
+      else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"102"}).`, false);
+    } else {
+      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido pelo cliente." : ""); }
+      else if(String(emp.cstIcms||"00")==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }
+      if(ano<=2026) for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }
+      notas.push("IRPJ e CSLL não entram nesta previsão.");
+    }
+    let reducao = null;
+    const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);
+    buscarFundamento(cct);
+    if(tipo==="s" && cst.length===3){
+      const red = cst==="200" ? REDUCOES[cct] : null;
+      if(ano===2026){
+        const f = red ? 1 - red.pct/100 : 1;
+        add(`CBS ${fmtP(0.9*f)}`, r2(valor*0.009*f), "Ano de teste (2026): só aparece na nota, não é pago.", false);
+        add(`IBS ${fmtP(0.1*f)}`, r2(valor*0.001*f), "", false);
+        if(red) reducao = { ...red, v: r2(valor*0.01) - r2(valor*0.009*f) - r2(valor*0.001*f) };
+      } else if(red) reducao = { ...red, v: NaN };
+      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
+    }
+    // A partir de 2027: IBS/CBS por fora do preço no regime regular (empresa normal ou Simples que optou), NFS-e e NF-e.
+    if(ano>=2027 && (crt===3 || reg===2 || reg===3)){
+      const red = cst==="200" ? REDUCOES[cct] : null, f = red ? 1 - red.pct/100 : 1, A = aliqAno(ano);
+      const obs = "Por fora: soma ao preço e vira crédito integral do cliente regular.";
+      if(reg!==2) add(`CBS ${fmtP(A.cbs*f)}`, r2(valor*A.cbs*f/100), obs);
+      add(`IBS ${fmtP(A.ibs*f)}`, r2(valor*A.ibs*f/100), reg===2 ? obs : "");
+      if(red) reducao = { ...red, v: r2(valor*((reg!==2 ? A.cbs : 0) + A.ibs)*(1-f)/100) };
+      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
+      notas.push(`Alíquotas de ${ano}: ${A.fonte}.`);
+      if(crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS.");
+    }
+    return { L, notas, total: r2(total), pct: total/valor*100, reducao };
+  }
+  function mostrarPrev(tipo, valor){
+    const box = $(tipo+"-prev"); if(!box) return null;
+    if(valor===undefined) valor = tipo==="s" ? money($("s-valor").value) : calcTotal();
+    const r = previsao(tipo, valor);
+    if(!r){ box.replaceChildren(el("b",{},"Imposto previsto"), el("span",{class:"hint"}, tipo==="s" ? "Digite o valor do serviço para ver o imposto previsto." : "Preencha os produtos para ver o imposto previsto.")); return null; }
+    const tb = el("table",{});
+    for(const l of r.L) tb.append(el("tr",{}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "—")));
+    if(r.reducao){
+      const a = el("a",{href:linkLei(r.reducao), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho sublinhado"}, `LC 214/2025, ${r.reducao.art}`);
+      tb.append(el("tr",{class:"red"}, el("td",{}, `Redução de ${r.reducao.pct}% no IBS/CBS`, el("div",{class:"hint"}, r.reducao.motivo + ". Fundamento: ", a)), el("td",{class:"v"}, isFinite(r.reducao.v) ? "− " + brl(r.reducao.v) : "")));
+    }
+    tb.append(el("tr",{class:"tot"}, el("td",{}, "Total aproximado de tributos (Lei 12.741/2012)"), el("td",{class:"v"}, `${brl(r.total)} (${fmtP(r.pct)})`)));
+    box.replaceChildren(el("b",{},"Imposto previsto"), tb, ...r.notas.map(n => el("span",{class:"hint"}, n)), el("span",{class:"hint"},"Estimativa para conferência. O valor oficial é o da apuração do mês."));
+    return r;
+  }
+  ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });
+
+  // ---------- calculadora de preço (reforma tributária) ----------
+  // Parte do preço sem impostos sobre consumo (P). Regular: IS sobre P; IBS/CBS por fora sobre P+IS (ICMS, ISS e PIS/COFINS
+  // ficam fora da base até 2032, art. 12, § 2º); ICMS/ISS por dentro, com ou sem a CBS/IBS na base (tema em discussão).
+  // Simples puro: DAS por dentro e IBS/CBS só destacados (parte do DAS). MEI: sem destaque.
+  let precoIniciado = false;
+  function abrirPreco(){
+    const emp = (estado && estado.empresa) || {};
+    if(!precoIniciado){
+      precoIniciado = true;
+      $("pc-ano").replaceChildren(...Object.keys(ALIQ_ANO).map(a => el("option",{value:a}, a + (ALIQ_ANO[a].teste ? " (teste)" : ALIQ_ANO[a].est ? " (estimativa)" : ""))));
+      $("pc-ano").value = "2027";
+      ["pc-base","pc-cbs","pc-ibs","pc-dentro","pc-is","pc-pc","pc-das","pc-dasp"].forEach(i => $(i).addEventListener("input", calcPreco));
+      $("pc-incl").addEventListener("change", calcPreco);
+      $("pc-cct").addEventListener("change", () => { buscarFundamento(dig($("pc-cct").value)); calcPreco(); });
+      $("pc-ano").addEventListener("change", () => { aliqDoAno(); calcPreco(); });
+      $("pc-tipo").addEventListener("change", () => { dentroPadrao(); calcPreco(); });
+      $("pc-reg").addEventListener("change", calcPreco);
+      api("/api/lc214/pesquisa?q=").then(r => $("pc-cct-lista").replaceChildren(...r.itens.filter(f => f.temReducao).map(f => el("option",{value:f.cClassTrib}, `${f.reducao}: ${f.descricao}`.slice(0,120))))).catch(() => {});
+    }
+    // Sempre recomeça com os dados da empresa selecionada no topo.
+    const crt = Number(emp.crt||1), r = regimeIbs(emp, $("pc-ano").value + "-01");
+    $("pc-reg").value = crt===4 ? "mei" : crt===3 ? "normal" : "sn" + (r || Number(emp.regIbsCbs||1));
+    $("pc-cct").value = emp.cClassTrib || "";
+    $("pc-das").value = emp.pTotTribSN || ""; $("pc-dasp").value = emp.pDasIbsCbs || "";
+    $("pc-pc").value = String((pnum(emp.aliqPis)||0) + (pnum(emp.aliqCofins)||0) || 9.25).replace(".",",");
+    $("pc-tipo").value = emp.cTribNac || emp.aliqIss ? "s" : "c";
+    buscarFundamento(dig(emp.cClassTrib));
+    aliqDoAno(); dentroPadrao(); calcPreco();
+  }
+  const fmtV = (n) => String(Math.round(n*100)/100).replace(".",",");
+  function aliqDoAno(){ const A = aliqAno(Number($("pc-ano").value)); $("pc-cbs").value = fmtV(A.cbs); $("pc-ibs").value = fmtV(A.ibs);
+    $("pc-aliq-hint").textContent = `Alíquotas de ${$("pc-ano").value}: ${A.fonte}. Pode mudar os campos à vontade.` + (A.dentro < 1 ? ` O ICMS/ISS digitado é cobrado a ${A.dentro*100}% neste ano.` : ""); }
+  function dentroPadrao(){ const emp = (estado && estado.empresa) || {}, s = $("pc-tipo").value==="s";
+    $("pc-dentro-rot").textContent = s ? "ISS (%)" : "ICMS (%)"; $("pc-dentro").value = (s ? emp.aliqIss : emp.aliqIcms) || (s ? "5" : "19");
+    $("pc-incl-rot").textContent = `Somar a CBS/IBS na base do ${s ? "ISS" : "ICMS"} (tema em discussão: ${s ? "algumas prefeituras, como SP, querem incluir" : "estados como SP, RS e PR querem incluir"})`;
+    $("pc-incl").checked = !s; }
+
+  /** Um cenário. o: { P, ano, reg, tipo, cbs, ibs, dentro, is, pc, das, dasp, incl, red } (percentuais em %). */
+  function cenario(o){
+    const A = aliqAno(o.ano), pos = o.ano >= 2027, fr = o.red ? 1 - o.red.pct/100 : 1;
+    const d = (o.dentro||0)/100 * A.dentro, L = [];
+    const linha = (rot, v, obs, cls) => L.push({ rot, v, obs, cls });
+    let rb, fb, cbs = 0, ibs = 0, dentroV = 0, credito = 0, pagoEmp = 0;
+    const isV = o.tipo==="i" ? o.P * (o.is||0)/100 : 0;
+    linha("Preço sem impostos sobre consumo", o.P, "Custos, despesas e lucro: o que a empresa quer receber limpo.");
+    if(isV) linha(`Imposto Seletivo ${fmtP(o.is)}`, isV, "Primeiro da fila: entra na base do IBS/CBS.");
+    const nomeD = o.tipo==="s" ? "ISS" : "ICMS";
+    if(o.reg==="mei"){
+      rb = fb = o.P + isV;
+      linha("IBS/CBS", 0, "MEI não destaca IBS/CBS; o DAS-MEI é fixo por mês. O cliente não tem crédito.");
+    } else if(o.reg==="sn1" || (!pos && o.reg!=="normal")){
+      // Simples puro (ou Simples antes de 2027): DAS por dentro; IBS/CBS destacados fazem parte do DAS.
+      const das = (o.das||0)/100;
+      rb = fb = (o.P + isV) / (1 - das); pagoEmp = fb * das;
+      linha(`DAS ${fmtP(o.das||0)} (por dentro)`, pagoEmp, `Inclui ${nomeD}, PIS/COFINS ou CBS/IBS, IRPJ, CSLL e CPP.`);
+      if(pos){ credito = pagoEmp * (o.dasp||0)/100;
+        linha("CBS/IBS destacados (parte do DAS)", o.dasp>0 ? credito : NaN, o.dasp>0 ? "Já estão no DAS; é o único crédito do cliente regular." : "Informe a “Parte do DAS que é CBS/IBS” para ver o crédito do cliente.", "info"); }
+      else linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: só aparecem na nota, não são pagos.", "info");
+    } else if(!pos){
+      // 2026, regime normal: tudo por dentro (como hoje). CBS/IBS de teste não mudam o preço.
+      const pc = (o.pc||0)/100;
+      rb = fb = (o.P + isV) / (1 - d - pc*(1-d));
+      dentroV = rb*d; const pcV = (rb - dentroV)*pc; pagoEmp = dentroV + pcV; credito = 0;
+      if(d) linha(`${nomeD} ${fmtP(d*100)} (por dentro)`, dentroV);
+      linha(`PIS+COFINS ${fmtP(o.pc||0)} (sobre a receita sem ${nomeD})`, pcV);
+      linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: só aparecem na nota, não são pagos.", "info");
+    } else {
+      // Regime regular (empresa normal, Simples regular ou híbrido).
+      let dd = d, das = 0;
+      if(o.reg!=="normal"){ // Simples: o DAS fica por dentro, sem a parte de CBS/IBS (regular) ou sem a parte de IBS (híbrido, aproximado).
+        das = (o.das||0)/100 * (o.reg==="sn3" ? 1 - (o.dasp||0)/100 : 1); dd = 0; }
+      const baseIva = o.reg==="normal" ? o.P + isV : (o.P + isV) / (1 - das);
+      cbs = o.reg==="sn2" ? 0 : baseIva * o.cbs/100 * fr; ibs = baseIva * o.ibs/100 * fr;
+      if(o.reg==="normal"){
+        if(o.incl){ fb = (o.P + isV + cbs + ibs) / (1 - dd); dentroV = fb*dd; rb = fb - cbs - ibs; }
+        else { rb = (o.P + isV) / (1 - dd); dentroV = rb*dd; fb = rb + cbs + ibs; }
+        if(dd) linha(`${nomeD} ${fmtP(dd*100)} (por dentro, ${o.incl ? "com" : "sem"} CBS/IBS na base)`, dentroV);
+      } else {
+        rb = baseIva; fb = rb + cbs + ibs; dentroV = rb*das;
+        linha(`DAS ${fmtP(das*100)} (por dentro${o.reg==="sn3" ? ", sem a parte de CBS/IBS" : ""})`, dentroV, o.reg==="sn3" && !(o.dasp>0) ? "Informe a “Parte do DAS que é CBS/IBS”: no regime regular ela sai do DAS." : o.reg==="sn2" ? "A CBS continua dentro do DAS." : "");
+      }
+      if(o.reg!=="sn2") linha(`CBS ${fmtP(o.cbs*fr)} (por fora)`, cbs, o.reg==="normal" ? `Sobre ${brl(baseIva)}: ${nomeD} fica fora da base.` : `Sobre ${brl(baseIva)}, o preço com o DAS (simplificado: o DAS mistura ISS/ICMS com IRPJ, CSLL e CPP).`);
+      linha(`IBS ${fmtP(o.ibs*fr)} (por fora)`, ibs);
+      credito = cbs + ibs + (o.reg==="sn2" ? dentroV * (o.dasp||0)/100 : 0); pagoEmp = dentroV + cbs + ibs;
+    }
+    linha("Preço de venda (receita bruta, sem CBS/IBS por fora)", rb, "", "sub");
+    linha("Valor total da nota (o cliente paga)", fb, "", "tot");
+    linha("Crédito do cliente regular", credito, "O cliente que apura IBS/CBS no regime regular desconta esse valor do que paga ao governo.", "info");
+    linha("Custo líquido para o cliente regular", fb - credito, "Valor da nota menos o crédito. Para consumidor final e MEI o custo é o valor da nota.", "sub");
+    return { L, fb, rb, credito, pagoEmp, liquido: fb - credito };
+  }
+  function lerPreco(){
+    const cct = dig($("pc-cct").value);
+    const red = REDUCOES[cct] || null;
+    return { P: money($("pc-base").value), ano: Number($("pc-ano").value), reg: $("pc-reg").value, tipo: $("pc-tipo").value,
+      cbs: pnum($("pc-cbs").value)||0, ibs: pnum($("pc-ibs").value)||0, dentro: pnum($("pc-dentro").value)||0, is: pnum($("pc-is").value)||0,
+      pc: pnum($("pc-pc").value)||0, das: pnum($("pc-das").value)||0, dasp: pnum($("pc-dasp").value)||0, incl: $("pc-incl").checked, red, cct };
+  }
+  function tabelaPreco(r){
+    const tb = el("table",{});
+    for(const l of r.L) tb.append(el("tr",{class: l.cls||""}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "—")));
+    return tb;
+  }
+  function calcPreco(){
+    const o = lerPreco(), sn = o.reg.startsWith("sn");
+    document.querySelectorAll("[data-pc]").forEach(e => { const k = e.dataset.pc;
+      e.hidden = k==="is" ? o.tipo!=="i" : k==="pc" ? !(o.reg==="normal" && o.ano<=2026) : k==="das" ? !sn : k==="dentro" ? o.reg!=="normal" : false; });
+    const res = $("pc-res"), cmp = $("pc-cmp"), lei = $("pc-lei");
+    if(!(o.P > 0)){ res.replaceChildren(el("b",{},"Preço"), el("span",{class:"hint"},"Digite o preço sem impostos para montar o preço de venda.")); cmp.hidden = true; lei.replaceChildren(); return; }
+    const r = cenario(o);
+    const kids = [el("b",{}, `Preço em ${o.ano}: ${$("pc-reg").selectedOptions[0].textContent}`), tabelaPreco(r)];
+    if(o.red) kids.push(el("span",{class:"hint red"}, `Redução de ${o.red.pct}% no IBS/CBS (cClassTrib ${o.cct}): ${o.red.motivo}. Fundamento: `, el("a",{href:linkLei(o.red), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, `LC 214/2025, ${o.red.art}`)));
+    else if(o.cct) kids.push(el("span",{class:"hint"}, `cClassTrib ${o.cct}: sem redução cadastrada no EmiteJá, usei a alíquota cheia.`));
+    if(aliqAno(o.ano).est) kids.push(el("span",{class:"hint"}, "Alíquotas estimadas: confira quando forem publicadas."));
+    res.replaceChildren(...kids);
+    // Comparação para a escolha semestral do Simples: puro x regular, com o mesmo preço sem impostos.
+    if(sn && o.ano >= 2027){
+      const a = cenario({ ...o, reg: "sn1" }), b = cenario({ ...o, reg: "sn3" });
+      const tb = el("table",{}, el("tr",{}, el("td",{}), el("td",{class:"v"}, el("b",{},"Simples puro")), el("td",{class:"v"}, el("b",{},"Regime regular"))));
+      for(const [rot, k, obs] of [["Valor da nota", "fb"], ["Imposto pago pela empresa", "pagoEmp", "DAS e, no regular, CBS/IBS por fora (antes dos créditos das compras)."], ["Crédito do cliente regular", "credito"], ["Custo líquido para o cliente regular", "liquido", "Quanto menor, mais competitivo para clientes empresas."], ["Custo para consumidor final ou MEI", "fb"]])
+        tb.append(el("tr",{}, el("td",{}, rot, obs ? el("div",{class:"hint"}, obs) : null), el("td",{class:"v"}, brl(a[k])), el("td",{class:"v"}, brl(b[k]))));
+      cmp.replaceChildren(el("b",{},"Simples puro ou regime regular?"), tb,
+        el("span",{class:"hint"}, "Cliente empresa no regime regular tende a preferir o regime regular (crédito integral). Cliente consumidor final só vê o valor da nota. No regular a empresa também toma crédito do que compra, o que esta conta não mostra. A escolha vale por semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, §§ 9º e 10"), "."));
+      cmp.hidden = false;
+    } else cmp.hidden = true;
+    const ls = [el("b",{},"Base legal (abre o PDF da lei com o trecho grifado)")];
+    const item = (k, txt) => TRECHOS[k] ? ls.push(el("span",{class:"hint"}, txt + " ", linkTrecho(k))) : null;
+    item("base-fora", "ICMS, ISS e PIS/COFINS não entram na base do IBS/CBS:");
+    if(o.ano >= 2027 && o.ano <= 2028){ item("cbs-2027", "CBS de 2027 e 2028:"); item("ibs-2027", "IBS de 2027 e 2028:"); }
+    if(sn){ item("regime-regular", "Simples pode apurar IBS/CBS no regime regular:"); item("credito-simples", "Crédito na compra de optante do Simples:"); }
+    lei.replaceChildren(...ls); lei.hidden = ls.length < 2;
+  }
 
   // ---------- emissão ----------
   function dados(){
@@ -563,7 +1015,7 @@ a{color:var(--accent)}
   $("n-go").onclick = () => {
     const d = dados(); const prod = tpAmb===1; const box = $("n-confirm"); $("n-result").replaceChildren();
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "—"],["Documento", d.dest.doc || "—"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Próximo número", estado ? estado.nfe.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "—"],["Documento", d.dest.doc || "—"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("n"))],["Próximo número", estado ? estado.nfe.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologação");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
@@ -597,7 +1049,7 @@ a{color:var(--accent)}
         ? (r.tpAmb===1 ? "Emissor Nacional, PRODUÇÃO (nota real) · sefin.nfse.gov.br" : "Emissor Nacional, Produção Restrita (teste, sem valor fiscal) · sefin.producaorestrita.nfse.gov.br")
         : (r.tpAmb===1 ? "SEFAZ, PRODUÇÃO (nota real)" : "SEFAZ, homologação (teste, sem valor fiscal)"))) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
-      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML")) : null));
+      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)")) : null));
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
 
@@ -631,6 +1083,35 @@ a{color:var(--accent)}
       if(r.logradouro) $("s-log").value=r.logradouro; if(r.bairro) $("s-bairro").value=r.bairro; $("s-cmun").value=r.cMun||""; }
     catch(e){ $("s-cmun").placeholder = e.message; }
   };
+  // ---------- substituição de NFS-e ----------
+  // A NFS-e substituta é uma DPS nova com a chave da original; o Sistema Nacional cancela a original por substituição (evento 105102).
+  let substituindo = null;
+  const MOTIVOS_SUBST = { "01":"Desenquadramento do Simples Nacional", "02":"Enquadramento no Simples Nacional", "03":"Inclusão retroativa de imunidade/isenção", "04":"Exclusão retroativa de imunidade/isenção", "05":"Rejeição pelo tomador ou intermediário responsável pelo recolhimento", "99":"Outros" };
+  async function iniciarSubst(r){
+    let reg; try { reg = (await api("/api/notas")).find(n => n.chave === r.chave); } catch {}
+    const d = reg && reg.dados;
+    if(d){
+      const t = d.toma || {};
+      const m = { "s-doc":t.doc, "s-nome":t.nome, "s-email":t.email, "s-fone":t.fone, "s-cep":t.cep, "s-log":t.logradouro, "s-num":t.numero, "s-comp":t.complemento, "s-bairro":t.bairro, "s-cmun":t.cMun,
+        "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };
+      for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";
+      if(d.retencao) $("s-ret").value = String(d.retencao);
+      mostrarPrev("s");
+    }
+    substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };
+    if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);
+    const mot = el("select",{id:"s-subst-mot"}, el("option",{value:""},"Escolha o motivo"), ...Object.entries(MOTIVOS_SUBST).map(([k,v]) => el("option",{value:k}, k+" - "+v)));
+    $("s-subst").replaceChildren(el("div",{class:"confirm isprod"},
+      el("strong",{}, `Substituindo a NFS-e nº ${r.nNFSe} de ${r.cliente} (${brl(r.total)})`),
+      el("span",{class:"hint"}, "Corrija os dados abaixo e emita. Se o Emissor Nacional aceitar, ele mesmo cancela a nota original por substituição e o EmiteJá guarda o evento oficial. A original continua guardada no histórico."),
+      el("label",{}, el("b",{},"Motivo da substituição"), mot),
+      el("label",{}, el("b",{},"Descrição do motivo (opcional, 15 a 255 caracteres)"), el("textarea",{id:"s-subst-txt"})),
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn",onclick:pararSubst},"Desistir da substituição"))));
+    document.querySelector('nav.menu button[data-p="p-nfse"]').click();
+    $("s-subst").scrollIntoView({ block:"start" });
+  }
+  function pararSubst(){ substituindo = null; $("s-subst").replaceChildren(); }
+
   function dadosNfse(){
     return { toma: { doc: udoc($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),
         cep: dig($("s-cep").value), logradouro: $("s-log").value.trim(), numero: $("s-num").value.trim(), complemento: $("s-comp").value.trim(),
@@ -641,43 +1122,280 @@ a{color:var(--accent)}
   }
   $("s-go").onclick = () => {
     const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
+    let substituir;
+    if(substituindo){
+      const cm = $("s-subst-mot").value, xm = $("s-subst-txt").value.replace(/\s+/g," ").trim();
+      if(!cm){ $("s-subst-mot").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"Escolha o motivo da substituição.")); return; }
+      if(xm && (xm.length<15 || xm.length>255)){ $("s-subst-txt").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"A descrição do motivo precisa ter de 15 a 255 caracteres (ou fique vazia).")); return; }
+      substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };
+    }
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrarEm($("s-result"), r); carregar(); }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); carregar(); }
       catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
-      el("strong",{}, prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)"), dl,
+      el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), dl,
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); };
+  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
+
+  // ---------- painel ----------
+  const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
+  $("d-comp").value = mesAtual(); $("r-comp").value = mesAtual();
+  const fmtComp = (c) => c ? c.slice(5,7) + "/" + c.slice(0,4) : "";
+  const fmtDia = (d) => d ? `${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}` : "—";
+  $("d-comp").onchange = () => renderPainel(); $("d-amb").onchange = () => renderPainel();
+  async function renderPainel(){
+    let p; try { p = await api(`/api/painel?comp=${$("d-comp").value}&amb=${$("d-amb").value}`); } catch(e){ $("d-kpis").replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    const c = p.porCompetencia, m = p.noMesDeEmissao;
+    const kpi = (v, t, cls) => el("div",{class:"kpi"+(cls?" "+cls:"")}, el("b",{}, v), el("span",{}, t));
+    const pend = p.clientes.filter(x => x.situacao==="pendente");
+    $("d-kpis").replaceChildren(
+      kpi(String(m.autorizadas), "autorizadas emitidas no mês " + fmtComp(p.competencia)),
+      kpi(String(c.autorizadas), "autorizadas da competência " + fmtComp(p.competencia)),
+      kpi(brl(c.valor), "valor dos serviços autorizados na competência"),
+      kpi(String(c.canceladas), "canceladas na competência"),
+      kpi(String(c.pendentes + c.falhas), "pendentes ou com falha", c.pendentes + c.falhas ? "aviso" : ""),
+      p.ambiente===1 ? kpi(String(pend.length), "clientes com emissão pendente", pend.length ? "ruim" : "") : null);
+    const cli = [...p.clientes].sort((a,b) => (a.situacao==="pendente"?0:a.situacao==="emitida"?1:2) - (b.situacao==="pendente"?0:b.situacao==="emitida"?1:2) || a.nome.localeCompare(b.nome,"pt-BR"));
+    $("d-cli").replaceChildren(...(p.ambiente!==1 ? [el("tr",{}, el("td",{colspan:"5",class:"empty"},"A situação dos clientes considera só notas de produção."))] :
+      cli.length ? cli.map(x => el("tr",{}, el("td",{}, x.nome, el("div",{class:"hint"}, fmtCnpj(x.cnpj))),
+        el("td",{}, el("span",{class:"pill "+(x.situacao==="emitida"?"emitida":x.situacao==="pendente"?"pendente":"semprev")}, x.situacao)),
+        el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, fmtDia(x.ultimaNota)))) : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhuma empresa cadastrada."))]));
+    $("d-hist").replaceChildren(...p.historico.slice().reverse().map(h => el("tr",{}, el("td",{class:"val"}, fmtComp(h.competencia)), el("td",{class:"val"}, String(h.autorizadas)), el("td",{class:"val"}, brl(h.valor)), el("td",{class:"val"}, String(h.canceladas)), el("td",{class:"val"}, String(h.pendentes)), el("td",{class:"val"}, String(h.falhas)))));
+  }
+
+  // ---------- clientes e tomadores ----------
+  let tomadores = [];
+  async function carregarTomadores(){
+    try { tomadores = await api("/api/tomadores"); } catch { tomadores = []; }
+    $("s-tomador").replaceChildren(el("option",{value:""},"Digitar um novo"), ...tomadores.map(t => el("option",{value:t.doc}, `${t.nome || "(sem nome)"} · ${fmtCnpj(t.doc)}`)));
+  }
+  $("s-tomador").onchange = () => {
+    const t = tomadores.find(x => x.doc === $("s-tomador").value); if(!t) return;
+    const m = { "s-doc": t.doc, "s-nome": t.nome, "s-email": t.email, "s-fone": t.fone, "s-cep": t.cep, "s-log": t.logradouro, "s-num": t.numero, "s-comp": t.complemento, "s-bairro": t.bairro, "s-cmun": t.cMun };
+    for(const [k,v] of Object.entries(m)) $(k).value = v || "";
+  };
+  async function renderClientes(){
+    let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
+    $("k-emp").replaceChildren(...r.clientes.map(x => el("tr",{},
+      el("td",{}, x.nome, x.razao && x.razao!==x.nome ? el("div",{class:"hint"}, x.razao) : null), el("td",{class:"val"}, fmtCnpj(x.cnpj) || "—"),
+      el("td",{}, x.aberto ? "aberto" : x.certificado ? "fechado" : "não enviado"), el("td",{}, x.emiteTodoMes ? "sim" : "não"),
+      el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));
+    await carregarTomadores();
+    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),
+      el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :
+      [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));
+  }
+
+  // ---------- relatórios ----------
+  ["r-emp","r-comp","r-amb","r-sit"].forEach(i => $(i).onchange = renderRel);
+  async function renderRel(){
+    const sel = $("r-emp"), atual = sel.value;
+    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome))); sel.value = atual;
+    const q = new URLSearchParams({ emp: sel.value, comp: $("r-comp").value, amb: $("r-amb").value, sit: $("r-sit").value });
+    $("r-csv").href = link("/relatorio/notas.csv") + "&" + q; $("r-zip").href = link("/relatorio/notas.zip") + "&" + q;
+    let p; try { p = await api(`/api/painel?comp=${$("r-comp").value || mesAtual()}&amb=${$("r-amb").value}`); } catch(e){ return; }
+    let lin = p.ambiente===1 ? p.clientes : [];
+    if(sel.value) lin = lin.filter(x => x.id === sel.value);
+    $("r-tab").replaceChildren(...(lin.length ? lin.map(x => el("tr",{}, el("td",{}, x.nome), el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, String(x.canceladas)), el("td",{class:"val"}, String(x.pendentes)), el("td",{class:"val"}, String(x.falhas)))) :
+      [el("tr",{}, el("td",{colspan:"6",class:"empty"}, p.ambiente===1 ? "Nenhuma empresa." : "Totais por cliente consideram só produção. Use a planilha para as notas de teste."))]));
+  }
+
+  // ---------- backup, usuários e registros ----------
+  async function renderAjustes(){
+    try { const c = await api("/api/backup"); $("b-dest").value = c.destino || ""; $("b-auto").checked = c.automatico !== false; mostrarBackup(c.ultimo); } catch {}
+    try { const u = await api("/api/usuarios"); usuariosLista = u.lista; desenharUsuarios(); $("u-atual").textContent = `Você está como ${u.atual.login} (perfil ${u.atual.perfil}${u.atual.semCadastro ? ", ninguém cadastrado ainda" : u.atual.naoCadastrado ? ", fora da lista" : ""}).`; } catch {}
+    $("g-mes").value ||= mesAtual();
+  }
+  function mostrarBackup(r){
+    if(!r){ $("b-msg").textContent = "Nenhum backup feito ainda."; return; }
+    $("b-msg").textContent = `Último backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.");
+  }
+  $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };
+  $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup…"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };
+  let usuariosLista = [];
+  function desenharUsuarios(){
+    $("u-lista").replaceChildren(...usuariosLista.map((u,i) => {
+      const per = el("select",{}, ...["administrador","emissor","consulta"].map(p => el("option",{value:p}, p))); per.value = u.perfil || "consulta"; per.onchange = () => u.perfil = per.value;
+      const lg = el("input",{value:u.login||""}); lg.oninput = () => u.login = lg.value;
+      const nm = el("input",{value:u.nome||""}); nm.oninput = () => u.nome = nm.value;
+      const at = el("input",{type:"checkbox"}); at.checked = u.ativo !== false; at.onchange = () => u.ativo = at.checked;
+      return el("tr",{}, el("td",{}, lg), el("td",{}, nm), el("td",{}, per), el("td",{}, at), el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ usuariosLista.splice(i,1); desenharUsuarios(); }},"Remover")));
+    }));
+  }
+  $("u-add").onclick = () => { usuariosLista.push({ login: usuariosLista.length ? "" : (estado.usuario?.login || ""), perfil: usuariosLista.length ? "emissor" : "administrador", ativo: true }); desenharUsuarios(); };
+  $("u-salvar").onclick = async () => { try { const r = await api("/api/usuarios", { lista: usuariosLista }); usuariosLista = r.lista; desenharUsuarios(); $("u-msg").textContent = "Salvo."; carregar(); } catch(e){ $("u-msg").textContent = e.message; } };
+  async function verRegistros(tipo){
+    let l; try { l = await api(`/api/registros/ver?tipo=${tipo}&mes=${$("g-mes").value}`); } catch(e){ $("g-lista").replaceChildren(el("tr",{}, el("td",{colspan:"4"}, e.message))); return; }
+    $("g-lista").replaceChildren(...(l.length ? l.map(r => el("tr",{}, el("td",{class:"val"}, new Date(r.quando).toLocaleString("pt-BR")), el("td",{}, `${r.usuario} (${r.computador})`),
+      el("td",{}, (r.acao || r.servico || "") + (r.numero ? ` · nº ${r.nNFSe || r.numero}` : "") + (r.empresa ? ` · ${r.empresa}` : "")), el("td",{}, r.resultado || r.erro || "", r.motivo ? el("div",{class:"hint"}, r.motivo) : null))) :
+      [el("tr",{}, el("td",{colspan:"4",class:"empty"},"Nada registrado neste mês."))]));
+  }
+  $("g-op").onclick = () => verRegistros("operacoes"); $("g-err").onclick = () => verRegistros("erros");
+
+  // ---------- base legal (LC 214) ----------
+  let leiTimer = null;
+  ["l2-q","l2-f"].forEach(i => $(i).addEventListener(i==="l2-q"?"input":"change", () => { clearTimeout(leiTimer); leiTimer = setTimeout(renderLei, 200); }));
+  $("l2-tudo").href = link("/api/lc214/pdf");
+  $("l2-ir").onclick = () => { const a = $("l2-art").value.replace(/[^0-9A-Za-z-]/g,""); if(a) window.open(link("/api/lc214/pdf") + "&art=" + encodeURIComponent(a), "_blank"); };
+  $("l2-art").onkeydown = (ev) => { if(ev.key==="Enter") $("l2-ir").click(); };
+  async function renderLei(){
+    const tb = $("l2-tab"); let r;
+    const q = $("l2-q").value.trim().replace(/^art(igo)?\.?\s*/i, "Art. ");
+    try { r = await api("/api/lc214/pesquisa?" + new URLSearchParams({ q, nfse: $("l2-f").value==="nfse" ? "1" : "" })); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
+    $("l2-fonte").title = `${r.fonte.pdf}. ${r.fonte.tabela}.`;
+    const itens = r.itens.filter(f => $("l2-f").value!=="red" || f.temReducao || /^4/.test(f.cst));
+    const red = (f) => f.temReducao ? (f.pRedCBS===f.pRedIBSUF ? `${f.pRedCBS}% IBS e CBS` : `${f.pRedCBS}% CBS / ${f.pRedIBSUF}% IBS`) : (f.cstDescricao || "—");
+    tb.replaceChildren(...(itens.length ? itens.slice(0, 300).map(f => el("tr",{},
+      el("td",{}, el("strong",{}, f.cClassTrib), el("div",{class:"hint"}, "CST " + f.cst)),
+      el("td",{}, f.descricao, f.itemAnexo ? el("div",{class:"hint"}, `Anexo ${f.itemAnexo.replace("/", ", item ")}: ${f.textoItemAnexo}`) : null, el("div",{class:"hint"}, [f.nfse ? "NFS-e" : "", f.nfe ? "NF-e" : ""].filter(Boolean).join(" · "))),
+      el("td",{}, red(f)),
+      el("td",{}, f.lc214),
+      el("td",{}, f.pagina || f.itemAnexo ? botaoLeiCurto(f) : null)))
+      : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nada encontrado."))]));
+  }
+  const botaoLeiCurto = (f) => el("a",{class:"btn small",style:"white-space:nowrap",href:f.url,target:"_blank",title:f.motivo}, "Abrir no PDF");
 
   // ---------- histórico ----------
+  $("h-validar").onclick = () => {
+    if(!$("h-emp").value || !$("h-comp").value){ $("h-cancel").replaceChildren(el("div",{class:"result err"},"Escolha a empresa e a competência nos filtros acima.")); return; }
+    validar({ empresa:$("h-emp").value, competencia:$("h-comp").value, tpAmb: $("h-amb").value ? Number($("h-amb").value) : undefined });
+  };
+  const TIPO_ERRO = { dados:"inconsistência de dados", apresentacao:"erro de apresentação", comunicacao:"falha de comunicação", tributario:"ponto tributário" };
+  // Link para o PDF da LC 214 já no artigo, com o trecho grifado (a url vem pronta do servidor).
+  const botaoLei = (f) => el("a",{class:"btn small",href:f.url,target:"_blank",title:f.motivo||""}, `Ver base legal: ${f.cClassTrib}${f.artigo ? " · " + f.artigo : ""}`);
+  async function validar(pedido){
+    const box = $("h-cancel");
+    box.replaceChildren(el("div",{class:"result wait"},"Validando… (gera o PDF e confere com o XML" + (pedido.empresa===estado.ativa && estado.certificado.aberto ? " e com a consulta oficial" : "") + ")"));
+    box.scrollIntoView({ block:"nearest" });
+    let r; try { r = await api("/api/validar", { ...pedido, consultar: true }); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    const blocos = r.notas.map(n => el("div",{class:"result "+(n.ok?"ok":"err")},
+      el("strong",{}, `NFS-e ${n.numero} · ${n.cliente||""}: ` + (n.ok ? "tudo confere" : Object.entries(n.porTipo).filter(([,v])=>v).map(([k,v]) => `${v} ${TIPO_ERRO[k]}`).join(", "))),
+      el("ul",{style:"margin:6px 0 0 18px;padding:0"}, ...n.itens.map(i => el("li",{}, (i.ok ? "✓ " : "✗ ") + i.conferencia + (i.ok ? "" : ` (${TIPO_ERRO[i.tipo]})`) + ": " + i.detalhe,
+        i.fundamentos ? el("div",{class:"row",style:"margin:4px 0 2px"}, ...i.fundamentos.map(botaoLei)) : null)))));
+    box.replaceChildren(r.consultouOficial ? null : el("span",{class:"hint"},"Sem consulta ao Emissor Nacional: para isso, selecione a empresa no topo e abra o certificado dela."), ...blocos);
+    renderHist();
+  }
+  let histTimer = null;
+  ["h-q","h-emp","h-comp","h-de","h-ate","h-sit","h-amb"].forEach(i => $(i).addEventListener(i==="h-q"?"input":"change", () => { clearTimeout(histTimer); histTimer = setTimeout(renderHist, 250); }));
   async function renderHist(){
-    const tb = $("h-body"); let h = [];
-    try { h = await api("/api/notas"); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }
+    const tb = $("h-body"); let res;
+    const sel = $("h-emp"), atual = sel.value;
+    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""))));
+    sel.value = atual;
+    const q = new URLSearchParams({ q:$("h-q").value, emp:sel.value, comp:$("h-comp").value, de:$("h-de").value, ate:$("h-ate").value, sit:$("h-sit").value, amb:$("h-amb").value });
+    try { res = await api("/api/notas/busca?" + q); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }
+    const h = res.notas;
+    $("h-total").textContent = res.total ? `${res.total} nota${res.total>1?"s":""}` + (res.total>h.length ? ` (mostrando as ${h.length} mais recentes)` : "") : "";
     tb.replaceChildren();
-    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhuma nota ainda. Emita a primeira em Emitir NF-e."))); return; }
+    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"}, q.toString().replace(/[^=&]+=(&|$)/g,"") ? "Nenhuma nota encontrada com esses filtros." : "Nenhuma nota ainda."))); return; }
     for(const r of h){
       const acoes = el("div",{class:"row"});
-      if(r.status==="autorizada" || r.status==="cancelada") acoes.append(el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"XML"));
-      acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
-      if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>pedirCancel(r)},"Cancelar"));
+      const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);
+      if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
+      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
+      if(r.empresa === estado.ativa){
+        acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
+        if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));
+        if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>avisoCancel(r)},"Cancelar"));
+      } else {
+        acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));
+      }
       tb.append(el("tr",{},
-        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)} ${r.dhEmi.slice(11,16)}` : ""),
+        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)}/${r.dhEmi.slice(2,4)} ${r.dhEmi.slice(11,16)}` : "", el("div",{class:"hint"}, "Comp. " + r.competencia.slice(5,7) + "/" + r.competencia.slice(0,4))),
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
-        el("td",{}, r.cliente||""),
+        el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.motivo ? el("div",{class:"hint"}, r.motivo) : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }
+
+  // Aviso antes de cancelar: multas da LC 214/2025 (incluídas pela LC 227/2026), prazos e como corrigir sem cancelar.
+  // Só entra aqui o que foi conferido na lei e nas normas da NF-e/NFS-e; cada multa tem o link do PDF grifado.
+  function avisoCancel(r){
+    const nfse = r.tipo === "nfse", teste = r.tpAmb !== 1, total = Number(r.total) || 0;
+    const ano = Number(String(nfse ? (r.competencia || r.dhEmi) : (r.dhEmi || r.competencia) || "").slice(0,4)) || new Date().getFullYear();
+    const lei = (k) => TRECHOS[k] ? el("span",{class:"lei"}, "(", linkTrecho(k, TRECHOS[k].rotulo.split(" (")[0]), ")") : null;
+    const li = (k, ...txt) => el("li",{}, ...txt, " ", lei(k));
+    const horas = r.dhEmi ? (Date.now() - new Date(r.dhEmi).getTime()) / 36e5 : null;
+    const corpo = el("div",{class:"corpo"});
+    corpo.append(el("h3",{}, `Antes de cancelar a ${nfse ? "NFS-e nº " + (r.nNFSe || "") : "NF-e nº " + r.numero}`),
+      el("div",{class:"hint"}, `${r.cliente || ""} · ${brl(total)}`));
+    if(teste) corpo.append(el("div",{class:"banner info"}, "Esta é uma nota de teste (homologação), sem valor fiscal: cancelar não gera multa. O aviso abaixo é o que vale para as notas reais."));
+
+    // Multas
+    const multas = el("ul",{},
+      li("multa-cancelamento", el("b",{}, "66% do tributo de referência"), nfse ? " se cancelar depois que o serviço foi prestado (o fato gerador já ocorreu)." : " se cancelar depois que a mercadoria saiu (o fato gerador já ocorreu)."),
+      li("multa-cancelamento", el("b",{}, "33% do tributo de referência"), " se cancelar depois do prazo de cancelamento."),
+      li("multa-reincidencia", "Repetir a mesma infração em até 3 anos aumenta a multa em ", el("b",{}, "50%"), "."),
+      li("multa-involuntaria", "Vale mesmo sem má-fé: erro de digitação também é infração."));
+    corpo.append(el("h4",{}, "Cancelar pode gerar multa"), multas);
+
+    // Quanto seria nesta nota
+    if(ano <= 2026){
+      const ref = total * 0.18;
+      corpo.append(el("div",{class:"banner warn"},
+        el("div",{}, el("b",{}, "Nesta nota (2026): "), `o tributo de referência é 18% do valor (6% CBS + 12% IBS), ou seja ${brl(ref)}. A multa seria de até `, el("b",{}, brl(ref*0.66)), ` (66%) ou `, el("b",{}, brl(ref*0.33)), ` (33%). `, lei("tributo-referencia")),
+        el("div",{class:"hint"}, "Em 2026, se houver auto de infração, a empresa é intimada e tem 60 dias para regularizar; atendendo, a multa é extinta. Essa folga vale só para fatos geradores de 2026. ", lei("multa-2026-60dias"))));
+    } else {
+      corpo.append(el("div",{class:"banner warn"},
+        el("div",{}, el("b",{}, `Nesta nota (${ano}): `), "o tributo de referência é a alíquota de referência da CBS fixada pelo Senado vezes o valor da nota, mais o dobro dela para o IBS (até 2032). Vale mesmo para optante do Simples, nota isenta ou com redução. ", lei("tributo-referencia")),
+        el("div",{class:"hint"}, "A folga de 60 dias para regularizar depois da intimação valia só para 2026. ", lei("multa-2026-60dias"))));
+    }
+    corpo.append(el("div",{class:"hint"}, "Se a multa for aplicada, pagar no prazo de impugnação dá 50% de desconto (parcelar, 40%). ", lei("multa-reducoes")));
+
+    // Prazo
+    const prazo = el("ul",{});
+    if(nfse){
+      prazo.append(el("li",{}, "O prazo para cancelar a NFS-e é definido pela prefeitura no Emissor Nacional. Passou do prazo, o Emissor Nacional recusa o cancelamento (erro E0822)."));
+    } else {
+      prazo.append(el("li",{}, el("b",{}, "NF-e: até 24 horas depois da autorização"), " e só se a mercadoria ainda não saiu. ", el("span",{class:"hint"}, "(Ajuste SINIEF 07/05, cláusula 12ª; no Pará, RICMS-PA art. 182-N)")));
+      if(horas != null) prazo.append(el("li",{}, horas > 24 ? el("b",{style:"color:var(--bad)"}, `Esta nota foi emitida há ${Math.floor(horas)} horas: o prazo normal já passou.`) : `Esta nota foi emitida há ${horas < 1 ? "menos de 1 hora" : Math.floor(horas) + " hora" + (Math.floor(horas) > 1 ? "s" : "")}.`));
+    }
+    corpo.append(el("h4",{}, "Prazo"), prazo);
+
+    // Como corrigir sem cancelar
+    const alt = el("ul",{});
+    if(nfse){
+      alt.append(
+        el("li",{}, el("b",{}, "Dado errado (tomador, descrição, código do serviço, valor): "), "use ", el("b",{}, "Substituir"), ". O EmiteJá emite a nota corrigida e o Emissor Nacional cancela a original por substituição, ligando uma à outra."),
+        el("li",{}, "A NFS-e do Emissor Nacional não tem carta de correção: a correção é feita pela substituição."),
+        el("li",{class:"hint"}, "A LC 214 não fala da substituição. Até sair o regulamento, não dá para garantir que ela fique fora da multa; na dúvida, confirme com o contador."));
+    } else {
+      alt.append(
+        el("li",{}, el("b",{}, "Erro simples"), " (descrição, endereço, dados que não mudam valor, imposto, quem compra ou vende, nem a data): ", el("b",{}, "carta de correção (CC-e)"), ". ", el("span",{class:"hint"}, "(Convênio SINIEF s/nº de 1970, art. 7º, § 1º-A)")),
+        el("li",{}, el("b",{}, "Valor a menos: "), "NF-e complementar."),
+        el("li",{}, el("b",{}, "Mercadoria devolvida: "), "NF-e de devolução. ", el("b",{}, "Valor a mais"), " ou abatimento: quem apura IBS/CBS por fora do DAS (Simples híbrido ou regime regular) usa a nota de crédito. ", el("span",{class:"hint"}, "(NT 2025.002-RTC, finalidades 4 e 5)")),
+        el("li",{class:"hint"}, "O EmiteJá ainda não emite CC-e, complementar, devolução nem nota de crédito: use o sistema da SEFAZ ou fale com o contador."));
+    }
+    corpo.append(el("h4",{}, "Como corrigir sem cancelar"), alt,
+      el("div",{class:"hint"}, "Para não precisar cancelar: antes de emitir, confira o cliente, o valor e o código do serviço."));
+
+    const dlg = el("dialog",{class:"aviso"});
+    const fechar = () => { dlg.close(); dlg.remove(); };
+    const pe = el("div",{class:"pe"});
+    if(nfse && r.chaveNfse) pe.append(el("button",{type:"button",class:"btn"}, "Corrigir com substituição"));
+    pe.append(el("button",{type:"button",class:"btn primary"}, "Não cancelar"), el("button",{type:"button",class:"btn danger"}, "Entendi, quero cancelar"));
+    const bts = pe.querySelectorAll("button");
+    if(nfse && r.chaveNfse) bts[0].onclick = () => { fechar(); iniciarSubst(r); };
+    bts[bts.length-2].onclick = fechar;
+    bts[bts.length-1].onclick = () => { fechar(); pedirCancel(r); $("h-cancel").scrollIntoView({behavior:"smooth", block:"center"}); };
+    dlg.addEventListener("cancel", () => dlg.remove());
+    dlg.append(corpo, pe);
+    document.body.append(dlg);
+    dlg.showModal();
+    bts[bts.length-2].focus();
+  }
+
   function pedirCancel(r){
     const j = el("textarea",{placeholder:"Motivo do cancelamento (15 a 255 caracteres)"});
     const mot = el("select",{}, el("option",{value:"1"},"Erro na emissão"), el("option",{value:"2"},"Serviço não prestado"), el("option",{value:"9"},"Outros"));
@@ -760,12 +1478,20 @@ a{color:var(--accent)}
   const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };
   $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;
   const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);
+  // Botão que passa o texto inteiro (inclusive o já digitado) para MAIÚSCULAS.
+  function botaoMaiusculas(inp){
+    const b = el("button",{type:"button", class:"btn small", title:"Passa todo o texto da descrição para letras maiúsculas"}, "AA Tudo em maiúsculas");
+    b.onclick = (ev) => { ev.preventDefault(); inp.value = inp.value.toLocaleUpperCase("pt-BR"); inp.dispatchEvent(new Event("input", {bubbles:true})); inp.focus(); };
+    return b;
+  }
+  document.querySelectorAll("[data-maiusculas]").forEach(b => { const inp = document.getElementById(b.dataset.maiusculas); const n = botaoMaiusculas(inp); b.replaceWith(n); });
   function campo(label, valor, onv, opts){
     opts = opts || {};
     const inp = opts.area ? el("textarea",{}) : el("input",{class: opts.num ? "num" : "", inputmode: opts.num ? "decimal" : undefined});
     inp.value = valor==null ? "" : (opts.num && typeof valor==="number" ? (opts.dec ? valor.toFixed(opts.dec) : String(valor)).replace(".",",") : valor);
     inp.oninput = () => { onv(inp.value); rodapeLote(); };
-    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp);
+    const extra = opts.maiusculas ? el("span",{}, botaoMaiusculas(inp)) : null;
+    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp, extra);
   }
   // Bloco com o resto dos dados da nota, tudo editável. Abre sozinho quando a nota veio de PDF ou tem aviso.
   function maisCampos(o, titulo, ...campos){
@@ -791,7 +1517,7 @@ a{color:var(--accent)}
       if(o.tipo==="nfse"){
         const ret = el("select",{}, el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);
         ret.onchange = () => { i.d.retencao = Number(ret.value); };
-        g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true }),
+        g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),
           campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),
           el("label",{}, el("b",{},"ISS"), ret),
           (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };

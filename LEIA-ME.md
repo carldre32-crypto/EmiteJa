@@ -12,6 +12,15 @@ O EmiteJá emite **NFS-e** (serviço) pelo Emissor Nacional e **NF-e** (produto)
 
 Dica: clique com o botão direito em EmiteJa.exe e escolha **Enviar para → Área de trabalho (criar atalho)**.
 
+## Atualizar para uma versão nova
+
+Na pasta do EmiteJá (ao lado do EmiteJa.exe) fica o **atualizar.bat**. Para atualizar:
+
+1. Baixe o zip novo (EmiteJa-windows….zip). Não precisa extrair.
+2. Dê dois cliques em **atualizar.bat** e responda **S**. Ele pega o zip mais novo da pasta Downloads (ou o zip que você arrastar para cima dele), troca o EmiteJa.exe e guarda o antigo como **EmiteJa-anterior.exe**.
+
+A pasta `dados` (empresas, certificados, senhas lembradas e notas) não é tocada. Quem estiver com o EmiteJá aberto precisa fechar e abrir de novo. Se o Windows não deixar trocar o arquivo, feche o EmiteJá em todos os computadores e rode de novo. Para voltar à versão anterior, apague o EmiteJa.exe e renomeie o EmiteJa-anterior.exe para EmiteJa.exe.
+
 ## Primeira vez: aba Configuração
 
 1. **Certificado A1:** escolha o arquivo .pfx, digite a senha e clique em **Abrir certificado**. Nas próximas vezes, basta digitar a senha, que nunca fica gravada.
@@ -34,6 +43,14 @@ Nenhuma dessas notas tem valor fiscal. Só mude para **Produção** depois que a
 Na aba **Lote do mês**, escolha o mês (vem marcado o mês passado) e clique em **Buscar notas do mês**. O EmiteJá traz as notas autorizadas daquele mês com cliente, serviço ou produtos e valores. Também dá para usar **Importar PDF ou XML…**: aceita o PDF do DANFSe (o da nota do Emissor Nacional) e XMLs de NFS-e ou NF-e, só da própria empresa. Com o certificado aberto, o EmiteJá usa a chave do PDF para baixar o XML oficial da nota; sem ele, lê o PDF e pede para você conferir.
 
 Cada nota nova sai com a data de hoje e o próximo número. A competência da NFS-e anda um mês (outubro vira novembro), e o mês escrito na descrição também é trocado ("outubro/2026" vira "novembro/2026"). Confira, mude o que precisar, desmarque o que não for emitir e clique em **Revisar e emitir**. As notas vão uma de cada vez. Uma nota que já foi repetida aparece desmarcada, para não cobrar duas vezes.
+
+## Base legal da reforma tributária (LC 214/2025)
+
+A aba **Base legal (LC 214)** traz a Lei Complementar 214/2025 atualizada (com a LC 227/2026) dentro do EmiteJá, em PDF, e funciona sem internet. Pesquise por cClassTrib (ex.: 200052), por NBS (9 dígitos), por artigo ou por palavra (ex.: "contabilistas"). **Abrir no PDF** abre a lei já na página, com o trecho que fundamenta grifado em amarelo e sublinhado em vermelho, e um rótulo no rodapé dizendo qual é a redução.
+
+Na validação de uma NFS-e (aba **Notas**, botão **Validar**), a conferência "IBS/CBS e base legal" diz se há redução, quanto e por quê, confere o CST e os percentuais com a tabela oficial, e avisa quando o NBS do serviço admite uma redução que a nota não usou. O botão **Ver base legal** abre o PDF no artigo.
+
+A tabela de cClassTrib vem do IT 2025.002 v1.60 e da Calculadora da Receita. Para atualizar a lei ou a tabela, troque `assets/lc214/lc214.pdf` e rode `node scripts/gerar-lc214.mjs`.
 
 ## Onde ficam as notas
 

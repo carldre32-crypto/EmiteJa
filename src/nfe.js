@@ -105,6 +105,19 @@ function pisCofinsXml(grupo, cst, aliq, vProd) {
  * emp: dados da empresa (config). d: dados da nota vindos do formulário.
  * Retorna { xml, chave, total } — XML ainda sem assinatura.
  */
+/**
+ * Regime de apuração do IBS/CBS da ME/EPP do Simples na data (AAAA-MM ou AAAA-MM-DD), como no campo regApIBSCBSSN da DPS:
+ * 1 = IBS e CBS no Simples ("Simples puro", só destacados); 2 = CBS no Simples e IBS no regime regular; 3 = os dois no regime regular.
+ * A opção é semestral (LC 123/2006, art. 13, §§ 9º e 10) e só vale a partir de 2027. Fora do Simples ME/EPP devolve null.
+ */
+export function regimeIbsCbs(emp, data) {
+  const crt = Number(emp.crt || 1);
+  if (crt !== 1 && crt !== 2) return null;
+  const mes = String(data || "").slice(0, 7), desde = String(emp.regIbsCbsDesde || "2027-01").slice(0, 7);
+  const r = Number(emp.regIbsCbs || 1);
+  return mes >= "2027-01" && mes >= desde && [2, 3].includes(r) ? r : 1;
+}
+
 export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) {
   validar(emp, d);
   const t = agoraBelem(agora);
@@ -174,7 +187,7 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
     `<cDV>${cDV}</cDV><tpAmb>${tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>${indFinal}</indFinal><indPres>${indPres}</indPres>` +
     `${indIntermed}<procEmi>0</procEmi><verProc>EmiteJa 1.0</verProc></ide>` +
     `<emit><CNPJ>${cnpj}</CNPJ><xNome>${txt(emp.razao)}</xNome>${tag("xFant", txt(emp.fantasia))}${enderEmit}` +
-    `<IE>${dig(emp.ie)}</IE><CRT>${crt}</CRT></emit>` +
+    `<IE>${dig(emp.ie)}</IE><CRT>${crt}</CRT>${regimeIbsCbs(emp, t.iso) === 3 ? "<tpRegimeIBSCBS>1</tpRegimeIBSCBS>" : ""}</emit>` +
     `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${nomeDest}</xNome>${enderDest}` +
     `<indIEDest>${indIEDest}</indIEDest>${ieDest ? `<IE>${ieDest}</IE>` : ""}${tag("email", txt(d.dest.email, 60))}</dest>` +
     det.join("") +

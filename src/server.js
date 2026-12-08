@@ -13,13 +13,22 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { danfseHtml } from "./danfse.js";
-import { criarStore } from "./store.js";
+import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
+import * as registro from "./registro.js";
+import { htmlParaPdf } from "./pdf.js";
+import { criarZip } from "./zip.js";
+import { validarNfse } from "./validar.js";
+import * as backup from "./backup.js";
+import * as usuarios from "./usuarios.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
+import * as lc214 from "./lc214.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 const BASE = process.env.EMITEJA_BASE || (ehSea() ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1])));
 const store = criarStore(BASE);
+registro.iniciar(store.DADOS);
+usuarios.iniciar(store.DADOS);
 // Raízes da ICP-Brasil embutidas no programa (os sites do governo usam essa cadeia).
 const icp = String(CAS_ICP || "").match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
 sefaz.carregarCAs(store.caExtraPath, icp);
@@ -84,9 +93,39 @@ function estado() {
     empresa: cfg.empresa,
     nfe: cfg.nfe,
     nfse: cfg.nfse,
-    pendentes: notas.filter((n) => n.status === "pendente").map((n) => n.chave),
+    pendentes: notas.filter((n) => n.status === "pendente" && !enviandoAgora(n)).map((n) => n.chave),
     pastaDados: store.DADOS,
+    usuario: usuarios.atual(),
   };
+}
+
+// Reserva o número sob a trava da empresa. Se outra nota da mesma empresa está sendo enviada agora
+// (por outra pessoa ou outra aba), espera ela terminar em vez de usar o mesmo número.
+async function reservarNumero(tipo, tpAmb, montar) {
+  const ate = Date.now() + ENVIO_MAX_MS;
+  for (;;) {
+    const r = store.reservar(tipo, tpAmb, montar);
+    if (r.reg) return r.reg;
+    if (Date.now() > ate) throw usuario(`Outra nota desta empresa está sendo enviada (${r.ocupada.enviadoPor || "outro computador"}). Tente de novo em instantes.`);
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+}
+const resumo = (reg) => ({ empresa: store.ativa, tipo: reg.tipo, tpAmb: reg.tpAmb, serie: reg.serie, numero: reg.numero, chave: reg.chave, ...(reg.nNFSe ? { nNFSe: reg.nNFSe } : {}) });
+function anotarResultado(acao, reg) { registro.operacao(acao, { ...resumo(reg), resultado: reg.status, ...(reg.status !== "autorizada" && reg.motivo ? { motivo: String(reg.motivo).slice(0, 500) } : {}) }); }
+
+// Consulta e cancelamento: anota o resultado e, se a comunicação falhar, o erro.
+async function comRegistro(acao, b, fn) {
+  const antes = store.nota(String(b.chave || ""));
+  try {
+    const reg = await fn(b);
+    registro.operacao(acao, { ...resumo(reg), resultado: reg.status, ...(acao === "cancelar" ? { justificativa: String(b.justificativa || "").slice(0, 255) } : {}) });
+    return reg;
+  } catch (e) {
+    const dados = { ...(antes ? resumo(antes) : { chave: String(b.chave || "") }), resultado: "erro", erro: String(e.message).slice(0, 500) };
+    registro.operacao(acao, dados);
+    if (!e.usuario) registro.erroComunicacao(antes?.tipo === "nfse" ? "Emissor Nacional" : "SEFAZ", { ...dados, acao });
+    throw e;
+  }
 }
 
 // ---------- NF-e ----------
@@ -100,37 +139,42 @@ async function emitirNFe(b) {
   if (docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8) && cert.cnpj) {
     throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   }
-  const pend = store.notas().find((n) => n.tipo !== "nfse" && n.status === "pendente" && n.tpAmb === tpAmb);
-  if (pend) throw usuario(`A nota nº ${pend.numero} ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
+  montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
 
-  const serie = cfg.nfe.serie[tpAmb], numero = cfg.nfe.proximo[tpAmb];
-  const nfe = montarNFe(emp, b.dados, { tpAmb, serie, numero });
-  const assinada = sefaz.assinar(nfe.xml, "infNFe", cert);
-  const reg = { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, cliente: b.dados.dest.nome, total: nfe.total, status: "pendente",
-    dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
+  let nfe;
+  const reg = await reservarNumero("nfe", tpAmb, (numero, serie, c) => {
+    nfe = montarNFe(c.empresa, b.dados, { tpAmb, serie, numero });
+    return { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, competencia: nfe.dhEmi.slice(0, 7), cliente: b.dados.dest.nome, total: nfe.total,
+      cnpjPrestador: docId(c.empresa.cnpj), docTomador: docId(b.dados.dest?.doc || b.dados.dest?.cnpj || b.dados.dest?.cpf),
+      dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
+  });
+  let assinada;
+  try { assinada = sefaz.assinar(nfe.xml, "infNFe", cert); }
+  catch (e) { Object.assign(reg, { status: "nao_enviada", enviandoDesde: undefined, motivo: "Não consegui assinar: " + e.message }); store.salvarNota(reg); throw e; }
   store.salvarXml(reg, "assinada", assinada);
-  store.salvarNota(reg);
 
   let r;
   try {
     r = await sefaz.autorizar(tpAmb, assinada, cert);
   } catch (e) {
+    registro.erroComunicacao("SEFAZ", { ...resumo(reg), acao: "emitir", erro: e.message, naoEnviado: !!e.naoEnviado });
     if (e.naoEnviado) {
-      Object.assign(reg, { status: "nao_enviada", motivo: `Sem conexão com a SEFAZ: ${e.message}. O número continua livre.` });
-      store.salvarNota(reg);
+      Object.assign(reg, { status: "nao_enviada", enviandoDesde: undefined, motivo: `Sem conexão com a SEFAZ: ${e.message}. O número continua livre.` });
+      store.salvarNota(reg); anotarResultado("emitir", reg);
       return reg;
     }
+    reg.enviandoDesde = undefined; store.salvarNota(reg); anotarResultado("emitir", reg);
     return { ...reg, mensagem: `Não tive resposta da SEFAZ (${e.message}). A nota pode ter sido autorizada: use "Consultar" em Notas emitidas.` };
   }
-  return registrarResultado(reg, r, cfg);
+  const fim = registrarResultado(reg, r, cfg);
+  anotarResultado("emitir", fim);
+  return fim;
 }
 
-function avancarNumero(reg) {
-  const cfg = store.config();
-  if (cfg.nfe.proximo[reg.tpAmb] === reg.numero) { cfg.nfe.proximo[reg.tpAmb] = reg.numero + 1; store.salvarConfig(cfg); }
-}
+function avancarNumero(reg) { store.avancar("nfe", reg.tpAmb, reg.numero); }
 
 function registrarResultado(reg, r) {
+  reg.enviandoDesde = undefined;
   if (r.autorizada) {
     store.salvarXml(reg, "nfe", r.nfeProc);
     Object.assign(reg, { status: "autorizada", nProt: r.nProt, dhRecbto: r.dhRecbto, cStat: r.cStat, motivo: r.xMotivo });
@@ -152,6 +196,7 @@ async function consultarNFe(b) {
   exigirCert();
   const reg = store.nota(String(b.chave));
   if (!reg) throw usuario("Nota não encontrada.");
+  if (enviandoAgora(reg)) throw usuario(`Esta nota está sendo enviada agora (${reg.enviadoPor || "outro computador"}). Espere o resultado.`);
   if (reg.tipo === "nfse") return consultarNFSe(reg);
   const r = await sefaz.consultar(reg.tpAmb, reg.chave, cert);
   if (["100", "150"].includes(r.cStat) && reg.status !== "autorizada" && reg.status !== "cancelada") {
@@ -191,10 +236,7 @@ async function cancelarNFe(b) {
 }
 
 // ---------- NFS-e (Emissor Nacional) ----------
-function avancarDps(reg) {
-  const cfg = store.config();
-  if (cfg.nfse.proximo[reg.tpAmb] === reg.numero) { cfg.nfse.proximo[reg.tpAmb] = reg.numero + 1; store.salvarConfig(cfg); }
-}
+function avancarDps(reg) { store.avancar("nfse", reg.tpAmb, reg.numero); }
 
 async function emitirNFSe(b) {
   exigirCert();
@@ -204,15 +246,24 @@ async function emitirNFSe(b) {
   const cfg = store.config();
   const emp = cfg.empresa;
   if (cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
-  const pend = store.notas().find((n) => n.tipo === "nfse" && n.status === "pendente" && n.tpAmb === tpAmb);
-  if (pend) throw usuario(`A NFS-e (DPS nº ${pend.numero}) ficou com situação incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`);
-
-  const serie = cfg.nfse.serie[tpAmb], numero = cfg.nfse.proximo[tpAmb];
-  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false };
-  let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
-  const reg = { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, status: "pendente",
-    dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
-  store.salvarNota(reg);
+  // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
+  let subst = null, original = null;
+  if (b.substituir) {
+    original = store.nota(String(b.substituir.chave || ""));
+    if (!original || original.tipo !== "nfse") throw usuario("Nota a substituir não encontrada nesta empresa.");
+    if (original.status !== "autorizada" || !original.chaveNfse) throw usuario("Só dá para substituir NFS-e autorizada (consulte a situação dela antes).");
+    if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
+    subst = { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
+  }
+  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst };
+  let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
+  const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
+    dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
+    return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
+      cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
+      dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}) };
+  });
+  const { serie, numero } = reg;
   let r;
   try {
     r = await nfse.emitir(tpAmb, dps.xml, cert);
@@ -228,24 +279,37 @@ async function emitirNFSe(b) {
       dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
       r = await nfse.emitir(tpAmb, dps.xml, cert);
     }
-    const c2 = store.config();
-    if (!nfse.erroDeLeiaute(r.erros || [])) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: opc.leiaute };
-    if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
-    store.salvarConfig(c2);
+    store.atualizarConfig((c2) => {
+      if (!nfse.erroDeLeiaute(r.erros || [])) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: opc.leiaute };
+      if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
+    });
   } catch (e) {
-    if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", motivo: `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); return reg; }
+    registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", erro: e.message, naoEnviado: !!e.naoEnviado });
+    if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", enviandoDesde: undefined, motivo: `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); anotarResultado("emitir", reg); return reg; }
+    reg.enviandoDesde = undefined; store.salvarNota(reg); anotarResultado("emitir", reg);
     return { ...reg, mensagem: `Não tive resposta do Emissor Nacional (${e.message}). A nota pode ter sido gerada: use "Consultar" em Notas emitidas.` };
   }
+  reg.enviandoDesde = undefined;
   store.salvarXml(reg, "dps", r.assinado);
   if (r.autorizada) {
     if (r.nfseXml) store.salvarXml(reg, "nfse", r.nfseXml);
     const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
     avancarDps(reg);
+    lembrarTomador(b.dados.toma, reg);
+    if (original) {
+      // A NFS-e substituta só é gerada se o Sistema Nacional aceitou a substituição (manual da API, POST /nfse).
+      // A original passa a "substituída" e o evento 105102 oficial é baixado e guardado junto dela.
+      store.salvarNota({ chave: original.chave, status: "substituida", substituidaPor: reg.chave, motivo: `Substituída pela NFS-e ${nNFSe || ""} (${nfse.MOTIVOS_SUBST[subst.cMotivo]}).` });
+      registro.operacao("substituir", { ...resumo(original), resultado: "substituida", por: reg.chave });
+      try { await guardarEventos(store.nota(original.chave)); } catch (e) { registro.erroComunicacao("Emissor Nacional", { ...resumo(original), acao: "baixar eventos", erro: e.message }); }
+    }
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
+    if (!r.status || r.status >= 500) registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", http: r.status, erro: reg.motivo.slice(0, 500) });
   }
   store.salvarNota(reg);
+  anotarResultado("emitir", reg);
   return reg;
 }
 
@@ -261,8 +325,25 @@ async function consultarNFSe(reg) {
   }
   const r = await nfse.consultarNfse(reg.tpAmb, reg.chaveNfse, cert);
   store.salvarXml(reg, "nfse", r.nfseXml);
-  if (reg.status !== "cancelada") Object.assign(reg, { status: "autorizada", nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
+  if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
   avancarDps(reg);
+  store.salvarNota(reg);
+  // A situação (cancelada, substituída) vem só dos eventos oficiais vinculados à nota.
+  try { return await guardarEventos(reg); }
+  catch (e) { registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "baixar eventos", erro: e.message }); return { ...reg, mensagem: "NFS-e consultada, mas não consegui baixar os eventos dela agora: " + e.message }; }
+}
+
+// Baixa os eventos oficiais da NFS-e, guarda cada XML junto da nota e ajusta a situação conforme eles.
+async function guardarEventos(reg) {
+  const evs = await nfse.consultarEventos(reg.tpAmb, reg.chaveNfse, cert);
+  for (const e of evs) store.salvarArquivo(reg, `evento-${e.tipo}-${e.seq}.xml`, e.xml);
+  const tipos = evs.map((e) => e.tipo);
+  const lista = evs.map((e) => ({ tipo: e.tipo, descricao: e.descricao, seq: e.seq, dh: (e.xml.match(/<(?:\w+:)?dhProc>([^<]+)</) || [])[1] || null }));
+  const mudou = {};
+  if (tipos.includes("105102")) mudou.status = "substituida";
+  else if (tipos.some((t) => ["101101", "105104", "305101"].includes(t))) mudou.status = "cancelada";
+  if (mudou.status && mudou.status !== reg.status) mudou.motivo = "Situação conforme evento oficial: " + lista.filter((e) => ["105102", "101101", "105104", "305101"].includes(e.tipo)).map((e) => e.descricao).join(", ") + ".";
+  Object.assign(reg, { eventos: lista, ...mudou });
   store.salvarNota(reg);
   return reg;
 }
@@ -278,6 +359,7 @@ async function cancelarNFSe(reg, b) {
   store.salvarXml(reg, "cancelamento", r.eventoXml);
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
   store.salvarNota(reg);
+  try { await guardarEventos(reg); } catch (e) { registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "baixar eventos", erro: e.message }); }
   return reg;
 }
 
@@ -372,6 +454,127 @@ async function buscarCnpj(cnpj) {
   throw usuario("Não consegui consultar esse CNPJ agora. Preencha à mão.");
 }
 
+// ---------- documentos ----------
+// Nome dos arquivos baixados: CNPJ do emitente, número da nota e competência (ex.: 12345678000199_NFSe-15_2026-11).
+function lojaPedida(url) { try { return store.lojaDe(String(url.searchParams.get("e") || "")); } catch { return store.atual; } }
+function nomeArquivo(reg, loja = store.atual) {
+  const n = reg.tipo === "nfse" ? (reg.nNFSe ? `NFSe-${reg.nNFSe}` : `DPS-${reg.numero}`) : `NFe-${reg.numero}`;
+  const amb = reg.tpAmb === 1 ? "" : "_TESTE";
+  return `${reg.cnpjPrestador || docId(loja.config().empresa.cnpj)}_${n}_${competenciaDe(reg)}${amb}`.replace(/[^0-9A-Za-z_.-]/g, "");
+}
+// PDF do DANFSe/DANFE: gerado do XML autorizado e guardado junto da nota (refeito se a nota for cancelada depois).
+async function pdfDaNota(reg, xml, loja = store.atual) {
+  const nome = (reg.tipo === "nfse" ? "danfse" : "danfe") + (reg.status === "cancelada" ? "-cancelada" : reg.status === "substituida" ? "-substituida" : "");
+  const salvo = loja.lerPdf(reg, nome);
+  if (salvo) return salvo;
+  const opts = { cancelada: reg.status === "cancelada", substituida: reg.status === "substituida" };
+  const pdf = await htmlParaPdf(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
+  loja.salvarPdf(reg, nome, pdf);
+  return pdf;
+}
+
+// ---------- clientes (empresas emitentes) e tomadores ----------
+function lembrarTomador(t, reg) {
+  if (!t || !t.doc) return;
+  try {
+    store.salvarTomador({ doc: t.doc, nome: t.nome, email: t.email, fone: t.fone, cep: t.cep, logradouro: t.logradouro, numero: t.numero,
+      complemento: t.complemento, bairro: t.bairro, cMun: t.cMun, ultimaNota: reg.dhEmi });
+  } catch (e) { console.error("Não consegui guardar o tomador:", e.message); }
+}
+// Resumo de cada empresa emitente na competência pedida (só notas de produção e autorizadas contam como emitidas).
+function resumoClientes(comp) {
+  return store.empresas().map((e) => {
+    const notas = (() => { try { return store.lojaDe(e.id).notas(); } catch { return []; } })().filter((n) => n.tpAmb === 1);
+    const daComp = notas.filter((n) => competenciaDe(n) === comp);
+    const aut = daComp.filter((n) => n.status === "autorizada");
+    const ultima = notas.filter((n) => n.status === "autorizada").map((n) => n.dhEmi).sort().pop() || null;
+    return { ...e, aberto: certs.has(e.id), autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
+      canceladas: daComp.filter((n) => ["cancelada", "substituida"].includes(n.status)).length, pendentes: daComp.filter((n) => n.status === "pendente").length,
+      falhas: daComp.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length, ultimaNota: ultima,
+      situacao: aut.length ? "emitida" : e.emiteTodoMes ? "pendente" : "sem previsão" };
+  });
+}
+
+// ---------- painel ----------
+// Só conta como emitida a nota autorizada; rejeitada e não enviada aparecem só em "falhas".
+function painel(comp, amb) {
+  const todas = todasNotas().filter((n) => String(n.tpAmb) === amb);
+  const conta = (l) => {
+    const aut = l.filter((n) => n.status === "autorizada");
+    return { autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
+      canceladas: l.filter((n) => ["cancelada", "substituida"].includes(n.status)).length, pendentes: l.filter((n) => n.status === "pendente").length,
+      falhas: l.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length };
+  };
+  const comps = []; let [a, m] = comp.split("-").map(Number);
+  for (let i = 0; i < 6; i++) { comps.unshift(`${a}-${String(m).padStart(2, "0")}`); if (--m === 0) { m = 12; a--; } }
+  return {
+    competencia: comp, ambiente: Number(amb),
+    porCompetencia: conta(todas.filter((n) => n.competencia === comp)),
+    noMesDeEmissao: conta(todas.filter((n) => String(n.dhEmi || "").slice(0, 7) === comp)),
+    historico: comps.map((c) => ({ competencia: c, ...conta(todas.filter((n) => n.competencia === c)) })),
+    clientes: amb === "1" ? resumoClientes(comp) : [],
+  };
+}
+// Planilha (CSV com ; para abrir direto no Excel) das notas filtradas.
+function csvNotas(q) {
+  const cols = [["Empresa", "empresaNome"], ["CNPJ prestador", "cnpjPrestador"], ["Tipo", "tipo"], ["Ambiente", (n) => (n.tpAmb === 1 ? "produção" : "homologação")],
+    ["Número NFS-e/NF-e", (n) => n.nNFSe || (n.tipo === "nfe" ? n.numero : "")], ["Número DPS", (n) => (n.tipo === "nfse" ? n.numero : "")], ["Chave de acesso", (n) => n.chaveNfse || (n.tipo === "nfe" ? n.chave : "")],
+    ["Emissão", (n) => String(n.dhEmi || "").slice(0, 19).replace("T", " ")], ["Competência", "competencia"], ["Tomador", "cliente"], ["CPF/CNPJ tomador", "docTomador"],
+    ["Valor do serviço", (n) => (Number(n.total) || 0).toFixed(2).replace(".", ",")], ["Situação", "status"]];
+  const esc = (v) => { v = String(v ?? ""); return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const linhas = buscarNotas(q, Infinity).notas.map((n) => cols.map(([, k]) => esc(typeof k === "function" ? k(n) : n[k])).join(";"));
+  return "\uFEFF" + [cols.map(([t]) => t).join(";"), ...linhas].join("\r\n");
+}
+// ZIP com os XMLs autorizados (e eventos) das notas filtradas, em pastas empresa/competência.
+function zipNotas(q) {
+  const arqs = [];
+  for (const n of buscarNotas(q, Infinity).notas) {
+    if (!["autorizada", "cancelada", "substituida"].includes(n.status)) continue;
+    const loja = store.lojaDe(n.empresa), reg = loja.nota(n.chave); if (!reg) continue;
+    const xml = loja.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe"); if (!xml) continue;
+    const nome = nomeArquivo(reg, loja), dir = `${n.cnpjPrestador}/${n.competencia}/`;
+    arqs.push({ nome: dir + nome + ".xml", dados: Buffer.from(xml, "utf8") });
+    for (const arq of Object.keys(loja.manifesto(reg))) if (/^(cancelamento|evento)|^danfse.*\.pdf$|^danfe.*\.pdf$/.test(arq)) arqs.push({ nome: `${dir}${nome}-${arq}`, dados: loja.lerArquivo(reg, arq) });
+  }
+  return arqs;
+}
+
+// ---------- pesquisa de notas (todas as empresas) ----------
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function linhaNota(n, e) {
+  const toma = n.dados?.toma || n.dados?.dest || {};
+  return { chave: n.chave, empresa: e.id, empresaNome: e.nome, cnpjPrestador: n.cnpjPrestador || docId(e.cnpj), tipo: n.tipo || "nfe", tpAmb: n.tpAmb,
+    numero: n.numero, serie: n.serie, nNFSe: n.nNFSe || null, chaveNfse: n.chaveNfse || null, dhEmi: n.dhEmi, competencia: competenciaDe(n),
+    cliente: n.cliente || toma.nome || "", docTomador: n.docTomador || docId(toma.doc || toma.cnpj || toma.cpf), total: n.total, status: n.status,
+    motivo: n.motivo, enviandoDesde: n.enviandoDesde, enviadoPor: n.enviadoPor, validacao: n.validacao || null };
+}
+function todasNotas() {
+  const out = [];
+  for (const e of store.empresas()) { try { for (const n of store.lojaDe(e.id).notas()) out.push(linhaNota(n, e)); } catch {} }
+  return out.sort((a, b) => String(b.dhEmi).localeCompare(String(a.dhEmi)));
+}
+function buscarNotas(q, limite = 500) {
+  const texto = semAcento(q.get("q")).trim(), dig = texto.replace(/\D/g, "");
+  const f = { comp: q.get("comp") || "", de: q.get("de") || "", ate: q.get("ate") || "", sit: q.get("sit") || "", amb: q.get("amb") || "", emp: q.get("emp") || "", tipo: q.get("tipo") || "" };
+  const lista = todasNotas().filter((n) => {
+    if (f.emp && n.empresa !== f.emp) return false;
+    if (f.amb && String(n.tpAmb) !== f.amb) return false;
+    if (f.tipo && n.tipo !== f.tipo) return false;
+    if (f.sit && (f.sit === "falha" ? !["rejeitada", "nao_enviada", "denegada"].includes(n.status) : n.status !== f.sit)) return false;
+    if (f.comp && n.competencia !== f.comp) return false;
+    const dia = String(n.dhEmi || "").slice(0, 10);
+    if (f.de && dia < f.de) return false;
+    if (f.ate && dia > f.ate) return false;
+    if (texto) {
+      const nome = semAcento(n.cliente + " " + n.empresaNome).includes(texto);
+      const num = dig && (String(n.nNFSe || "") === dig || String(n.numero) === dig || (dig.length >= 8 && (String(n.docTomador).includes(dig) || String(n.cnpjPrestador).includes(dig))) || (dig.length >= 20 && String(n.chaveNfse || n.chave).includes(dig)));
+      if (!nome && !num) return false;
+    }
+    return true;
+  });
+  return { total: lista.length, notas: lista.slice(0, limite) };
+}
+
 // ---------- servidor ----------
 const server = http.createServer(async (req, res) => {
   try {
@@ -388,30 +591,106 @@ const server = http.createServer(async (req, res) => {
     if (!tokenOk) { res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Abra o EmiteJá pelo atalho de novo."); }
 
     if (req.method === "GET" && url.pathname.startsWith("/danfe/")) {
-      const reg = store.nota(url.pathname.slice(7));
-      const xml = reg && store.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
+      const loja = lojaPedida(url);
+      const reg = loja.nota(url.pathname.slice(7));
+      const xml = reg && loja.lerXml(reg, reg.tipo === "nfse" ? "nfse" : "nfe");
       if (!xml) { res.writeHead(404); return res.end("Documento indisponível."); }
-      const opts = { cancelada: reg.status === "cancelada" };
+      const opts = { cancelada: reg.status === "cancelada", substituida: reg.status === "substituida" };
       // NFS-e: desde 03/08/2026 (NT 008/2026) o governo não gera mais o PDF; o EmiteJá monta o DANFSe v2.0 a partir do XML autorizado.
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
     }
-    if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
-      const reg = store.nota(url.pathname.slice(5));
+    if (req.method === "GET" && /^\/(pdf|zip)\//.test(url.pathname)) {
+      const [, tipo, chave] = url.pathname.split("/");
+      const loja = lojaPedida(url);
+      const reg = loja.nota(decodeURIComponent(chave || ""));
       const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
-      const xml = reg && store.lerXml(reg, suf);
+      const xml = reg && loja.lerXml(reg, suf);
+      if (!xml) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Documento indisponível: a nota não tem XML autorizado."); }
+      const pdf = await pdfDaNota(reg, xml, loja);
+      const nome = nomeArquivo(reg, loja);
+      if (tipo === "pdf") {
+        res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `${url.searchParams.has("baixar") ? "attachment" : "inline"}; filename="${nome}.pdf"` });
+        return res.end(pdf);
+      }
+      const arqs = [{ nome: `${nome}.xml`, dados: Buffer.from(xml, "utf8") }, { nome: `${nome}.pdf`, dados: pdf }];
+      for (const [arq] of Object.entries(loja.manifesto(reg))) if (/^(cancelamento|evento)/.test(arq)) arqs.push({ nome: `${nome}-${arq}`, dados: loja.lerArquivo(reg, arq) });
+      registro.operacao("baixar zip", resumo(reg));
+      res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${nome}.zip"` });
+      return res.end(criarZip(arqs));
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/xml/")) {
+      const loja = lojaPedida(url);
+      const reg = loja.nota(url.pathname.slice(5));
+      const suf = reg && reg.tipo === "nfse" ? "nfse" : "nfe";
+      const xml = reg && loja.lerXml(reg, suf);
       if (!xml) { res.writeHead(404); return res.end("XML indisponível."); }
-      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${reg.chaveNfse || reg.chave}-${suf}.xml"` });
+      res.writeHead(200, { "Content-Type": "application/xml", "Content-Disposition": `attachment; filename="${nomeArquivo(reg, loja)}.xml"` });
       return res.end(xml);
     }
     if (req.method === "GET" && url.pathname === "/api/estado") return json(res, 200, estado());
     if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
+    if (req.method === "GET" && url.pathname === "/api/notas/busca") return json(res, 200, buscarNotas(url.searchParams));
+    if (req.method === "GET" && url.pathname === "/api/tomadores") return json(res, 200, store.tomadores());
+    if (req.method === "GET" && url.pathname === "/api/painel") {
+      const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
+      return json(res, 200, painel(comp, url.searchParams.get("amb") === "2" ? "2" : "1"));
+    }
+    if (req.method === "GET" && url.pathname === "/relatorio/notas.csv") {
+      res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="notas-${agoraBelem().iso.slice(0, 10)}.csv"` });
+      return res.end(csvNotas(url.searchParams));
+    }
+    if (req.method === "GET" && url.pathname === "/relatorio/notas.zip") {
+      const arqs = zipNotas(url.searchParams);
+      if (!arqs.length) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Nenhuma nota autorizada com esses filtros."); }
+      registro.operacao("baixar zip de notas", { filtros: Object.fromEntries(url.searchParams), arquivos: arqs.length });
+      res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="notas-${agoraBelem().iso.slice(0, 10)}.zip"` });
+      return res.end(criarZip(arqs));
+    }
+    if (req.method === "GET" && url.pathname === "/api/clientes") {
+      const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
+      return json(res, 200, { competencia: comp, clientes: resumoClientes(comp) });
+    }
+    if (req.method === "GET" && url.pathname === "/api/registros") return json(res, 200, registro.ler(String(url.searchParams.get("tipo") || "operacoes"), String(url.searchParams.get("mes") || new Date().toISOString().slice(0, 7))));
     if (req.method === "GET" && url.pathname === "/api/lote/origem") return json(res, 200, loteOrigem(String(url.searchParams.get("mes") || "")));
     if (req.method === "GET" && url.pathname.startsWith("/api/cep/")) return json(res, 200, await buscarCep(url.pathname.slice(9)));
     if (req.method === "GET" && url.pathname.startsWith("/api/cnpj/")) return json(res, 200, await buscarCnpj(url.pathname.slice(10)));
 
+    // Base legal (LC 214/2025): fundamento de um cClassTrib, pesquisa e o PDF da lei com o trecho grifado. Tudo offline.
+    if (req.method === "GET" && url.pathname === "/api/lc214/fundamento") {
+      const q = url.searchParams, nbs = q.get("nbs") || "";
+      if (!q.get("c") && nbs) return json(res, 200, { nbs, possiveis: lc214.possiveisPorNbs(nbs, { token: TOKEN }) || [] });
+      const f = lc214.fundamento(q.get("c"), { nbs, token: TOKEN });
+      if (!f) return json(res, 404, { erro: `cClassTrib ${q.get("c") || "(vazio)"} não existe na tabela oficial.` });
+      return json(res, 200, { ...f, possiveis: nbs ? lc214.possiveisPorNbs(nbs, { token: TOKEN }) : undefined });
+    }
+    if (req.method === "GET" && url.pathname === "/api/lc214/pesquisa") {
+      const q = url.searchParams;
+      return json(res, 200, { fonte: lc214.FONTE, itens: lc214.pesquisar(q.get("q") || "", { token: TOKEN, soNfse: q.get("nfse") === "1" }) || [] });
+    }
+    if (req.method === "GET" && url.pathname === "/api/lc214/trechos") return json(res, 200, lc214.trechos({ token: TOKEN }));
+    if (req.method === "GET" && url.pathname === "/api/lc214/pdf") {
+      const q = url.searchParams;
+      const { pdf, pagina } = await lc214.pdfGrifado({ c: q.get("c"), nbs: q.get("nbs"), art: q.get("art"), anexo: q.get("anexo"), item: q.get("item"), trecho: q.get("trecho") });
+      const nome = q.get("c") ? `LC214-cClassTrib-${q.get("c")}` : q.get("art") ? `LC214-art-${q.get("art")}` : q.get("trecho") ? `LC214-${q.get("trecho")}` : "LC214-2025";
+      res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${nome.replace(/[^\w-]/g, "")}.pdf"`, "X-Pagina": String(pagina) });
+      return res.end(Buffer.from(pdf));
+    }
+    if (req.method === "GET" && url.pathname === "/api/usuarios") return json(res, 200, { atual: usuarios.atual(), lista: usuarios.lista() });
+    if (req.method === "GET" && url.pathname === "/api/backup") return json(res, 200, backup.config(store.DADOS));
+    if (req.method === "GET" && url.pathname === "/api/registros/ver") {
+      usuarios.exigir("administrador");
+      return json(res, 200, registro.ler(String(url.searchParams.get("tipo") || "operacoes"), String(url.searchParams.get("mes") || new Date().toISOString().slice(0, 7))).slice(0, 500));
+    }
+
     if (req.method === "POST") {
       const b = await corpo(req);
+      // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
+      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/usuarios": "administrador",
+        "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
+        "/api/tomadores/salvar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
+        "/api/certificado": b.pfxBase64 ? "administrador" : "emissor" };
+      if (PERM[url.pathname]) usuarios.exigir(PERM[url.pathname]);
       switch (url.pathname) {
         case "/api/certificado": {
           // Um arquivo novo só substitui o salvo depois de aberto e conferido.
@@ -432,6 +711,7 @@ const server = http.createServer(async (req, res) => {
           if (b.pfxBase64) fs.writeFileSync(store.pfxPath, pfx);
           certs.set(store.ativa, novo);
           aposRenomear(store.renomearPeloCnpj());
+          registro.operacao("abrir certificado", { empresa: store.ativa, novoArquivo: !!b.pfxBase64, validade: novo.validade });
           let avisoSenha = null;
           if (b.lembrar === true && senhas.disponivel) {
             try { fs.writeFileSync(arqSenha(store.atual.pasta), await senhas.cifrar(String(b.senha || ""))); }
@@ -454,6 +734,7 @@ const server = http.createServer(async (req, res) => {
             para = store.excluir(id);
           } catch (e) { throw usuario(e.message); }
           certs.delete(id); trocarCert();
+          registro.operacao("excluir empresa", { empresa: id, guardadaEm: para });
           return json(res, 200, { ...estado(), guardadaEm: para });
         }
         case "/api/empresas/usar": {
@@ -468,28 +749,28 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, estado());
         }
         case "/api/empresa": {
-          const cfg = store.config();
           const outra = store.cnpjEmUso(b.empresa?.cnpj, store.ativa);
           if (outra) throw usuario(`Esse CNPJ já está cadastrado como "${outra.nome}". Selecione essa empresa no topo.`);
           if (cert && cert.cnpj && docId(b.empresa?.cnpj) && docId(b.empresa.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8))
             throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}. Para outra empresa, use "Nova empresa" no topo.`);
-          cfg.empresa = { ...cfg.empresa, ...b.empresa };
-          if (b.nfe) {
-            for (const t of [1, 2]) {
-              const s = Number(b.nfe.serie?.[t]), p = Number(b.nfe.proximo?.[t]);
-              if (s >= 0 && s <= 889) cfg.nfe.serie[t] = s;
-              if (p >= 1) cfg.nfe.proximo[t] = p;
-            }
-          }
-          if (b.nfse) {
-            for (const t of [1, 2]) {
-              const s = Number(b.nfse.serie?.[t]), p = Number(b.nfse.proximo?.[t]);
-              if (s >= 1 && s <= 49999) cfg.nfse.serie[t] = s;
-              if (p >= 1) cfg.nfse.proximo[t] = p;
-            }
-          }
-          store.salvarConfig(cfg);
+          // Sob a trava, relendo a configuração: outro computador pode ter avançado a numeração depois que esta tela abriu.
+          // O próximo número nunca volta para um número já usado ou em uso.
+          store.atualizarConfig((cfg) => {
+            cfg.empresa = { ...cfg.empresa, ...b.empresa, conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
+            const ajusta = (tipo, grupo, novo, sMin, sMax) => {
+              if (!novo) return;
+              for (const t of [1, 2]) {
+                const s = Number(novo.serie?.[t]), p = Number(novo.proximo?.[t]);
+                if (s >= sMin && s <= sMax) grupo.serie[t] = s;
+                // Um valor antigo da tela (ou menor que um número já usado) não faz a numeração voltar.
+                if (p >= 1) grupo.proximo[t] = Math.max(p, store.minimoLivre(tipo, t, grupo.serie[t]));
+              }
+            };
+            ajusta("nfe", cfg.nfe, b.nfe, 0, 889);
+            ajusta("nfse", cfg.nfse, b.nfse, 1, 49999);
+          });
           aposRenomear(store.renomearPeloCnpj());
+          registro.operacao("salvar empresa", { empresa: store.ativa });
           return json(res, 200, estado());
         }
         case "/api/sefaz/status": {
@@ -499,8 +780,50 @@ const server = http.createServer(async (req, res) => {
         }
         case "/api/nfe/emitir": return json(res, 200, await comTrava(() => emitirNFe(b)));
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
-        case "/api/nfe/consultar": return json(res, 200, await comTrava(() => consultarNFe(b)));
-        case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => cancelarNFe(b)));
+        case "/api/nfe/consultar": return json(res, 200, await comTrava(() => comRegistro("consultar", b, consultarNFe)));
+        case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => comRegistro("cancelar", b, cancelarNFe)));
+        case "/api/tomadores/salvar": {
+          const t = store.salvarTomador({ ...b.tomador, ultimaNota: undefined });
+          if (!t) throw usuario("Informe um CPF ou CNPJ válido.");
+          return json(res, 200, store.tomadores());
+        }
+        case "/api/tomadores/excluir": store.excluirTomador(String(b.doc || "")); return json(res, 200, store.tomadores());
+        case "/api/validar": {
+          // Valida uma nota (chave) ou todas as NFS-e autorizadas/canceladas de uma competência da empresa indicada.
+          const loja = store.lojaDe(String(b.empresa || "")) || store.atual;
+          const usaCert = !!b.consultar && (b.empresa || store.ativa) === store.ativa && cert;
+          const alvo = b.chave ? [loja.nota(String(b.chave))].filter(Boolean)
+            : loja.notas().filter((n) => n.tipo === "nfse" && ["autorizada", "cancelada", "substituida"].includes(n.status) && (!b.competencia || competenciaDe(n) === b.competencia) && (!b.tpAmb || n.tpAmb === Number(b.tpAmb)));
+          if (!alvo.length) throw usuario("Nenhuma NFS-e autorizada para validar com esses filtros.");
+          if (alvo.some((n) => n.tipo !== "nfse")) throw usuario("A validação automática é só para NFS-e por enquanto.");
+          const out = [];
+          for (const reg of alvo.slice(0, 200)) {
+            const r = await validarNfse(reg, loja, {
+              consultar: usaCert ? async (t, ch) => (await nfse.consultarNfse(t, ch, cert)).nfseXml : null,
+              pdf: b.pdf === false ? null : () => pdfDaNota(reg, loja.lerXml(reg, "nfse"), loja),
+              token: TOKEN,
+            });
+            out.push({ chave: reg.chave, numero: reg.nNFSe || reg.numero, cliente: reg.cliente, ...r });
+            loja.salvarNota({ chave: reg.chave, validacao: { ok: r.ok, quando: r.quando, porTipo: r.porTipo } });
+          }
+          registro.operacao("validar", { empresa: b.empresa || store.ativa, notas: out.length, comProblema: out.filter((x) => !x.ok).length });
+          return json(res, 200, { consultouOficial: !!usaCert, notas: out });
+        }
+        case "/api/usuarios": {
+          const l = usuarios.salvar(b.lista);
+          registro.operacao("usuarios", { quantidade: l.length });
+          return json(res, 200, { atual: usuarios.atual(), lista: l });
+        }
+        case "/api/backup/config": {
+          const destino = String(b.destino || "").trim();
+          backup.salvarConfig(store.DADOS, { ...backup.config(store.DADOS), destino, automatico: b.automatico !== false });
+          return json(res, 200, backup.config(store.DADOS));
+        }
+        case "/api/backup/fazer": {
+          const r = await backup.fazer(store.DADOS, String(b.destino || backup.config(store.DADOS).destino || ""));
+          registro.operacao("backup", { destino: r.destino, copiados: r.copiados, conferidos: r.conferidos, problemas: r.totalProblemas });
+          return json(res, 200, r);
+        }
         case "/api/lote/importar": return json(res, 200, await loteImportar(b));
         case "/api/sair": json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 300); return;
       }
@@ -529,3 +852,13 @@ function ouvir(porta, tentativas = 8) {
 }
 ouvir(Number(process.env.EMITEJA_PORTA || 8723));
 abrirSalvas();
+// Organiza as notas antigas nas pastas novas depois que a tela já abriu (não atrasa a abertura).
+setTimeout(async () => {
+  try { const n = store.migrarTodas(); if (n) console.log(`${n} arquivos de notas antigas copiados para as pastas novas.`); } catch (e) { console.error(e); }
+  // Backup automático uma vez por dia, se houver destino configurado (se dois computadores fizerem juntos, o resultado é o mesmo).
+  const bc = backup.config(store.DADOS);
+  if (bc.destino && bc.automatico !== false && (!bc.ultimo || Date.now() - Date.parse(bc.ultimo.quando) > 20 * 3600e3)) {
+    try { const r = await backup.fazer(store.DADOS, bc.destino); registro.operacao("backup automático", { destino: r.destino, copiados: r.copiados, problemas: r.totalProblemas }); console.log(`Backup feito em ${r.destino}.`); }
+    catch (e) { registro.erroComunicacao("Backup", { erro: e.message }); console.error("Backup automático falhou:", e.message); }
+  }
+}, 3000);
