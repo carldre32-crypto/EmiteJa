@@ -23,6 +23,8 @@ import * as usuarios from "./usuarios.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
+import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
+import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 // Pasta onde fica "dados": a do EmiteJa.exe (versão antiga) ou, aberta pelo EmiteJa.bat, a pasta acima de "programa".
@@ -299,6 +301,17 @@ async function cancelarNFe(b) {
 // ---------- NFS-e (Emissor Nacional) ----------
 function avancarDps(reg) { store.avancar("nfse", reg.tpAmb, reg.numero); }
 
+// Confere as alíquotas de IBS/CBS que o Sistema Nacional pôs na NFS-e com as da vigência da competência
+// (ver ibscbs.js). Não muda a nota: só guarda um aviso para aparecer na lista de notas.
+function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
+  try {
+    const comp = reg.dados?.competencia || reg.competencia;
+    const regime = Number(emp?.crt || 1) === 3 ? "normal" : regimeIbsCbs(emp || {}, comp) || "normal";
+    const c = conferirIbsCbs(nfseXml, comp, regime);
+    reg.avisoIbsCbs = c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
+  } catch { /* conferência é só informativa */ }
+}
+
 async function emitirNFSe(b) {
   const cert = exigirCertNfse();
   const procuracao = usaProcurador();
@@ -354,6 +367,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
       else if (nfse.erroDeLeiaute(r.erros)) opc = { ...opc, leiaute: nfse.LEIAUTES.find((l) => l !== opc.leiaute) };
       else if (r.erros.some((m) => /E0120/.test(m)) && !opc.semIm && dig(emp.im)) opc = { ...opc, semIm: true };
       else if (r.erros.some((m) => /E0314/.test(m)) && !opc.semCTribMun && dig(b.dados.cTribMun || emp.cTribMun)) opc = { ...opc, semCTribMun: true };
+      else if (nfse.erroDePisCofins(r.erros) && !opc.semPisCofins) opc = { ...opc, semPisCofins: true };
       else break;
       dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
       r = await nfse.emitir(tpAmb, dps.xml, cert);
@@ -376,7 +390,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   reg.enviandoDesde = undefined;
   store.salvarXml(reg, "dps", r.assinado);
   if (r.autorizada) {
-    if (r.nfseXml) store.salvarXml(reg, "nfse", r.nfseXml);
+    if (r.nfseXml) { store.salvarXml(reg, "nfse", r.nfseXml); conferirIbsCbsDaNota(reg, r.nfseXml, emp); }
     const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
     avancarDps(reg);
@@ -410,6 +424,7 @@ async function consultarNFSe(reg) {
   }
   const r = await nfse.consultarNfse(reg.tpAmb, reg.chaveNfse, cert);
   store.salvarXml(reg, "nfse", r.nfseXml);
+  conferirIbsCbsDaNota(reg, r.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
   avancarDps(reg);
   store.salvarNota(reg);
