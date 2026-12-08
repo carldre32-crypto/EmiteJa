@@ -3,3 +3,6 @@ dist/
 dados/
 *.pfx
 *.p12
+programa/node.exe
+programa/node-anterior*.exe
+programa/emiteja-anterior.cjs

@@ -32,10 +32,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path pacote/EmiteJa/programa | Out-Null
           node -e "require('fs').copyFileSync(process.execPath, 'pacote/EmiteJa/programa/node.exe')"
-          Copy-Item dist/emiteja.cjs pacote/EmiteJa/programa/
+          Copy-Item programa/emiteja.cjs pacote/EmiteJa/programa/
           Copy-Item EmiteJa.bat pacote/EmiteJa/
           Copy-Item LEIA-ME.md pacote/EmiteJa/
           Copy-Item atualizar.bat pacote/EmiteJa/
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path pacote/EmiteJa -DestinationPath dist/EmiteJa-windows.zip -Force
 
       - name: Testar se o programa abre

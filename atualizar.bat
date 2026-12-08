@@ -18,11 +18,11 @@ rem --- 1. Achar o zip: o que foi arrastado para cima deste arquivo, ou o mais n
 set "ZIP=%~1"
 if defined ZIP goto temzip
 set "ACHOU=%TEMP%\emiteja-zip.txt"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=@(); try{$p+=(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path}catch{}; $p+=(Join-Path $env:USERPROFILE 'Downloads'); $p+='%~dp0'.TrimEnd('\'); $z=Get-ChildItem -LiteralPath ($p|Select-Object -Unique|Where-Object{Test-Path -LiteralPath $_}) -Filter 'EmiteJa-windows*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if($z){$z.FullName}" > "%ACHOU%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=@(); try{$p+=(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path}catch{}; $p+=(Join-Path $env:USERPROFILE 'Downloads'); $p+='%~dp0'.TrimEnd('\'); $z=Get-ChildItem -LiteralPath ($p|Select-Object -Unique|Where-Object{Test-Path -LiteralPath $_}) -Filter 'EmiteJa*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if($z){$z.FullName}" > "%ACHOU%"
 set /p ZIP=<"%ACHOU%"
 del "%ACHOU%" >nul 2>&1
 if defined ZIP goto temzip
-echo  Não achei nenhum EmiteJa-windows*.zip em Downloads nem nesta pasta.
+echo  Não achei nenhum EmiteJa*.zip em Downloads nem nesta pasta.
 echo  Baixe o zip novo e rode de novo, ou arraste o zip para cima do atualizar.bat.
 goto fim
 

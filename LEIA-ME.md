@@ -22,6 +22,10 @@ EmiteJa\
   dados\           ← empresas, certificados, senhas e notas (criada na primeira vez)
 ```
 
+### Baixar direto do GitHub (sem zip pronto)
+
+Também dá para usar o **Code → Download ZIP** do repositório no GitHub: extraia tudo e dê dois cliques em **EmiteJa.bat**. O código do programa já vem em `programa\emiteja.cjs`. Na primeira vez, o EmiteJa.bat baixa sozinho o Node portátil oficial (nodejs.org, cerca de 35 MB), confere a assinatura e guarda só o `node.exe` na pasta `programa`. Nada é instalado no Windows. O atualizar.bat também aceita esse zip (EmiteJa-main.zip).
+
 ### Quem usava o EmiteJa.exe
 
 Na primeira vez, extraia o zip novo **por cima** da pasta onde está o EmiteJa.exe (a pasta `dados` não vem no zip, então nada se perde) e passe a abrir pelo **EmiteJa.bat**. As próximas atualizações são pelo atualizar.bat, que também renomeia o EmiteJa.exe velho para EmiteJa-antigo.exe, para ninguém abrir a versão antiga sem querer.
