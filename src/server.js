@@ -170,6 +170,19 @@ async function emitirNFe(b) {
   }
   montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
 
+  // O número é automático: o próximo livre. Se a SEFAZ disser que ele já foi usado (539, emitido fora do EmiteJá)
+  // ou inutilizado (206), anota como usado, pula para o seguinte e reenvia sozinho.
+  const pulados = [];
+  for (let tent = 0; ; tent++) {
+    const fim = await emitirNFeUmaVez(b, tpAmb, cfg);
+    if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); continue; }
+    const reg = fim.reg ?? fim;
+    if (pulados.length) avisarPulados(reg, pulados);
+    return reg;
+  }
+}
+
+async function emitirNFeUmaVez(b, tpAmb, cfg) {
   let nfe;
   const reg = await reservarNumero("nfe", tpAmb, (numero, serie, c) => {
     nfe = montarNFe(c.empresa, b.dados, { tpAmb, serie, numero });
@@ -195,9 +208,28 @@ async function emitirNFe(b) {
     reg.enviandoDesde = undefined; store.salvarNota(reg); anotarResultado("emitir", reg);
     return { ...reg, mensagem: `Não tive resposta da SEFAZ (${e.message}). A nota pode ter sido autorizada: use "Consultar" em Notas emitidas.` };
   }
+  if (NFE_NUMERO_USADO.includes(r.cStat)) return { pular: true, reg: pularNumero(reg, `${r.cStat} ${r.xMotivo}`) };
   const fim = registrarResultado(reg, r, cfg);
   anotarResultado("emitir", fim);
   return fim;
+}
+
+// Recusas que querem dizer "este número já existe no governo": 539 (duplicidade com outra chave) e 206 (já inutilizado) na NF-e;
+// E0014 (série e número da DPS já existem) na NFS-e. O número passa a contar como usado e a nota sai com o seguinte.
+const NFE_NUMERO_USADO = ["539", "206"];
+const numeroDpsUsado = (erros) => (erros || []).some((m) => /E0014/.test(m));
+const MAX_PULOS = 30;
+function pularNumero(reg, motivo) {
+  Object.assign(reg, { status: "numero_usado", enviandoDesde: undefined, motivo: `Número já usado fora do EmiteJá (${motivo}). A nota foi reenviada com o número seguinte.` });
+  store.salvarNota(reg);
+  store.avancar(reg.tipo, reg.tpAmb, reg.numero);
+  anotarResultado("emitir", reg);
+  return reg;
+}
+function avisarPulados(reg, pulados) {
+  const txt = `Os números ${pulados.join(", ")} já tinham sido usados fora do EmiteJá; a nota saiu com o nº ${reg.numero}.`.replace(/^Os números (\d+) já tinham/, "O número $1 já tinha");
+  reg.mensagem = reg.mensagem ? `${txt} ${reg.mensagem}` : txt;
+  reg.pulados = pulados;
 }
 
 function avancarNumero(reg) { store.avancar("nfe", reg.tpAmb, reg.numero); }
@@ -211,7 +243,7 @@ function registrarResultado(reg, r) {
   } else if (["110", "301", "302", "303", "304", "305", "306"].includes(r.cStat)) {
     Object.assign(reg, { status: "denegada", cStat: r.cStat, motivo: r.xMotivo });
     avancarNumero(reg);
-  } else if (["204", "539"].includes(r.cStat)) {
+  } else if (r.cStat === "204") {
     Object.assign(reg, { status: "pendente", cStat: r.cStat, motivo: r.xMotivo + " Use Consultar." });
   } else {
     // Rejeição: o número não é usado e fica livre para a próxima tentativa.
@@ -287,7 +319,21 @@ async function emitirNFSe(b) {
   }
   let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst,
     versao: nfse.VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb) };
-  let dps = nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
+  nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
+  // O número da DPS é automático: o próximo livre. Se o Emissor Nacional disser que ele já existe (E0014, DPS feita
+  // no portal ou em outro sistema), anota como usado, pula para o seguinte e reenvia sozinho.
+  const pulados = [];
+  for (let tent = 0; ; tent++) {
+    const fim = await emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc });
+    if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); opc = fim.opc; continue; }
+    const reg = fim.reg ?? fim;
+    if (pulados.length) avisarPulados(reg, pulados);
+    return reg;
+  }
+}
+
+async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc }) {
+  let dps;
   const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
@@ -311,6 +357,10 @@ async function emitirNFSe(b) {
       else break;
       dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
       r = await nfse.emitir(tpAmb, dps.xml, cert);
+    }
+    if (!r.autorizada && numeroDpsUsado(r.erros)) {
+      store.salvarXml(reg, "dps", r.assinado);
+      return { pular: true, opc, reg: pularNumero(reg, r.erros.join(" | ")) };
     }
     store.atualizarConfig((c2) => {
       if (!nfse.erroDeLeiaute(r.erros || [])) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: opc.leiaute };

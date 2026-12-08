@@ -49,7 +49,7 @@ export function comTravaArquivo(pasta, fn, { espera = 15000, velha = 30000 } = {
 export const ENVIO_MAX_MS = 3 * 60 * 1000;
 export const enviandoAgora = (n) => n.status === "pendente" && n.enviandoDesde && Date.now() - Date.parse(n.enviandoDesde) < ENVIO_MAX_MS;
 // Números já usados (ou em uso) não podem ser repetidos. Rejeitada e não enviada liberam o número.
-const OCUPA_NUMERO = ["pendente", "autorizada", "cancelada", "denegada", "substituida"];
+const OCUPA_NUMERO = ["pendente", "autorizada", "cancelada", "denegada", "substituida", "numero_usado"];
 
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 // Competência da nota (AAAA-MM): a informada na emissão ou, sem ela, o mês de emissão.
