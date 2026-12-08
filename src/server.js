@@ -53,6 +53,7 @@ const arqSenha = (pasta) => path.join(pasta, senhas.nomeArquivo());
 async function abrirSalvas() {
   if (!senhas.disponivel) return;
   const alvos = store.empresas().map((e) => ({ id: e.id, pasta: store.pastaDe(e.id) }))
+    .concat([{ id: null, pasta: PASTA_PROC }])
     .filter((e) => fs.existsSync(arqSenha(e.pasta)) && fs.existsSync(path.join(e.pasta, "certificado.pfx")));
   if (!alvos.length) return;
   abrindoSalvas = true;
@@ -60,12 +61,31 @@ async function abrirSalvas() {
     const ditas = await senhas.decifrar(alvos.map((e) => fs.readFileSync(arqSenha(e.pasta), "utf8")));
     alvos.forEach((e, i) => {
       if (ditas[i] == null) return;
-      try { certs.set(e.id, sefaz.abrirCertificado(fs.readFileSync(path.join(e.pasta, "certificado.pfx")), ditas[i])); }
+      try {
+        const c = sefaz.abrirCertificado(fs.readFileSync(path.join(e.pasta, "certificado.pfx")), ditas[i]);
+        if (e.id === null) certProc = c; else certs.set(e.id, c);
+      }
       catch { fs.rmSync(arqSenha(e.pasta), { force: true }); } // senha mudou: esquece a antiga
     });
   } catch (e) { console.error("Não consegui abrir as senhas salvas:", e.message); }
   finally { abrindoSalvas = false; trocarCert(); }
 }
+// Certificado do escritório (procurador): um só, em dados\procurador. Vale para a NFS-e das empresas que
+// deram procuração eletrônica ao escritório no Portal de Serviços da Receita (serviço NFS-e). O <prest> da DPS
+// continua com o CNPJ da empresa; o Sistema Nacional confere a procuração (sem ela: E0718).
+// A NF-e não aceita isso: a assinatura precisa ser de um certificado com a mesma raiz de CNPJ do emitente (rejeição 213).
+const PASTA_PROC = path.join(store.DADOS, "procurador");
+const pfxProc = path.join(PASTA_PROC, "certificado.pfx");
+let certProc = null;
+const usaProcurador = () => store.config().nfse?.certificado === "procurador";
+const certNfse = () => (usaProcurador() ? certProc : cert);
+function exigirCertNfse() {
+  if (!usaProcurador()) { exigirCert(); return cert; }
+  if (!certProc) throw usuario("Esta empresa emite NFS-e com o certificado do escritório (procuração). Abra o certificado do escritório em Configuração.");
+  return certProc;
+}
+const docCert = (c) => docId(c?.cnpj) || docId(c?.cpf);
+const DICA_PROCURACAO = "Dica: o Emissor Nacional não achou procuração válida. A empresa precisa autorizar o escritório no Portal de Serviços da Receita (servicos.receitafederal.gov.br > Controle de Acesso > Nova Autorização, serviço NFS-e) e o escritório precisa aceitar em Recebidas.";
 function aposRenomear(r) { if (r && certs.has(r.antes)) { certs.set(r.depois, certs.get(r.antes)); certs.delete(r.antes); } trocarCert(); }
 
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
@@ -97,6 +117,8 @@ function estado() {
     empresas: store.empresas().map((e) => ({ ...e, aberto: certs.has(e.id) })),
     certificado: { ...(cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) }),
       lembrada: fs.existsSync(arqSenha(store.atual.pasta)), podeLembrar: senhas.disponivel, abrindoSalvas },
+    procurador: { ...(certProc ? { aberto: true, titular: certProc.titular, doc: docCert(certProc), validade: certProc.validade } : { aberto: false, arquivo: fs.existsSync(pfxProc) }),
+      lembrada: fs.existsSync(arqSenha(PASTA_PROC)) },
     empresa: cfg.empresa,
     nfe: cfg.nfe,
     nfse: cfg.nfse,
@@ -200,8 +222,8 @@ function registrarResultado(reg, r) {
 }
 
 async function consultarNFe(b) {
-  exigirCert();
   const reg = store.nota(String(b.chave));
+  if (reg?.tipo === "nfse") exigirCertNfse(); else exigirCert();
   if (!reg) throw usuario("Nota não encontrada.");
   if (enviandoAgora(reg)) throw usuario(`Esta nota está sendo enviada agora (${reg.enviadoPor || "outro computador"}). Espere o resultado.`);
   if (reg.tipo === "nfse") return consultarNFSe(reg);
@@ -224,9 +246,9 @@ async function consultarNFe(b) {
 }
 
 async function cancelarNFe(b) {
-  exigirCert();
   const reg = store.nota(String(b.chave));
   if (reg && reg.tipo === "nfse") return cancelarNFSe(reg, b);
+  exigirCert();
   if (!reg || reg.status !== "autorizada") throw usuario("Só dá para cancelar nota autorizada.");
   if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
@@ -246,13 +268,14 @@ async function cancelarNFe(b) {
 function avancarDps(reg) { store.avancar("nfse", reg.tpAmb, reg.numero); }
 
 async function emitirNFSe(b) {
-  exigirCert();
+  const cert = exigirCertNfse();
+  const procuracao = usaProcurador();
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b.tpAmb);
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
   const cfg = store.config();
   const emp = cfg.empresa;
-  if (cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
+  if (!procuracao && cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
   let subst = null, original = null;
   if (b.substituir) {
@@ -269,7 +292,7 @@ async function emitirNFSe(b) {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
-      dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}) };
+      dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}) };
   });
   const { serie, numero } = reg;
   let r;
@@ -317,6 +340,7 @@ async function emitirNFSe(b) {
     }
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
+    if (procuracao && r.erros.some((m) => /E0718/.test(m))) reg.motivo += " | " + DICA_PROCURACAO;
     if (!r.status || r.status >= 500) registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", http: r.status, erro: reg.motivo.slice(0, 500) });
   }
   store.salvarNota(reg);
@@ -325,7 +349,7 @@ async function emitirNFSe(b) {
 }
 
 async function consultarNFSe(reg) {
-  exigirCert();
+  const cert = exigirCertNfse();
   if (!reg.chaveNfse) {
     const c = await nfse.consultarDps(reg.tpAmb, reg.chave, cert);
     if (!c.encontrada) {
@@ -346,7 +370,7 @@ async function consultarNFSe(reg) {
 
 // Baixa os eventos oficiais da NFS-e, guarda cada XML junto da nota e ajusta a situação conforme eles.
 async function guardarEventos(reg) {
-  const evs = await nfse.consultarEventos(reg.tpAmb, reg.chaveNfse, cert);
+  const evs = await nfse.consultarEventos(reg.tpAmb, reg.chaveNfse, exigirCertNfse());
   for (const e of evs) store.salvarArquivo(reg, `evento-${e.tipo}-${e.seq}.xml`, e.xml);
   const tipos = evs.map((e) => e.tipo);
   const lista = evs.map((e) => ({ tipo: e.tipo, descricao: e.descricao, seq: e.seq, dh: (e.xml.match(/<(?:\w+:)?dhProc>([^<]+)</) || [])[1] || null }));
@@ -360,19 +384,25 @@ async function guardarEventos(reg) {
 }
 
 async function cancelarNFSe(reg, b) {
-  exigirCert();
+  const cert = exigirCertNfse();
   if (reg.status !== "autorizada" || !reg.chaveNfse) throw usuario("Só dá para cancelar NFS-e autorizada.");
   if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
   if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
   const cfgV = store.config().nfse?.versao?.[reg.tpAmb];
-  const dadosCanc = { cnpj: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just,
+  const dadosCanc = { autor: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just,
     versao: nfse.VERSOES.includes(cfgV) ? cfgV : nfse.versaoPadrao(reg.tpAmb) };
   let r = await nfse.cancelar(reg.tpAmb, dadosCanc, cert);
   // Mesma troca automática da emissão: se o ambiente recusar a versão do esquema, tenta a outra uma vez.
-  if (!r.cancelada && nfse.erroDeVersao(r.erros)) r = await nfse.cancelar(reg.tpAmb, { ...dadosCanc, versao: nfse.outraVersao(dadosCanc.versao) }, cert);
+  if (!r.cancelada && nfse.erroDeVersao(r.erros)) { dadosCanc.versao = nfse.outraVersao(dadosCanc.versao); r = await nfse.cancelar(reg.tpAmb, dadosCanc, cert); }
+  // Com procuração, o autor do evento vai primeiro como a empresa. Se o Emissor Nacional recusar, tenta uma vez
+  // com o CNPJ/CPF do escritório como autor (o manual não diz qual dos dois; um pedido recusado não registra nada).
+  if (!r.cancelada && !nfse.erroDeVersao(r.erros || []) && usaProcurador() && docCert(cert)) {
+    const r2 = await nfse.cancelar(reg.tpAmb, { ...dadosCanc, autor: docCert(cert) }, cert);
+    if (r2.cancelada) r = r2; else r.erros = [...r.erros, ...r2.erros.map((m) => "(com o escritório como autor) " + m)];
+  }
   if (!nfse.erroDeVersao(r.erros || [])) store.atualizarConfig((c2) => { c2.nfse.versao = { ...(c2.nfse.versao || {}), [reg.tpAmb]: r.versao }; });
-  if (!r.cancelada) throw usuario("O Emissor Nacional recusou o cancelamento: " + r.erros.join(" | "));
+  if (!r.cancelada) throw usuario("O Emissor Nacional recusou o cancelamento: " + r.erros.join(" | ") + (usaProcurador() && r.erros.some((m) => /E0718/.test(m)) ? " | " + DICA_PROCURACAO : ""));
   store.salvarXml(reg, "cancelamento", r.eventoXml);
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
   store.salvarNota(reg);
@@ -407,9 +437,9 @@ function loteOrigem(mes) {
 // PDF do DANFSe: com o certificado aberto, baixa o XML oficial pela chave; sem ele, usa o que dá para ler do PDF.
 async function lerPdfNota(a) {
   const p = lerDanfse(await textosPdf(Buffer.from(String(a.pdfBase64 || ""), "base64")));
-  if (cert && p.chave && (p.tpAmb === 1 || p.tpAmb === 2)) {
+  if (certNfse() && p.chave && (p.tpAmb === 1 || p.tpAmb === 2)) {
     try {
-      const r = await nfse.consultarNfse(p.tpAmb, p.chave, cert);
+      const r = await nfse.consultarNfse(p.tpAmb, p.chave, certNfse());
       const l = lerXmlNota(r.nfseXml);
       return { ...l, aviso: "Dados conferidos: baixei o XML desta nota no Emissor Nacional pela chave do PDF." };
     } catch (e) { p.revisar.unshift(`não consegui baixar o XML pela chave (${e.message})`); }
@@ -706,7 +736,8 @@ const server = http.createServer(async (req, res) => {
       const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/usuarios": "administrador",
         "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
-        "/api/certificado": b.pfxBase64 ? "administrador" : "emissor" };
+        "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
+        "/api/nfse/certificado": "administrador" };
       if (PERM[url.pathname]) usuarios.exigir(PERM[url.pathname]);
       switch (url.pathname) {
         case "/api/certificado": {
@@ -735,6 +766,33 @@ const server = http.createServer(async (req, res) => {
             catch (e) { avisoSenha = "Certificado aberto, mas não consegui salvar a senha: " + e.message; }
           } else if (b.lembrar === false) fs.rmSync(arqSenha(store.atual.pasta), { force: true });
           return json(res, 200, { ...estado(), avisoSenha });
+        }
+        case "/api/procurador": {
+          // Certificado do escritório: e-CNPJ ou e-CPF de quem recebeu a procuração eletrônica das empresas.
+          const pfx = b.pfxBase64 ? Buffer.from(b.pfxBase64, "base64") : fs.existsSync(pfxProc) ? fs.readFileSync(pfxProc) : null;
+          if (!pfx) throw usuario("Escolha o arquivo .pfx do certificado do escritório.");
+          const novo = sefaz.abrirCertificado(pfx, String(b.senha || ""));
+          fs.mkdirSync(PASTA_PROC, { recursive: true });
+          if (b.pfxBase64) fs.writeFileSync(pfxProc, pfx);
+          certProc = novo;
+          registro.operacao("abrir certificado do escritório", { titular: novo.titular, novoArquivo: !!b.pfxBase64, validade: novo.validade });
+          let avisoSenha = null;
+          if (b.lembrar === true && senhas.disponivel) {
+            try { fs.writeFileSync(arqSenha(PASTA_PROC), await senhas.cifrar(String(b.senha || ""))); }
+            catch (e) { avisoSenha = "Certificado aberto, mas não consegui salvar a senha: " + e.message; }
+          } else if (b.lembrar === false) fs.rmSync(arqSenha(PASTA_PROC), { force: true });
+          return json(res, 200, { ...estado(), avisoSenha });
+        }
+        case "/api/procurador/esquecer": {
+          fs.rmSync(arqSenha(PASTA_PROC), { force: true });
+          return json(res, 200, estado());
+        }
+        case "/api/nfse/certificado": {
+          if (ocupado) throw usuario("Espere a nota que está sendo enviada terminar.");
+          const modo = b.modo === "procurador" ? "procurador" : "proprio";
+          store.atualizarConfig((c) => { c.nfse.certificado = modo; });
+          registro.operacao("certificado da NFS-e", { empresa: store.ativa, modo });
+          return json(res, 200, estado());
         }
         case "/api/certificado/esquecer": {
           fs.rmSync(arqSenha(store.atual.pasta), { force: true });
@@ -808,7 +866,7 @@ const server = http.createServer(async (req, res) => {
         case "/api/validar": {
           // Valida uma nota (chave) ou todas as NFS-e autorizadas/canceladas de uma competência da empresa indicada.
           const loja = store.lojaDe(String(b.empresa || "")) || store.atual;
-          const usaCert = !!b.consultar && (b.empresa || store.ativa) === store.ativa && cert;
+          const usaCert = !!b.consultar && (b.empresa || store.ativa) === store.ativa && certNfse();
           const alvo = b.chave ? [loja.nota(String(b.chave))].filter(Boolean)
             : loja.notas().filter((n) => n.tipo === "nfse" && ["autorizada", "cancelada", "substituida"].includes(n.status) && (!b.competencia || competenciaDe(n) === b.competencia) && (!b.tpAmb || n.tpAmb === Number(b.tpAmb)));
           if (!alvo.length) throw usuario("Nenhuma NFS-e autorizada para validar com esses filtros.");
@@ -816,7 +874,7 @@ const server = http.createServer(async (req, res) => {
           const out = [];
           for (const reg of alvo.slice(0, 200)) {
             const r = await validarNfse(reg, loja, {
-              consultar: usaCert ? async (t, ch) => (await nfse.consultarNfse(t, ch, cert)).nfseXml : null,
+              consultar: usaCert ? async (t, ch) => (await nfse.consultarNfse(t, ch, certNfse())).nfseXml : null,
               pdf: b.pdf === false ? null : () => pdfDaNota(reg, loja.lerXml(reg, "nfse"), loja),
               token: TOKEN,
             });

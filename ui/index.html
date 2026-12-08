@@ -458,6 +458,20 @@ a{color:var(--accent)}
         <button type="button" class="btn" id="c-status-sefaz">Testar conexão com a SEFAZ</button><span id="c-msg" class="hint"></span></div>
     </fieldset>
     <fieldset>
+      <legend>NFS-e com procuração (certificado do escritório)</legend>
+      <span class="hint">Com procuração eletrônica, o escritório emite e cancela a NFS-e das empresas com o próprio certificado A1 (e-CNPJ ou e-CPF). A empresa autoriza uma vez no Portal de Serviços da Receita (servicos.receitafederal.gov.br &gt; Controle de Acesso &gt; Nova Autorização, serviço NFS-e) e o escritório aceita em Recebidas. A nota continua saindo no CNPJ da empresa. A NF-e (produto) não aceita isso: precisa do certificado da própria empresa.</span>
+      <div class="grid">
+        <label class="wide"><b>Para a NFS-e desta empresa, usar</b><select id="pr-modo"><option value="proprio">o certificado da própria empresa</option><option value="procurador">o certificado do escritório (procuração)</option></select></label>
+      </div>
+      <div class="status-cert"><span id="pr-status" class="hint"></span><button type="button" class="btn small" id="pr-esquecer" hidden>Esquecer senha salva</button></div>
+      <div class="grid">
+        <label><b>Arquivo .pfx do escritório</b><input id="pr-file" type="file" accept=".pfx,.p12"><span class="hint">Um só para todas as empresas. Fica em dados\procurador.</span></label>
+        <label><b>Senha</b><input id="pr-senha" type="password" autocomplete="off"></label>
+        <label class="marcar wide" id="pr-lembrar-box"><input type="checkbox" id="pr-lembrar"> Lembrar a senha neste computador <span class="hint">(cifrada pelo Windows, só no seu login)</span></label>
+      </div>
+      <div class="row"><button type="button" class="btn primary" id="pr-abrir">Abrir certificado do escritório</button><span id="pr-msg" class="hint"></span></div>
+    </fieldset>
+    <fieldset>
       <legend>Empresa (emitente)</legend>
       <div class="grid">
         <label class="wide"><b>Razão social</b><input id="e-razao"></label>
@@ -638,7 +652,7 @@ a{color:var(--accent)}
     try { estado = await api("/api/estado"); } catch(e){ aviso("bad","Não consegui falar com o EmiteJá.", e.message); return; }
     const emp = estado.empresa || {};
     const sel = $("emp-sel");
-    sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : " (certificado fechado)"))));
+    sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : e.nfseProcurador ? " (NFS-e por procuração)" : " (certificado fechado)"))));
     sel.value = estado.ativa;
     CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });
     $("e-todoMes").checked = emp.emiteTodoMes === true;
@@ -660,7 +674,13 @@ a{color:var(--accent)}
     $("c-esquecer").hidden = !c.lembrada;
     if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva…"); $("c-status").textContent = "Abrindo…"; setTimeout(carregar, 800); return; }
     $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
-    if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configuração.","Envie o certificado A1 e preencha os dados da empresa uma vez.");
+    const pr = estado.procurador, porProc = estado.nfse.certificado === "procurador";
+    $("pr-modo").value = porProc ? "procurador" : "proprio";
+    $("pr-lembrar-box").hidden = !c.podeLembrar; $("pr-lembrar").checked = !!pr.lembrada; $("pr-esquecer").hidden = !pr.lembrada;
+    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escritório aberto: ${pr.titular} · válido até ${new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escritório salvo. Digite a senha para abrir." : "Nenhum certificado do escritório ainda.");
+    if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configuração.", porProc ? "Preencha os dados da empresa uma vez." : "Envie o certificado A1 e preencha os dados da empresa uma vez.");
+    else if(porProc && !pr.aberto) aviso("warn","Abra o certificado do escritório para emitir a NFS-e desta empresa.","Em Configuração, no quadro NFS-e com procuração.");
+    else if(porProc && !c.aberto) aviso("info","Pronto para emitir NFS-e com procuração (certificado do escritório).","A NF-e de produto desta empresa ainda precisa do certificado dela.");
     else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configuração, clique em Abrir certificado.");
     else if(estado.pendentes.length) aviso("warn","Há nota com situação incerta.","Abra Notas emitidas e clique em Consultar.");
     else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologação para testar."); }
@@ -676,6 +696,24 @@ a{color:var(--accent)}
       const r = await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";
       $("c-msg").textContent = r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();
     } catch(e){ $("c-msg").textContent = e.message; }
+  };
+  $("pr-abrir").onclick = async () => {
+    $("pr-msg").textContent = "Abrindo…";
+    try {
+      const body = { senha: $("pr-senha").value, lembrar: $("pr-lembrar").checked };
+      const f = $("pr-file").files[0];
+      if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
+      const r = await api("/api/procurador", body); $("pr-senha").value=""; $("pr-file").value="";
+      $("pr-msg").textContent = r.avisoSenha || "Certificado do escritório aberto."; carregar();
+    } catch(e){ $("pr-msg").textContent = e.message; }
+  };
+  $("pr-esquecer").onclick = async () => {
+    try { await api("/api/procurador/esquecer", {}); $("pr-msg").textContent = "Senha esquecida."; carregar(); }
+    catch(e){ $("pr-msg").textContent = e.message; }
+  };
+  $("pr-modo").onchange = async () => {
+    try { await api("/api/nfse/certificado", { modo: $("pr-modo").value }); $("pr-msg").textContent = $("pr-modo").value === "procurador" ? "Esta empresa passa a emitir NFS-e com o certificado do escritório." : "Esta empresa volta a emitir NFS-e com o próprio certificado."; carregar(); }
+    catch(e){ $("pr-msg").textContent = e.message; carregar(); }
   };
   $("c-esquecer").onclick = async () => {
     try { await api("/api/certificado/esquecer", {}); $("c-msg").textContent = "Senha esquecida. Na próxima vez ela será pedida."; carregar(); }
@@ -1187,7 +1225,7 @@ a{color:var(--accent)}
     let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
     $("k-emp").replaceChildren(...r.clientes.map(x => el("tr",{},
       el("td",{}, x.nome, x.razao && x.razao!==x.nome ? el("div",{class:"hint"}, x.razao) : null), el("td",{class:"val"}, fmtCnpj(x.cnpj) || "—"),
-      el("td",{}, x.aberto ? "aberto" : x.certificado ? "fechado" : "não enviado"), el("td",{}, x.emiteTodoMes ? "sim" : "não"),
+      el("td",{}, (x.aberto ? "aberto" : x.certificado ? "fechado" : "não enviado") + (x.nfseProcurador ? " · NFS-e por procuração" : "")), el("td",{}, x.emiteTodoMes ? "sim" : "não"),
       el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));
     await carregarTomadores();
     $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),

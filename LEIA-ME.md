@@ -42,6 +42,17 @@ A pasta `dados` não é tocada. Dá para atualizar mesmo com o EmiteJá aberto e
 5. **Numeração:** se a empresa já emitiu notas por outro sistema, continue a partir do próximo número.
 6. Clique em **Testar conexão com a SEFAZ**. A resposta deve ser "107 Serviço em Operação".
 
+## NFS-e com procuração (certificado do escritório)
+
+Para emitir a NFS-e de uma empresa-cliente com o certificado A1 do escritório, sem o certificado dela:
+
+1. **A empresa autoriza o escritório (uma vez):** em servicos.receitafederal.gov.br > Controle de Acesso > Minhas Autorizações de Acesso > **Nova Autorização**, informa o CNPJ (ou CPF) do escritório, a validade e marca o serviço **NFS-e**. O escritório confirma na aba **Recebidas**.
+2. **No EmiteJá:** em Configuração, no quadro "NFS-e com procuração", abra o .pfx do escritório (uma vez para todas as empresas) e, em cada empresa, escolha "o certificado do escritório (procuração)".
+
+A nota continua saindo no CNPJ da empresa. Se a procuração não existir ou estiver vencida, o Emissor Nacional recusa com **E0718** ("Assinatura deve ser do emitente da DPS").
+
+A **NF-e (produto) não aceita procuração**: a SEFAZ exige que a nota seja assinada com um certificado da própria empresa (mesma raiz de CNPJ; senão, rejeição 213).
+
 ## Teste antes de valer
 
 Com **Homologação (teste)** selecionado no topo:

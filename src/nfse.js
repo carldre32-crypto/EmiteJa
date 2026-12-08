@@ -117,9 +117,10 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm, versao };
 }
 
-export function montarCancelamento({ tpAmb, cnpj, chave, cMotivo, xMotivo, versao = versaoPadrao(tpAmb) }) {
+export function montarCancelamento({ tpAmb, autor, cnpj, chave, cMotivo, xMotivo, versao = versaoPadrao(tpAmb) }) {
+  const doc = docId(autor || cnpj);
   return `<pedRegEvento xmlns="${NS}" versao="${VERSOES.includes(versao) ? versao : versaoPadrao(tpAmb)}"><infPedReg Id="PRE${chave}101101"><tpAmb>${tpAmb}</tpAmb>` +
-    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento><CNPJAutor>${docId(cnpj)}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
+    `<verAplic>EmiteJa1.0</verAplic><dhEvento>${agoraBelem().iso}</dhEvento>${doc.length === 11 ? `<CPFAutor>${doc}</CPFAutor>` : `<CNPJAutor>${doc}</CNPJAutor>`}<chNFSe>${chave}</chNFSe>` +
     `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${Number(cMotivo || 1)}</cMotivo><xMotivo>${txt(xMotivo, 255)}</xMotivo></e101101></infPedReg></pedRegEvento>`;
 }
 
