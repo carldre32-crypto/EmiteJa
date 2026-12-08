@@ -12,6 +12,15 @@ O EmiteJá emite **NFS-e** (serviço) pelo Emissor Nacional e **NF-e** (produto)
 
 Dica: clique com o botão direito em EmiteJa.exe e escolha **Enviar para → Área de trabalho (criar atalho)**.
 
+## Atualizar para uma versão nova
+
+Na pasta do EmiteJá (ao lado do EmiteJa.exe) fica o **atualizar.bat**. Para atualizar:
+
+1. Baixe o zip novo (EmiteJa-windows….zip). Não precisa extrair.
+2. Dê dois cliques em **atualizar.bat** e responda **S**. Ele pega o zip mais novo da pasta Downloads (ou o zip que você arrastar para cima dele), troca o EmiteJa.exe e guarda o antigo como **EmiteJa-anterior.exe**.
+
+A pasta `dados` (empresas, certificados, senhas lembradas e notas) não é tocada. Quem estiver com o EmiteJá aberto precisa fechar e abrir de novo. Se o Windows não deixar trocar o arquivo, feche o EmiteJá em todos os computadores e rode de novo. Para voltar à versão anterior, apague o EmiteJa.exe e renomeie o EmiteJa-anterior.exe para EmiteJa.exe.
+
 ## Primeira vez: aba Configuração
 
 1. **Certificado A1:** escolha o arquivo .pfx, digite a senha e clique em **Abrir certificado**. Nas próximas vezes, basta digitar a senha, que nunca fica gravada.
