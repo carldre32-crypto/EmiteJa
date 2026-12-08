@@ -108,14 +108,15 @@ function pisCofinsXml(grupo, cst, aliq, vProd) {
 /**
  * Regime de apuração do IBS/CBS da ME/EPP do Simples na data (AAAA-MM ou AAAA-MM-DD), como no campo regApIBSCBSSN da DPS:
  * 1 = IBS e CBS no Simples ("Simples puro", só destacados); 2 = CBS no Simples e IBS no regime regular; 3 = os dois no regime regular.
- * A opção é semestral (LC 123/2006, art. 13, §§ 9º e 10) e só vale a partir de 2027. Fora do Simples ME/EPP devolve null.
+ * A opção é semestral (LC 123/2006, art. 13, §§ 9º e 10) e, pela lei, vale a partir de 2027; aqui vale desde regIbsCbsDesde
+ * (vazio = sempre), para a Karla poder testar com notas de 2026. Fora do Simples ME/EPP devolve null.
  */
 export function regimeIbsCbs(emp, data) {
   const crt = Number(emp.crt || 1);
   if (crt !== 1 && crt !== 2) return null;
-  const mes = String(data || "").slice(0, 7), desde = String(emp.regIbsCbsDesde || "2027-01").slice(0, 7);
+  const mes = String(data || "").slice(0, 7), desde = String(emp.regIbsCbsDesde || "").slice(0, 7);
   const r = Number(emp.regIbsCbs || 1);
-  return mes >= "2027-01" && mes >= desde && [2, 3].includes(r) ? r : 1;
+  return mes >= desde && [2, 3].includes(r) ? r : 1;
 }
 
 export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) {

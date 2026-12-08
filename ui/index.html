@@ -496,7 +496,7 @@ a{color:var(--accent)}
           <option value="1">Simples puro: IBS e CBS dentro do DAS, só destacados na nota</option>
           <option value="3">Regime regular: IBS e CBS fora do DAS, crédito integral para o cliente</option>
           <option value="2">Híbrido: CBS dentro do DAS e IBS no regime regular</option></select></label>
-        <label><b>Vale a partir de</b><input id="e-regIbsCbsDesde" type="month" min="2027-01" placeholder="2027-01"><span class="hint">Janeiro ou julho.</span></label>
+        <label><b>Vale a partir de</b><input id="e-regIbsCbsDesde" type="month" min="2026-01" placeholder="2026-01"><span class="hint">Janeiro ou julho. Vazio: vale para todas as notas. Em 2026 serve para testar: pela lei a opção vale a partir de 2027.</span></label>
         <label><b>Parte do DAS que é CBS/IBS (% do DAS)</b><input id="e-pDasIbsCbs" class="num" placeholder="ex.: 15,6"><span class="hint">Pela repartição do anexo. Ex.: Anexo III, 1ª faixa: PIS 2,78% + COFINS 12,82% = 15,6% do DAS (viram CBS em 2027).</span></label>
       </div>
       <span class="hint" id="e-rtc-hint"></span>
@@ -803,8 +803,8 @@ a{color:var(--accent)}
   // Regime do IBS/CBS da ME/EPP na competência (igual ao regApIBSCBSSN da DPS): 1 Simples puro, 2 híbrido, 3 regular.
   function regimeIbs(emp, mes){
     const crt = Number(emp.crt||1); if(crt!==1 && crt!==2) return null;
-    const desde = String(emp.regIbsCbsDesde || "2027-01").slice(0,7), r = Number(emp.regIbsCbs||1);
-    return String(mes).slice(0,7) >= "2027-01" && String(mes).slice(0,7) >= desde && [2,3].includes(r) ? r : 1;
+    const desde = String(emp.regIbsCbsDesde || "").slice(0,7), r = Number(emp.regIbsCbs||1);
+    return String(mes).slice(0,7) >= desde && [2,3].includes(r) ? r : 1;
   }
   const NOME_REG = { 1: "Simples puro (IBS e CBS dentro do DAS)", 2: "Simples híbrido (CBS no DAS, IBS por fora)", 3: "Simples no regime regular (IBS e CBS por fora do DAS)" };
   // Trechos da lei (PDF grifado) usados aqui: carregados uma vez do servidor.
@@ -818,7 +818,7 @@ a{color:var(--accent)}
     if(crt===4) h.replaceChildren("MEI fica sempre no Simples: não destaca IBS/CBS e, na prática, o cliente não tem crédito.");
     else if(crt===3) h.replaceChildren("Regime normal: IBS e CBS sempre no regime regular, por fora do preço, com crédito integral para o cliente. ", linkTrecho("regime-regular", "LC 214/2025, art. 41"));
     else h.replaceChildren("A escolha vale por semestre (janeiro e julho), é feita em setembro e em março e não pode ser desfeita dentro do semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, §§ 9º e 10"),
-      ". No Simples puro o cliente só aproveita como crédito o IBS/CBS destacado, que é a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, § 3º"), ". Até 2026 nada muda: o regime só conta a partir de 2027.");
+      ". No Simples puro o cliente só aproveita como crédito o IBS/CBS destacado, que é a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, § 3º"), ". Pela lei a opção vale a partir de 2027; em notas de 2026 o EmiteJá já aplica o regime escolhido, para teste.");
   }
   $("e-crt").addEventListener("change", rtcVer);
 
@@ -852,7 +852,7 @@ a{color:var(--accent)}
     const ret = tipo==="s" && Number($("s-ret").value)===2;
     const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();
     const ano = Number(comp.slice(0,4));
-    const reg = ano>=2027 ? regimeIbs(emp, comp) : null;
+    const reg = regimeIbs(emp, comp);
     const parteDas = Math.min(100, Math.max(0, pnum(emp.pDasIbsCbs) || 0));
     if(crt===4) notas.push("MEI paga o DAS-MEI fixo por mês: esta nota não aumenta o imposto.");
     else if(crt===1 || crt===2){
@@ -874,7 +874,8 @@ a{color:var(--accent)}
     let reducao = null;
     const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);
     buscarFundamento(cct);
-    if(tipo==="s" && cst.length===3){
+    const regular = (ano>=2027 && crt===3) || reg===2 || reg===3;
+    if(tipo==="s" && cst.length===3 && !regular){
       const red = cst==="200" ? REDUCOES[cct] : null;
       if(ano===2026){
         const f = red ? 1 - red.pct/100 : 1;
@@ -885,7 +886,7 @@ a{color:var(--accent)}
       if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
     }
     // A partir de 2027: IBS/CBS por fora do preço no regime regular (empresa normal ou Simples que optou), NFS-e e NF-e.
-    if(ano>=2027 && (crt===3 || reg===2 || reg===3)){
+    if(regular){
       const red = cst==="200" ? REDUCOES[cct] : null, f = red ? 1 - red.pct/100 : 1, A = aliqAno(ano);
       const obs = "Por fora: soma ao preço e vira crédito integral do cliente regular.";
       if(reg!==2) add(`CBS ${fmtP(A.cbs*f)}`, r2(valor*A.cbs*f/100), obs);
@@ -893,6 +894,7 @@ a{color:var(--accent)}
       if(red) reducao = { ...red, v: r2(valor*((reg!==2 ? A.cbs : 0) + A.ibs)*(1-f)/100) };
       if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem alíquota reduzida: confira o percentual com o contador.`);
       notas.push(`Alíquotas de ${ano}: ${A.fonte}.`);
+      if(ano<2027) notas.push("Teste: em 2026 a CBS/IBS não é paga e a opção do Simples pelo regime regular só vale de verdade a partir de 2027. Os valores simulam o regime escolhido.");
       if(crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS.");
     }
     return { L, notas, total: r2(total), pct: total/valor*100, reducao };
@@ -964,7 +966,7 @@ a{color:var(--accent)}
     if(o.reg==="mei"){
       rb = fb = o.P + isV;
       linha("IBS/CBS", 0, "MEI não destaca IBS/CBS; o DAS-MEI é fixo por mês. O cliente não tem crédito.");
-    } else if(o.reg==="sn1" || (!pos && o.reg!=="normal")){
+    } else if(o.reg==="sn1"){
       // Simples puro (ou Simples antes de 2027): DAS por dentro; IBS/CBS destacados fazem parte do DAS.
       const das = (o.das||0)/100;
       rb = fb = (o.P + isV) / (1 - das); pagoEmp = fb * das;
@@ -972,7 +974,7 @@ a{color:var(--accent)}
       if(pos){ credito = pagoEmp * (o.dasp||0)/100;
         linha("CBS/IBS destacados (parte do DAS)", o.dasp>0 ? credito : NaN, o.dasp>0 ? "Já estão no DAS; é o único crédito do cliente regular." : "Informe a “Parte do DAS que é CBS/IBS” para ver o crédito do cliente.", "info"); }
       else linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: só aparecem na nota, não são pagos.", "info");
-    } else if(!pos){
+    } else if(!pos && o.reg==="normal"){
       // 2026, regime normal: tudo por dentro (como hoje). CBS/IBS de teste não mudam o preço.
       const pc = (o.pc||0)/100;
       rb = fb = (o.P + isV) / (1 - d - pc*(1-d));
@@ -998,6 +1000,7 @@ a{color:var(--accent)}
       if(o.reg!=="sn2") linha(`CBS ${fmtP(o.cbs*fr)} (por fora)`, cbs, o.reg==="normal" ? `Sobre ${brl(baseIva)}: ${nomeD} fica fora da base.` : `Sobre ${brl(baseIva)}, o preço com o DAS (simplificado: o DAS mistura ISS/ICMS com IRPJ, CSLL e CPP).`);
       linha(`IBS ${fmtP(o.ibs*fr)} (por fora)`, ibs);
       credito = cbs + ibs + (o.reg==="sn2" ? dentroV * (o.dasp||0)/100 : 0); pagoEmp = dentroV + cbs + ibs;
+      if(!pos) linha("Teste de 2026", NaN, "Em 2026 a CBS/IBS não é paga e a opção do Simples pelo regime regular só vale a partir de 2027: aqui é simulação.", "info");
     }
     linha("Preço de venda (receita bruta, sem CBS/IBS por fora)", rb, "", "sub");
     linha("Valor total da nota (o cliente paga)", fb, "", "tot");
@@ -1030,7 +1033,7 @@ a{color:var(--accent)}
     if(aliqAno(o.ano).est) kids.push(el("span",{class:"hint"}, "Alíquotas estimadas: confira quando forem publicadas."));
     res.replaceChildren(...kids);
     // Comparação para a escolha semestral do Simples: puro x regular, com o mesmo preço sem impostos.
-    if(sn && o.ano >= 2027){
+    if(sn){
       const a = cenario({ ...o, reg: "sn1" }), b = cenario({ ...o, reg: "sn3" });
       const tb = el("table",{}, el("tr",{}, el("td",{}), el("td",{class:"v"}, el("b",{},"Simples puro")), el("td",{class:"v"}, el("b",{},"Regime regular"))));
       for(const [rot, k, obs] of [["Valor da nota", "fb"], ["Imposto pago pela empresa", "pagoEmp", "DAS e, no regular, CBS/IBS por fora (antes dos créditos das compras)."], ["Crédito do cliente regular", "credito"], ["Custo líquido para o cliente regular", "liquido", "Quanto menor, mais competitivo para clientes empresas."], ["Custo para consumidor final ou MEI", "fb"]])
