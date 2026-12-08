@@ -240,8 +240,8 @@ export function criarStore(base) {
     empresas() {
       return lista().map((id) => {
         const l = lojaEmpresa(path.join(EMPRESAS, id));
-        const e = l.config().empresa;
-        return { id, nome: e.fantasia || e.razao || "Empresa sem nome", razao: e.razao || "", cnpj: e.cnpj || "", certificado: fs.existsSync(l.pfxPath), emiteTodoMes: e.emiteTodoMes === true };
+        const c = l.config(), e = c.empresa;
+        return { id, nfseProcurador: c.nfse?.certificado === "procurador", nome: e.fantasia || e.razao || "Empresa sem nome", razao: e.razao || "", cnpj: e.cnpj || "", certificado: fs.existsSync(l.pfxPath), emiteTodoMes: e.emiteTodoMes === true };
       });
     },
     usar(id) {

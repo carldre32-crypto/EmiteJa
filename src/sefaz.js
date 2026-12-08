@@ -57,6 +57,7 @@ export function abrirCertificado(pfxBuffer, senha) {
     certB64: forge.util.encode64(forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes()),
     titular: cn,
     cnpj,
+    cpf: cnpj ? "" : (cn.match(/:(\d{11})$/) || [])[1] || "",
     validade: cert.validity.notAfter,
   };
 }
