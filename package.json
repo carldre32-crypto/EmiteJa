@@ -5,8 +5,8 @@
   "type": "module",
   "description": "EmiteJá: emissor de NF-e direto na SEFAZ, rodando no computador",
   "scripts": {
-    "start": "node dist/emiteja.cjs",
-    "build": "esbuild src/server.js --bundle --platform=node --format=cjs --target=node22 --loader:.html=text --loader:.pem=text --loader:.png=dataurl --loader:.csv=text --loader:.pdf=binary --outfile=dist/emiteja.cjs"
+    "start": "node programa/emiteja.cjs",
+    "build": "esbuild src/server.js --bundle --platform=node --format=cjs --target=node22 --loader:.html=text --loader:.pem=text --loader:.png=dataurl --loader:.csv=text --loader:.pdf=binary --outfile=programa/emiteja.cjs"
   },
   "dependencies": {
     "node-forge": "1.3.1",

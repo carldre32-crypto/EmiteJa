@@ -18,7 +18,7 @@ Baixe o **EmiteJa-windows.zip** em [Releases](../../releases), extraia e abra o 
 
 ```
 npm install
-npm run build   # gera dist/emiteja.cjs
+npm run build   # gera programa/emiteja.cjs (fica no repositório: rode e commite a cada mudança no src)
 npm start       # abre o EmiteJá a partir do código
 ```
 
