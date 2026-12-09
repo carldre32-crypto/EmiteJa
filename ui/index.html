@@ -1093,11 +1093,44 @@ a{color:var(--accent)}
       el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`)),
       r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
       r.mensagem ? el("span",{}, r.mensagem) : null,
+      r.avisoEnvio ? el("span",{class:"hint aviso"}, r.avisoEnvio) : null,
+      (r.tentativas||[]).length > 1 ? el("span",{class:"hint"}, `${r.tentativas.length} tentativas de envio registradas: ` + r.tentativas.map(t => `${t.n}) ${t.resultado}${t.retirado ? " sem " + t.retirado : ""}${t.erros && t.erros[0] ? " · " + t.erros[0].slice(0,80) : ""}`).join("; ")) : null,
       r.tpAmb ? el("span",{class:"hint"}, "Enviada para: " + (r.tipo==="nfse"
         ? (r.tpAmb===1 ? "Emissor Nacional, PRODUÇÃO (nota real) · sefin.nfse.gov.br" : "Emissor Nacional, Produção Restrita (teste, sem valor fiscal) · sefin.producaorestrita.nfse.gov.br")
         : (r.tpAmb===1 ? "SEFAZ, PRODUÇÃO (nota real)" : "SEFAZ, homologação (teste, sem valor fiscal)"))) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
       r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)"), botaoConsultaPublica(r)) : null));
+    const p = r.confirmacao;
+    if(r.tipo==="nfse" && r.status==="rejeitada" && p && !p.usadoEm && !p.canceladoEm) alvo.append(cartaoE0314(alvo, r));
+  }
+  // E0314 em produção: o Emissor Nacional recusou o código municipal. A nota só é reenviada sem ele com esta
+  // confirmação, que vale uma vez, para esta nota e estes dados (o servidor confere tudo de novo).
+  function cartaoE0314(alvo, r){
+    const p = r.confirmacao;
+    const chk = el("input",{type:"checkbox"});
+    const ir = el("button",{type:"button",class:"btn primary prod",disabled:true}, `Reenviar SEM o código municipal ${p.cTribMun}`);
+    const parar = el("button",{type:"button",class:"btn"}, "Cancelar a emissão");
+    const msg = el("div",{});
+    chk.onchange = () => { ir.disabled = !chk.checked; };
+    const travar = () => { ir.disabled = true; parar.disabled = true; chk.disabled = true; };
+    ir.onclick = async () => {
+      travar(); ir.textContent = "Enviando ao Emissor Nacional…";
+      try { const novo = await api("/api/nfse/confirmacao", { acao:"usar", id:p.id, empresa: estado.ativa, tpAmb: r.tpAmb, confirmarProducao: r.tpAmb===1 }); mostrarEm(alvo, novo); carregar(); }
+      catch(e){ ir.textContent = "Não reenviada"; msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    parar.onclick = async () => {
+      travar();
+      try { await api("/api/nfse/confirmacao", { acao:"cancelar", id:p.id, empresa: estado.ativa }); msg.replaceChildren(el("div",{class:"result err"}, "Emissão interrompida. A tentativa e a recusa ficaram guardadas no histórico da nota.")); carregar(); }
+      catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    return el("div",{class:"confirm isprod"},
+      el("strong",{}, `O Emissor Nacional recusou o código municipal ${p.cTribMun} (${p.codigo})`),
+      p.mensagem ? el("span",{class:"hint"}, p.mensagem) : null,
+      el("span",{}, "A nota não foi emitida. Se você confirmar, uma nova tentativa será feita sem o código de tributação municipal."),
+      el("span",{class:"hint"}, p.consequencias),
+      el("span",{class:"hint"}, "Esta confirmação vale só para esta nota, com estes dados, até " + new Date(p.validoAte).toLocaleTimeString("pt-BR") + ". Se mudar algo, emita de novo."),
+      el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Entendi as consequências e quero emitir sem o código municipal."),
+      el("div",{class:"row"}, ir, parar), msg);
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
 
@@ -1387,7 +1420,7 @@ a{color:var(--accent)}
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.avisoEnvio ? el("div",{class:"hint aviso"}, r.avisoEnvio) : null, r.confirmacao && r.confirmacao.canceladoEm ? el("div",{class:"hint"}, "Emissão interrompida pelo usuário após a recusa do código municipal.") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }

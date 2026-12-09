@@ -80,6 +80,20 @@ function lojaEmpresa(pasta) {
         gravar(INDICE, l);
       });
     },
+    // Pedido de confirmação (E0314 em produção): marca como usado ou cancelado sob a trava, uma única vez.
+    // validar(nota, pedido) lança erro se o pedido não puder ser usado; duas chamadas ao mesmo tempo: só a primeira passa.
+    decidirConfirmacao(id, decisao, validar = () => {}, extra = {}) {
+      return comTravaArquivo(pasta, () => {
+        const l = this.notas(); const n = l.find((x) => x.confirmacao && x.confirmacao.id === id);
+        validar(n, n && n.confirmacao);
+        const q = quem();
+        const marca = decisao === "usar" ? { usadoEm: new Date().toISOString(), usadoPor: `${q.usuario} em ${q.computador}` } : { canceladoEm: new Date().toISOString(), canceladoPor: `${q.usuario} em ${q.computador}` };
+        n.confirmacao = { ...n.confirmacao, ...marca };
+        Object.assign(n, extra);
+        gravar(INDICE, l);
+        return { ...n };
+      });
+    },
     // Tomadores (clientes da empresa emitente), guardados a cada nota autorizada ou cadastrados à mão.
     tomadores() { return ler(path.join(pasta, "tomadores.json"), []); },
     salvarTomador(t) {
@@ -282,7 +296,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "tomadores", "salvarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "decidirConfirmacao", "tomadores", "salvarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }

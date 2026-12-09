@@ -24,6 +24,7 @@ import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
 import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
+import * as envio from "./envio.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -321,6 +322,21 @@ async function emitirNFSe(b) {
   const cfg = store.config();
   const emp = cfg.empresa;
   if (!procuracao && cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
+  // Reenvio sem o código municipal depois de E0314 em produção: só com o pedido de confirmação daquela nota,
+  // ainda não usado, dentro do prazo e com os mesmos dados (a impressão digital da DPS é recalculada aqui).
+  let confirmada = null;
+  if (b.confirmacao) {
+    const id = String(b.confirmacao.id || "");
+    const orig = store.notas().find((n) => n.confirmacao && n.confirmacao.id === id);
+    if (!orig) throw usuario("Não há confirmação pendente com esse identificador. Emita de novo.");
+    if (orig.tpAmb !== tpAmb) throw usuario("A confirmação é de outro ambiente.");
+    const ped = orig.confirmacao;
+    const hash = envio.hashConteudoDps(emp, orig.dados, { tpAmb, ...ped.opc, subst: ped.subst || null });
+    const usado = store.decidirConfirmacao(id, "usar", (n, p) => envio.validarConfirmacao(p, { id, hash }));
+    registro.operacao("confirmar envio sem código municipal", { ...resumo(orig), confirmacao: id });
+    confirmada = { orig: usado, ped };
+    b = { ...b, dados: orig.dados, substituir: ped.substituir || undefined };
+  }
   // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
   let subst = null, original = null;
   if (b.substituir) {
@@ -332,12 +348,13 @@ async function emitirNFSe(b) {
   }
   let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst,
     versao: nfse.VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb) };
+  if (confirmada) opc = { ...opc, ...confirmada.ped.opc, subst, semCTribMun: true, confirmacao: confirmada.ped.id };
   nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   // O número da DPS é automático: o próximo livre. Se o Emissor Nacional disser que ele já existe (E0014, DPS feita
   // no portal ou em outro sistema), anota como usado, pula para o seguinte e reenvia sozinho.
   const pulados = [];
   for (let tent = 0; ; tent++) {
-    const fim = await emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc });
+    const fim = await emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada });
     if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); opc = fim.opc; continue; }
     const reg = fim.reg ?? fim;
     if (pulados.length) avisarPulados(reg, pulados);
@@ -345,48 +362,48 @@ async function emitirNFSe(b) {
   }
 }
 
-async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc }) {
+async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada }) {
   let dps;
   const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
-      dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}) };
+      dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
+      ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, em: confirmada.orig.confirmacao.usadoEm, por: confirmada.orig.confirmacao.usadoPor } } : {}) };
   });
   const { serie, numero } = reg;
-  let r;
-  try {
-    r = await nfse.emitir(tpAmb, dps.xml, cert);
-    // Recusas que o próprio EmiteJá sabe corrigir: reenvia (no máximo 2 vezes) e guarda o que funcionou.
-    // - E1235 citando TVerNFSe: o ambiente mudou a versão do esquema (1.01 <-> 1.02, Release 3 da NT 009); usa a outra.
-    // - E1235 citando indDest: o governo mudou onde vai o indDest (leiautes de 20/10 e 24/11/2026); usa o outro.
-    // - E0120: a inscrição municipal não pode ir porque o CNC NFS-e do município não tem os dados da empresa.
-    // - E0314: o código de tributação municipal (opcional) não está cadastrado para o município (comum na Produção Restrita); vai sem ele.
-    for (let t = 0; t < 4 && !r.autorizada; t++) {
-      if (nfse.erroDeVersao(r.erros) && !opc.versaoTrocada) opc = { ...opc, versao: nfse.outraVersao(opc.versao), versaoTrocada: true };
-      else if (nfse.erroDeLeiaute(r.erros)) opc = { ...opc, leiaute: nfse.LEIAUTES.find((l) => l !== opc.leiaute) };
-      else if (r.erros.some((m) => /E0120/.test(m)) && !opc.semIm && dig(emp.im)) opc = { ...opc, semIm: true };
-      else if (r.erros.some((m) => /E0314/.test(m)) && !opc.semCTribMun && dig(b.dados.cTribMun || emp.cTribMun)) opc = { ...opc, semCTribMun: true };
-      else if (nfse.erroDePisCofins(r.erros) && !opc.semPisCofins) opc = { ...opc, semPisCofins: true };
-      else break;
-      dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
-      r = await nfse.emitir(tpAmb, dps.xml, cert);
-    }
-    if (!r.autorizada && numeroDpsUsado(r.erros)) {
-      store.salvarXml(reg, "dps", r.assinado);
-      return { pular: true, opc, reg: pularNumero(reg, r.erros.join(" | ")) };
-    }
-    store.atualizarConfig((c2) => {
-      if (!nfse.erroDeLeiaute(r.erros || [])) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: opc.leiaute };
-      if (!nfse.erroDeVersao(r.erros || [])) c2.nfse.versao = { ...(c2.nfse.versao || {}), [tpAmb]: opc.versao };
-      if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
-    });
-  } catch (e) {
-    registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", erro: e.message, naoEnviado: !!e.naoEnviado });
+  // Cada tentativa grava o XML assinado num arquivo novo (o nome leva a hora da reserva e o número da tentativa);
+  // o store nunca regrava um arquivo já gravado.
+  const marca = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+  const guardar = (n, xml) => path.basename(store.salvarXml(reg, `dps-tentativa-${marca}-${n}`, xml));
+  // Recusas que o próprio EmiteJá sabe corrigir (E1235 de versão ou de leiaute, E0120, E0314 no ambiente de teste,
+  // PIS/COFINS): reenvia e registra o campo retirado e o motivo. E0314 em produção: para e pede confirmação.
+  const res = await envio.enviarComTentativas({
+    opc, tpAmb, emp, dados: b.dados, guardar,
+    montar: (o) => (dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...o })),
+    enviar: (xml) => nfse.emitir(tpAmb, xml, cert),
+  });
+  opc = res.opc;
+  reg.tentativas = [...(reg.tentativas || []), ...res.tentativas];
+  const avisos = envio.avisosDeEnvio(reg.tentativas, tpAmb, dig(b.dados.cTribMun || emp.cTribMun));
+  reg.avisoEnvio = avisos.length ? avisos.join(" ") : undefined;
+  if (res.erro) {
+    const e = res.erro;
+    registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", erro: e.message, naoEnviado: !!e.naoEnviado, tentativas: reg.tentativas.length });
     if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", enviandoDesde: undefined, motivo: `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); anotarResultado("emitir", reg); return reg; }
     reg.enviandoDesde = undefined; store.salvarNota(reg); anotarResultado("emitir", reg);
     return { ...reg, mensagem: `Não tive resposta do Emissor Nacional (${e.message}). A nota pode ter sido gerada: use "Consultar" em Notas emitidas.` };
   }
+  const r = res.r;
+  if (!r.autorizada && numeroDpsUsado(r.erros)) {
+    store.salvarXml(reg, "dps", r.assinado);
+    return { pular: true, opc, reg: pularNumero(reg, r.erros.join(" | ")) };
+  }
+  store.atualizarConfig((c2) => {
+    if (!nfse.erroDeLeiaute(r.erros || [])) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: opc.leiaute };
+    if (!nfse.erroDeVersao(r.erros || [])) c2.nfse.versao = { ...(c2.nfse.versao || {}), [tpAmb]: opc.versao };
+    if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
+  });
   reg.enviandoDesde = undefined;
   store.salvarXml(reg, "dps", r.assinado);
   if (r.autorizada) {
@@ -405,11 +422,29 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
     if (procuracao && r.erros.some((m) => /E0718/.test(m))) reg.motivo += " | " + DICA_PROCURACAO;
+    if (res.parar) {
+      // E0314 em produção: a nota não é reenviada sem o código municipal sem a confirmação do usuário.
+      reg.confirmacao = envio.pedirConfirmacao({ hash: envio.hashConteudoDps(emp, b.dados, { tpAmb, ...opc }), opc, cTribMun: res.parar.cTribMun, codigo: res.parar.codigo, mensagem: res.parar.mensagem });
+      if (subst) Object.assign(reg.confirmacao, { subst, substituir: b.substituir });
+      reg.motivo += ` | O Emissor Nacional recusou o código municipal ${res.parar.cTribMun}. A nota NÃO foi reenviada: confirme o envio sem o código ou cancele.`;
+    }
     if (!r.status || r.status >= 500) registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", http: r.status, erro: reg.motivo.slice(0, 500) });
   }
   store.salvarNota(reg);
   anotarResultado("emitir", reg);
   return reg;
+}
+
+// Cancelamento do pedido de confirmação do E0314: a emissão para aqui e o histórico fica guardado.
+function cancelarConfirmacao(b) {
+  const id = String(b.id || "");
+  const n = store.decidirConfirmacao(id, "cancelar", (nota, p) => {
+    if (!nota || !p) throw usuario("Não há confirmação pendente com esse identificador.");
+    if (p.usadoEm) throw usuario("Esta confirmação já foi usada; o reenvio já aconteceu.");
+    if (p.canceladoEm) throw usuario("Esta emissão já foi interrompida.");
+  }, { motivoCancelamento: "Emissão interrompida pelo usuário depois da recusa do código municipal (E0314)." });
+  registro.operacao("cancelar envio sem código municipal", { ...resumo(n), confirmacao: id });
+  return n;
 }
 
 async function consultarNFSe(reg) {
@@ -799,7 +834,7 @@ const server = http.createServer(async (req, res) => {
       const b = await corpo(req);
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
       const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/usuarios": "administrador",
-        "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
+        "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
         "/api/nfse/certificado": "administrador" };
@@ -920,6 +955,7 @@ const server = http.createServer(async (req, res) => {
         }
         case "/api/nfe/emitir": return json(res, 200, await comTrava(() => emitirNFe(b)));
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
+        case "/api/nfse/confirmacao": return json(res, 200, b.acao === "cancelar" ? cancelarConfirmacao(b) : await comTrava(() => emitirNFSe({ ...b, confirmacao: { id: b.id } })));
         case "/api/nfe/consultar": return json(res, 200, await comTrava(() => comRegistro("consultar", b, consultarNFe)));
         case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => comRegistro("cancelar", b, cancelarNFe)));
         case "/api/tomadores/salvar": {

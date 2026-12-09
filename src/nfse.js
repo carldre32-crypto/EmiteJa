@@ -171,7 +171,9 @@ export function errosSefin(j, texto) {
 
 export async function emitir(tpAmb, dpsXml, cert) {
   const assinado = comDeclaracao(assinar(dpsXml, "infDPS", cert, "sha256"));
-  const r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert);
+  let r;
+  try { r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert); }
+  catch (e) { e.assinado = assinado; throw e; } // quem chama guarda o XML da tentativa mesmo sem resposta
   if ((r.status === 200 || r.status === 201) && r.json && r.json.chaveAcesso) {
     return { autorizada: true, chave: r.json.chaveAcesso, nfseXml: r.json.nfseXmlGZipB64 ? ungz64(r.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r.json.alertas || [] }), assinado };
   }
