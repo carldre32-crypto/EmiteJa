@@ -121,27 +121,90 @@ test("Falha numa tentativa de reenvio preserva o histórico das anteriores", asy
 });
 
 // ---------- confirmação ----------
-const hash = (dados = DADOS, emp = EMP) => envio.hashConteudoDps(emp, dados, { tpAmb: 1, ...OPC(1) });
+// Pedido como o servidor monta: a partir do XML da tentativa recusada e das opções usadas nela.
+const OPC_PROD = { ...OPC(1), semPisCofins: false };
+const xmlRecusado = (emp = EMP, dados = DADOS, opc = OPC_PROD, extra = {}) => montarDps(emp, dados, { tpAmb: 1, serie: 1, nDPS: 37, agora: new Date("2026-12-09T15:00:00Z"), ...opc, ...extra }).xml;
+const pedido = (agora = new Date(), opc = OPC_PROD) => envio.pedirConfirmacao({ xmlRecusado: xmlRecusado(EMP, DADOS, opc), opc, tpAmb: 1, cTribMun: "001", codigo: "E0314", mensagem: E0314, agora });
+const hashAgora = (p, emp = EMP, dados = DADOS, params = p.params) => envio.hashConteudoDps(emp, dados, params);
 
-test("Impressão digital: igual para os mesmos dados, diferente se dados ou empresa mudarem", () => {
-  assert.equal(hash(), hash());
-  assert.notEqual(hash(), hash({ ...DADOS, valor: 1622 }));
-  assert.notEqual(hash(), hash({ ...DADOS, cTribMun: "002" }));
-  assert.notEqual(hash(), hash({ ...DADOS, toma: { ...DADOS.toma, nome: "OUTRO" } }));
-  assert.notEqual(hash(), hash(DADOS, { ...EMP, fone: "9100000000" }));
+test("Pedido guarda todos os parâmetros da tentativa recusada", () => {
+  const p = pedido(new Date(), { ...OPC_PROD, leiaute: "20261020", semIm: true, semPisCofins: true });
+  assert.deepEqual(p.params, { tpAmb: 1, versao: "1.01", leiaute: "20261020", semIm: true, semPisCofins: true, subst: null, dCompet: "2026-12-08", serie: "1", nDPS: "37" });
+  assert.equal(hashAgora(p), p.hash);                         // remontada com os mesmos parâmetros: mesma impressão digital
 });
 
-test("Confirmação: só vale com o mesmo id, uma vez, no prazo e com os mesmos dados", () => {
-  const agora = new Date("2026-12-09T12:00:00Z");
-  const p = envio.pedirConfirmacao({ hash: hash(), opc: OPC(1), cTribMun: "001", codigo: "E0314", mensagem: E0314, agora });
-  assert.match(p.id, /^[0-9a-f-]{36}$/); assert.match(p.consequencias, /descrição nacional/);
-  assert.equal(envio.validarConfirmacao(p, { id: p.id, hash: hash(), agora }), true);
-  assert.throws(() => envio.validarConfirmacao(p, { id: "outro", hash: hash(), agora }), /Não há confirmação pendente/);
-  assert.throws(() => envio.validarConfirmacao(p, { id: p.id, hash: hash({ ...DADOS, valor: 1 }), agora }), /mudaram/);
-  assert.throws(() => envio.validarConfirmacao(p, { id: p.id, hash: hash(), agora: new Date(agora.getTime() + 31 * 60000) }), /venceu/);
-  assert.throws(() => envio.validarConfirmacao({ ...p, usadoEm: agora.toISOString() }, { id: p.id, hash: hash(), agora }), /já foi usada/);
-  assert.throws(() => envio.validarConfirmacao({ ...p, canceladoEm: agora.toISOString() }, { id: p.id, hash: hash(), agora }), /interrompida/);
-  assert.throws(() => envio.validarConfirmacao(undefined, { id: p.id, hash: hash(), agora }), /Não há confirmação/);
+test("Impressão digital ignora só número, série e data de emissão", () => {
+  const base = envio.hashDps(xmlRecusado());
+  assert.equal(envio.hashDps(xmlRecusado(EMP, DADOS, OPC_PROD, { nDPS: 99, serie: 7, agora: new Date("2027-01-02T10:00:00Z") })), base);
+  // competência vazia na nota: vale a que foi mandada na DPS recusada, guardada no pedido
+  const semComp = { ...DADOS, competencia: undefined };
+  const p = envio.pedirConfirmacao({ xmlRecusado: xmlRecusado(EMP, semComp), opc: OPC_PROD, tpAmb: 1, cTribMun: "001", codigo: "E0314", mensagem: E0314 });
+  assert.equal(p.params.dCompet, "2026-12-09");
+  assert.equal(hashAgora(p, EMP, semComp), p.hash);
+});
+
+const MUDANCAS = {
+  "versão": (p) => [EMP, DADOS, { ...p.params, versao: "1.02" }],
+  "leiaute": (p) => [EMP, DADOS, { ...p.params, leiaute: "20261020" }],
+  "inscrição municipal (número)": (p) => [{ ...EMP, im: "999999" }, DADOS, p.params],
+  "inscrição municipal (deixar de mandar)": (p) => [EMP, DADOS, { ...p.params, semIm: true }],
+  "prestador: telefone": (p) => [{ ...EMP, fone: "9100000000" }, DADOS, p.params],
+  "prestador: e-mail": (p) => [{ ...EMP, email: "outro@x.com" }, DADOS, p.params],
+  "prestador: regime": (p) => [{ ...EMP, regApTribSN: 2 }, DADOS, p.params],
+  "tomador: nome": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, nome: "OUTRO" } }, p.params],
+  "tomador: documento": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, doc: "11222333000181" } }, p.params],
+  "tomador: endereço": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, numero: "1" } }, p.params],
+  "serviço: valor": (p) => [EMP, { ...DADOS, valor: 1622 }, p.params],
+  "serviço: descrição": (p) => [EMP, { ...DADOS, descricao: "OUTRO SERVICO" }, p.params],
+  "serviço: código municipal": (p) => [EMP, { ...DADOS, cTribMun: "002" }, p.params],
+  "serviço: código nacional": (p) => [EMP, { ...DADOS, cTribNac: "171902" }, p.params],
+  "tributação: retenção do ISS": (p) => [EMP, { ...DADOS, retencao: 2, aliquota: 5 }, p.params],
+  "tributação: IBS/CBS": (p) => [EMP, { ...DADOS, ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "100301" } }, p.params],
+  "competência": (p) => [EMP, DADOS, { ...p.params, dCompet: "2027-01-01" }],
+  "opção de serialização: sem PIS/COFINS": (p) => [EMP, DADOS, { ...p.params, semPisCofins: true }],
+};
+for (const [nome, muda] of Object.entries(MUDANCAS)) {
+  test(`Confirmação invalidada se mudar ${nome}`, () => {
+    const p = pedido();
+    const h = envio.hashConteudoDps(...muda(p));
+    assert.notEqual(h, p.hash);
+    assert.throws(() => envio.reservarConfirmacao(p, { id: p.id, hash: h }), /mudaram/);
+  });
+}
+
+test("Ciclo de vida: pendente, reservada, transmissão iniciada, consumida; cancelada; expirada", () => {
+  const t0 = new Date("2026-12-09T12:00:00Z"), min = (m) => new Date(t0.getTime() + m * 60000);
+  let p = pedido(t0);
+  assert.equal(envio.estadoConfirmacao(p, t0), "pendente");
+  p = { ...p, ...envio.reservarConfirmacao(p, { id: p.id, hash: hashAgora(p), agora: t0 }) };
+  assert.equal(envio.estadoConfirmacao(p, min(1)), "reservada");
+  assert.throws(() => envio.reservarConfirmacao(p, { id: p.id, hash: hashAgora(p), agora: min(1) }), /sendo usada/); // duplo clique
+  // reserva de programa que fechou antes de transmitir: depois de 3 minutos volta a valer
+  assert.equal(envio.estadoConfirmacao(p, min(4)), "pendente");
+  // falha local antes da transmissão: a reserva é desfeita e pode confirmar de novo
+  const liberado = { ...p, ...envio.liberarConfirmacao("sem certificado", min(1)) };
+  assert.equal(envio.estadoConfirmacao(liberado, min(1)), "pendente");
+  assert.equal(liberado.ultimaFalhaLocal.motivo, "sem certificado");
+  const trans = { ...p, ...envio.iniciarTransmissao("DPSNOVA", min(1)) };
+  assert.equal(envio.estadoConfirmacao(trans, min(10)), "transmissao_iniciada");               // nunca volta sozinho
+  assert.throws(() => envio.reservarConfirmacao(trans, { id: p.id, hash: hashAgora(p), agora: min(10) }), /Não reenvie/);
+  assert.throws(() => envio.cancelarPedido(trans, { id: p.id, agora: min(10) }), /Não reenvie/);
+  const cons = { ...trans, ...envio.consumirConfirmacao({ status: "autorizada" }, min(2)) };
+  assert.equal(envio.estadoConfirmacao(cons, min(2)), "consumida");
+  assert.throws(() => envio.reservarConfirmacao(cons, { id: p.id, hash: hashAgora(p), agora: min(2) }), /já foi usada/);
+  const p2 = pedido(t0); const c2 = { ...p2, ...envio.cancelarPedido(p2, { id: p2.id, agora: t0 }) };
+  assert.equal(envio.estadoConfirmacao(c2, t0), "cancelada");
+  assert.throws(() => envio.reservarConfirmacao(c2, { id: p2.id, hash: hashAgora(p2), agora: t0 }), /interrompida/);
+  assert.equal(envio.estadoConfirmacao(p2, min(31)), "expirada");
+  assert.throws(() => envio.reservarConfirmacao(p2, { id: p2.id, hash: hashAgora(p2), agora: min(31) }), /venceu/);
+  assert.throws(() => envio.reservarConfirmacao(p2, { id: "outro", hash: hashAgora(p2), agora: t0 }), /Não há confirmação/);
+  assert.equal(envio.pedidoParaTela(p2, t0).estado, "pendente");
+});
+
+test("Reenvio confirmado não faz outras mudanças automáticas: qualquer recusa para", async () => {
+  const g = governo([{ autorizada: false, erros: ["E1235 · Falha no esquema: TVerNFSe 'versao'"] }, { autorizada: true }]);
+  const r = await envio.enviarComTentativas({ opc: { ...OPC(1), semCTribMun: true, confirmacao: "id" }, tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: cofre().guardar });
+  assert.equal(g.recebidos.length, 1); assert.equal(r.tentativas.length, 1); assert.equal(r.r.autorizada, false);
 });
 
 // ---------- gravação (pasta temporária, dados reais nunca são tocados) ----------
@@ -150,41 +213,45 @@ function lojaTemp() {
   return { base, store: criarStore(base) };
 }
 const notaComPedido = (store) => {
-  const p = envio.pedirConfirmacao({ hash: hash(), opc: OPC(1), cTribMun: "001", codigo: "E0314", mensagem: E0314 });
+  const p = pedido();
   store.salvarNota({ chave: "DPS1", tipo: "nfse", tpAmb: 1, serie: 1, numero: 10, status: "rejeitada", dados: DADOS, confirmacao: p });
   return p;
 };
 
-test("Duplo clique na confirmação: o segundo uso é recusado", () => {
+test("Duplo clique: a segunda reserva é recusada enquanto a primeira está em andamento", () => {
   const { store } = lojaTemp();
   const p = notaComPedido(store);
-  const validar = (n, ped) => envio.validarConfirmacao(ped, { id: p.id, hash: hash() });
-  const n = store.decidirConfirmacao(p.id, "usar", validar);
-  assert.ok(n.confirmacao.usadoEm); assert.match(n.confirmacao.usadoPor, / em /);
-  assert.throws(() => store.decidirConfirmacao(p.id, "usar", validar), /já foi usada/);
-  assert.ok(store.nota("DPS1").confirmacao.usadoEm); // decisão e momento gravados
+  const reservar = (n, ped) => envio.reservarConfirmacao(ped, { id: p.id, hash: hashAgora(p), por: "teste" });
+  const n = store.mudarConfirmacao(p.id, reservar);
+  assert.ok(n.confirmacao.reservadaEm); assert.equal(n.confirmacao.reservadaPor, "teste");
+  assert.throws(() => store.mudarConfirmacao(p.id, reservar), /sendo usada/);
+  store.mudarConfirmacao(p.id, () => envio.iniciarTransmissao("DPSNOVA"));
+  store.mudarConfirmacao(p.id, () => envio.consumirConfirmacao({ status: "autorizada" }));
+  const g = store.nota("DPS1").confirmacao;
+  assert.ok(g.reservadaEm && g.transmissaoIniciadaEm && g.consumidaEm); assert.equal(g.novaNota, "DPSNOVA"); // decisão e momentos gravados
+  assert.throws(() => store.mudarConfirmacao(p.id, reservar), /já foi usada/);
 });
 
 test("Cancelar interrompe: depois de cancelada, a confirmação não pode ser usada e o histórico fica", () => {
   const { store } = lojaTemp();
   const p = notaComPedido(store);
-  store.decidirConfirmacao(p.id, "cancelar", () => {}, { motivoCancelamento: "interrompida" });
+  store.mudarConfirmacao(p.id, (n, ped) => envio.cancelarPedido(ped, { id: p.id }), { motivoCancelamento: "interrompida" });
   const n = store.nota("DPS1");
   assert.ok(n.confirmacao.canceladoEm); assert.equal(n.motivoCancelamento, "interrompida"); assert.equal(n.status, "rejeitada"); assert.deepEqual(n.dados, DADOS);
-  assert.throws(() => store.decidirConfirmacao(p.id, "usar", (x, ped) => envio.validarConfirmacao(ped, { id: p.id, hash: hash() })), /interrompida/);
+  assert.throws(() => store.mudarConfirmacao(p.id, (x, ped) => envio.reservarConfirmacao(ped, { id: p.id, hash: hashAgora(p) })), /interrompida/);
 });
 
-test("Concorrência: dois processos confirmando ao mesmo tempo, só um consegue", async () => {
+test("Concorrência: três processos confirmando ao mesmo tempo, só um consegue", async () => {
   const { base, store } = lojaTemp();
   const p = notaComPedido(store);
   const filho = path.join(AQUI, "ajuda-confirmar.mjs");
   const roda = () => new Promise((ok) => {
-    const c = spawn(process.execPath, [filho, base, p.id, hash()], { stdio: ["ignore", "pipe", "pipe"] });
+    const c = spawn(process.execPath, [filho, base, p.id, hashAgora(p)], { stdio: ["ignore", "pipe", "pipe"] });
     let s = ""; c.stdout.on("data", (d) => (s += d)); c.on("close", () => ok(s.trim()));
   });
   const res = await Promise.all([roda(), roda(), roda()]);
   assert.equal(res.filter((x) => x === "ok").length, 1, res.join(" | "));
-  assert.equal(res.filter((x) => /já foi usada/.test(x)).length, 2, res.join(" | "));
+  assert.equal(res.filter((x) => /sendo usada/.test(x)).length, 2, res.join(" | "));
 });
 
 test("Tentativas gravadas não são regravadas e entram no manifesto com SHA-256", () => {

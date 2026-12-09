@@ -1101,12 +1101,19 @@ a{color:var(--accent)}
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
       r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)"), botaoConsultaPublica(r)) : null));
     const p = r.confirmacao;
-    if(r.tipo==="nfse" && r.status==="rejeitada" && p && !p.usadoEm && !p.canceladoEm) alvo.append(cartaoE0314(alvo, r));
+    if(r.tipo==="nfse" && r.status==="rejeitada" && p) alvo.append(cartaoE0314(alvo, r));
   }
   // E0314 em produção: o Emissor Nacional recusou o código municipal. A nota só é reenviada sem ele com esta
   // confirmação, que vale uma vez, para esta nota e estes dados (o servidor confere tudo de novo).
+  const ESTADO_PEDIDO = { reservada:"Esta confirmação está sendo usada agora (outro clique ou outro computador). Aguarde e consulte a nota.",
+    transmissao_iniciada:"A nota já foi enviada com esta confirmação e o resultado não chegou. Não reenvie: use \"Consultar\" em Notas emitidas.",
+    consumida:"Esta confirmação já foi usada.", cancelada:"Esta emissão foi interrompida pelo usuário. A tentativa e a recusa continuam guardadas.",
+    expirada:"A confirmação venceu (30 minutos). Para enviar sem o código municipal, emita a nota de novo." };
   function cartaoE0314(alvo, r){
     const p = r.confirmacao;
+    const cab = el("strong",{}, `O Emissor Nacional recusou o código municipal ${p.cTribMun} (${p.codigo})`);
+    const ident = el("span",{class:"hint mono","data-pedido":p.id,"data-valido-ate":p.validoAte}, `Pedido ${p.id.slice(0,8)} · válido até ${new Date(p.validoAte).toLocaleString("pt-BR")}`);
+    if(p.estado && p.estado !== "pendente") return el("div",{class:"confirm","data-estado":p.estado}, cab, ident, el("span",{}, ESTADO_PEDIDO[p.estado] || p.estado));
     const chk = el("input",{type:"checkbox"});
     const ir = el("button",{type:"button",class:"btn primary prod",disabled:true}, `Reenviar SEM o código municipal ${p.cTribMun}`);
     const parar = el("button",{type:"button",class:"btn"}, "Cancelar a emissão");
@@ -1120,15 +1127,14 @@ a{color:var(--accent)}
     };
     parar.onclick = async () => {
       travar();
-      try { await api("/api/nfse/confirmacao", { acao:"cancelar", id:p.id, empresa: estado.ativa }); msg.replaceChildren(el("div",{class:"result err"}, "Emissão interrompida. A tentativa e a recusa ficaram guardadas no histórico da nota.")); carregar(); }
+      try { const n = await api("/api/nfse/confirmacao", { acao:"cancelar", id:p.id, empresa: estado.ativa }); mostrarEm(alvo, n); carregar(); }
       catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
     };
-    return el("div",{class:"confirm isprod"},
-      el("strong",{}, `O Emissor Nacional recusou o código municipal ${p.cTribMun} (${p.codigo})`),
+    return el("div",{class:"confirm isprod","data-estado":"pendente"}, cab, ident,
       p.mensagem ? el("span",{class:"hint"}, p.mensagem) : null,
       el("span",{}, "A nota não foi emitida. Se você confirmar, uma nova tentativa será feita sem o código de tributação municipal."),
       el("span",{class:"hint"}, p.consequencias),
-      el("span",{class:"hint"}, "Esta confirmação vale só para esta nota, com estes dados, até " + new Date(p.validoAte).toLocaleTimeString("pt-BR") + ". Se mudar algo, emita de novo."),
+      el("span",{class:"hint"}, "Esta confirmação vale uma vez, só para esta nota e com estes dados. Se mudar algo, emita de novo."),
       el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Entendi as consequências e quero emitir sem o código municipal."),
       el("div",{class:"row"}, ir, parar), msg);
   }
@@ -1411,6 +1417,11 @@ a{color:var(--accent)}
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
         if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));
+        if(r.tipo==="nfse" && r.status==="rejeitada" && r.confirmacao) acoes.append(el("button",{type:"button",class:"btn small","data-ver-pedido":r.confirmacao.id,onclick:async ()=>{
+          const box = $("h-cancel");
+          try { const n = await api("/api/nfse/confirmacao?id=" + encodeURIComponent(r.confirmacao.id)); mostrarEm(box, n); box.scrollIntoView({ block:"start" }); }
+          catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); }
+        }},"Envio sem código municipal"));
         if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>avisoCancel(r)},"Cancelar"));
       } else {
         acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));
@@ -1420,7 +1431,7 @@ a{color:var(--accent)}
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.avisoEnvio ? el("div",{class:"hint aviso"}, r.avisoEnvio) : null, r.confirmacao && r.confirmacao.canceladoEm ? el("div",{class:"hint"}, "Emissão interrompida pelo usuário após a recusa do código municipal.") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.avisoEnvio ? el("div",{class:"hint aviso"}, r.avisoEnvio) : null, r.confirmacao && r.confirmacao.estado==="cancelada" ? el("div",{class:"hint"}, "Emissão interrompida pelo usuário após a recusa do código municipal.") : r.confirmacao && r.confirmacao.estado==="pendente" ? el("div",{class:"hint aviso"}, "Aguardando sua decisão sobre o envio sem o código municipal.") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }

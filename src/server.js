@@ -322,8 +322,9 @@ async function emitirNFSe(b) {
   const cfg = store.config();
   const emp = cfg.empresa;
   if (!procuracao && cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
-  // Reenvio sem o código municipal depois de E0314 em produção: só com o pedido de confirmação daquela nota,
-  // ainda não usado, dentro do prazo e com os mesmos dados (a impressão digital da DPS é recalculada aqui).
+  // Reenvio sem o código municipal depois de E0314 em produção: só com o pedido de confirmação daquela nota, pendente,
+  // dentro do prazo e com o mesmo conteúdo (a DPS recusada é remontada com os parâmetros guardados e comparada).
+  // O pedido fica "reservado" (contra duplo clique); só é gasto quando a transmissão começa.
   let confirmada = null;
   if (b.confirmacao) {
     const id = String(b.confirmacao.id || "");
@@ -331,12 +332,21 @@ async function emitirNFSe(b) {
     if (!orig) throw usuario("Não há confirmação pendente com esse identificador. Emita de novo.");
     if (orig.tpAmb !== tpAmb) throw usuario("A confirmação é de outro ambiente.");
     const ped = orig.confirmacao;
-    const hash = envio.hashConteudoDps(emp, orig.dados, { tpAmb, ...ped.opc, subst: ped.subst || null });
-    const usado = store.decidirConfirmacao(id, "usar", (n, p) => envio.validarConfirmacao(p, { id, hash }));
+    const hash = envio.hashConteudoDps(emp, orig.dados, ped.params);
+    store.mudarConfirmacao(id, (n, p) => envio.reservarConfirmacao(p, { id, hash, por: `${quem().usuario} em ${quem().computador}` }));
     registro.operacao("confirmar envio sem código municipal", { ...resumo(orig), confirmacao: id });
-    confirmada = { orig: usado, ped };
-    b = { ...b, dados: orig.dados, substituir: ped.substituir || undefined };
+    confirmada = { id, orig, ped, iniciou: false };
+    b = { ...b, dados: { ...orig.dados, competencia: ped.params.dCompet || orig.dados.competencia }, substituir: ped.substituir || undefined };
   }
+  try { return await emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confirmada }); }
+  catch (e) {
+    // Falha antes de a DPS sair (sem certificado, nota pendente, dados inválidos): a confirmação volta a valer.
+    if (confirmada && !confirmada.iniciou) store.mudarConfirmacao(confirmada.id, () => envio.liberarConfirmacao(e.message));
+    throw e;
+  }
+}
+
+async function emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confirmada }) {
   // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
   let subst = null, original = null;
   if (b.substituir) {
@@ -348,7 +358,7 @@ async function emitirNFSe(b) {
   }
   let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst,
     versao: nfse.VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb) };
-  if (confirmada) opc = { ...opc, ...confirmada.ped.opc, subst, semCTribMun: true, confirmacao: confirmada.ped.id };
+  if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
   nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   // O número da DPS é automático: o próximo livre. Se o Emissor Nacional disser que ele já existe (E0014, DPS feita
   // no portal ou em outro sistema), anota como usado, pula para o seguinte e reenvia sozinho.
@@ -358,9 +368,19 @@ async function emitirNFSe(b) {
     if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); opc = fim.opc; continue; }
     const reg = fim.reg ?? fim;
     if (pulados.length) avisarPulados(reg, pulados);
-    return reg;
+    if (confirmada) concluirConfirmacao(confirmada, reg);
+    return comPedidoParaTela(reg);
   }
 }
+
+// Depois da tentativa confirmada: com resposta do governo, o pedido é consumido; sem conexão (o governo certamente não
+// recebeu), volta a pendente; sem resposta, fica em "transmissão iniciada" e nada é reenviado sozinho.
+function concluirConfirmacao(c, reg) {
+  if (!c.iniciou) { store.mudarConfirmacao(c.id, () => envio.liberarConfirmacao(reg.motivo || "não transmitida")); return; }
+  if (["autorizada", "rejeitada"].includes(reg.status)) store.mudarConfirmacao(c.id, () => envio.consumirConfirmacao({ status: reg.status, nota: reg.chave, nNFSe: reg.nNFSe || null }));
+  else if (reg.status === "nao_enviada") store.mudarConfirmacao(c.id, () => ({ ...envio.liberarConfirmacao(reg.motivo), transmissaoIniciadaEm: null }));
+}
+const comPedidoParaTela = (reg) => (reg && reg.confirmacao ? { ...reg, confirmacao: envio.pedidoParaTela(reg.confirmacao) } : reg);
 
 async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada }) {
   let dps;
@@ -369,7 +389,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
-      ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, em: confirmada.orig.confirmacao.usadoEm, por: confirmada.orig.confirmacao.usadoPor } } : {}) };
+      ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   const { serie, numero } = reg;
   // Cada tentativa grava o XML assinado num arquivo novo (o nome leva a hora da reserva e o número da tentativa);
@@ -381,7 +401,10 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   const res = await envio.enviarComTentativas({
     opc, tpAmb, emp, dados: b.dados, guardar,
     montar: (o) => (dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...o })),
-    enviar: (xml) => nfse.emitir(tpAmb, xml, cert),
+    enviar: (xml) => {
+      if (confirmada && !confirmada.iniciou) { store.mudarConfirmacao(confirmada.id, () => envio.iniciarTransmissao(reg.chave)); confirmada.iniciou = true; }
+      return nfse.emitir(tpAmb, xml, cert);
+    },
   });
   opc = res.opc;
   reg.tentativas = [...(reg.tentativas || []), ...res.tentativas];
@@ -424,8 +447,8 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     if (procuracao && r.erros.some((m) => /E0718/.test(m))) reg.motivo += " | " + DICA_PROCURACAO;
     if (res.parar) {
       // E0314 em produção: a nota não é reenviada sem o código municipal sem a confirmação do usuário.
-      reg.confirmacao = envio.pedirConfirmacao({ hash: envio.hashConteudoDps(emp, b.dados, { tpAmb, ...opc }), opc, cTribMun: res.parar.cTribMun, codigo: res.parar.codigo, mensagem: res.parar.mensagem });
-      if (subst) Object.assign(reg.confirmacao, { subst, substituir: b.substituir });
+      reg.confirmacao = envio.pedirConfirmacao({ xmlRecusado: res.dps.xml, opc, tpAmb, cTribMun: res.parar.cTribMun, codigo: res.parar.codigo, mensagem: res.parar.mensagem });
+      if (subst) reg.confirmacao.substituir = b.substituir;
       reg.motivo += ` | O Emissor Nacional recusou o código municipal ${res.parar.cTribMun}. A nota NÃO foi reenviada: confirme o envio sem o código ou cancele.`;
     }
     if (!r.status || r.status >= 500) registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", http: r.status, erro: reg.motivo.slice(0, 500) });
@@ -438,13 +461,16 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
 // Cancelamento do pedido de confirmação do E0314: a emissão para aqui e o histórico fica guardado.
 function cancelarConfirmacao(b) {
   const id = String(b.id || "");
-  const n = store.decidirConfirmacao(id, "cancelar", (nota, p) => {
-    if (!nota || !p) throw usuario("Não há confirmação pendente com esse identificador.");
-    if (p.usadoEm) throw usuario("Esta confirmação já foi usada; o reenvio já aconteceu.");
-    if (p.canceladoEm) throw usuario("Esta emissão já foi interrompida.");
-  }, { motivoCancelamento: "Emissão interrompida pelo usuário depois da recusa do código municipal (E0314)." });
+  const n = store.mudarConfirmacao(id, (nota, p) => envio.cancelarPedido(p, { id, por: `${quem().usuario} em ${quem().computador}` }),
+    { motivoCancelamento: "Emissão interrompida pelo usuário depois da recusa do código municipal (E0314)." });
   registro.operacao("cancelar envio sem código municipal", { ...resumo(n), confirmacao: id });
-  return n;
+  return comPedidoParaTela(n);
+}
+// Recupera o pedido de uma nota recusada (cartão de confirmação depois de fechar ou atualizar a tela), sem gerar DPS nova.
+function verConfirmacao(chave, id) {
+  const n = store.notas().find((x) => x.confirmacao && (id ? x.confirmacao.id === id : x.chave === chave));
+  if (!n) throw usuario("Esta nota não tem confirmação pendente.");
+  return comPedidoParaTela(n);
 }
 
 async function consultarNFSe(reg) {
@@ -693,7 +719,9 @@ function linhaNota(n, e) {
   return { chave: n.chave, empresa: e.id, empresaNome: e.nome, cnpjPrestador: n.cnpjPrestador || docId(e.cnpj), tipo: n.tipo || "nfe", tpAmb: n.tpAmb,
     numero: n.numero, serie: n.serie, nNFSe: n.nNFSe || null, chaveNfse: n.chaveNfse || null, dhEmi: n.dhEmi, competencia: competenciaDe(n),
     cliente: n.cliente || toma.nome || "", docTomador: n.docTomador || docId(toma.doc || toma.cnpj || toma.cpf), total: n.total, status: n.status,
-    motivo: n.motivo, enviandoDesde: n.enviandoDesde, enviadoPor: n.enviadoPor, validacao: n.validacao || null };
+    motivo: n.motivo, enviandoDesde: n.enviandoDesde, enviadoPor: n.enviadoPor, validacao: n.validacao || null,
+    avisoIbsCbs: n.avisoIbsCbs, avisoEnvio: n.avisoEnvio, tentativas: n.tentativas ? n.tentativas.length : undefined,
+    confirmacao: n.confirmacao ? { id: n.confirmacao.id, estado: envio.estadoConfirmacao(n.confirmacao) } : undefined };
 }
 function todasNotas() {
   const out = [];
@@ -779,6 +807,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
     if (req.method === "GET" && url.pathname === "/api/notas/busca") return json(res, 200, buscarNotas(url.searchParams));
     if (req.method === "GET" && url.pathname === "/api/tomadores") return json(res, 200, store.tomadores());
+    if (req.method === "GET" && url.pathname === "/api/nfse/confirmacao") return json(res, 200, verConfirmacao(String(url.searchParams.get("chave") || ""), String(url.searchParams.get("id") || "")));
     if (req.method === "GET" && url.pathname === "/api/painel") {
       const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
       return json(res, 200, painel(comp, url.searchParams.get("amb") === "2" ? "2" : "1"));

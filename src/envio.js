@@ -20,6 +20,7 @@ export const CONSEQUENCIAS_E0314 =
  * - null quando não há o que o EmiteJá saiba corrigir.
  */
 export function proximaAcao(erros, opc, { tpAmb, emp, dados }) {
+  if (opc.confirmacao) return null; // reenvio confirmado: vai exatamente o conteúdo confirmado; qualquer recusa para aqui
   const achar = (re) => erros.find((m) => re.test(m)) || "";
   if (nfse.erroDeVersao(erros) && !opc.versaoTrocada) {
     const v = nfse.outraVersao(opc.versao);
@@ -93,29 +94,92 @@ export async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, envi
 }
 
 // ---------- confirmação do E0314 em produção ----------
+//
+// Ciclo de vida do pedido (guardado na nota recusada, em nota.confirmacao):
+//   pendente -> reservada (um clique foi aceito; trava contra duplo clique e outro computador)
+//            -> transmissao_iniciada (o XML saiu para o Emissor Nacional) -> consumida (houve resposta)
+//   pendente -> cancelada (o usuário desistiu)          pendente -> expirada (passou do prazo)
+// Falha local antes da transmissão (sem certificado, nota pendente, erro ao montar) ou falha de conexão em que o governo
+// certamente não recebeu: a reserva é desfeita e o pedido volta a pendente. Se o envio saiu e não houve resposta, o pedido
+// fica em transmissao_iniciada: nada é reenviado sozinho; a nota nova precisa ser consultada.
 
-/** Impressão digital do conteúdo da DPS: o XML montado com número, série e data fixos e sempre com o código municipal. */
-export function hashConteudoDps(emp, dados, { tpAmb, versao, leiaute, semIm, semPisCofins, subst = null }) {
-  const { xml } = nfse.montarDps(emp, dados, { tpAmb, serie: 1, nDPS: 1, agora: new Date(0), versao, leiaute, semIm, semPisCofins, semCTribMun: false, subst });
-  return crypto.createHash("sha256").update(xml).digest("hex");
+export const RESERVA_MAX_MS = 3 * 60 * 1000; // reserva de um programa que fechou no meio, antes de transmitir
+
+/** O XML sem o que não muda o conteúdo fiscal: Id, data e hora de emissão, série e número da DPS. */
+export function normalizarDps(xml) {
+  return String(xml)
+    .replace(/(<infDPS\b[^>]*\bId=")[^"]*"/, '$1"')
+    .replace(/<dhEmi>[^<]*<\/dhEmi>/, "<dhEmi/>")
+    .replace(/<serie>[^<]*<\/serie>/, "<serie/>")
+    .replace(/<nDPS>[^<]*<\/nDPS>/, "<nDPS/>");
+}
+export const hashDps = (xml) => crypto.createHash("sha256").update(normalizarDps(xml)).digest("hex");
+const tagDe = (xml, n) => (String(xml).match(new RegExp(`<${n}>([^<]*)</${n}>`)) || [])[1] || "";
+
+/** Parâmetros da tentativa recusada que definem o conteúdo da DPS (tudo o que montarDps recebe, menos número e hora). */
+export function parametrosDaTentativa(xml, opc, tpAmb) {
+  return { tpAmb: Number(tpAmb), versao: opc.versao, leiaute: opc.leiaute, semIm: !!opc.semIm, semPisCofins: !!opc.semPisCofins,
+    subst: opc.subst || null, dCompet: tagDe(xml, "dCompet"), serie: tagDe(xml, "serie"), nDPS: tagDe(xml, "nDPS") };
 }
 
-export function pedirConfirmacao({ hash, opc, cTribMun, codigo, mensagem, agora = new Date() }) {
+/** Remonta a DPS recusada com os parâmetros guardados e os dados de agora (empresa e nota) e devolve a impressão digital. */
+export function hashConteudoDps(emp, dados, params) {
+  const { xml } = nfse.montarDps(emp, { ...dados, competencia: params.dCompet || dados.competencia }, {
+    tpAmb: params.tpAmb, serie: params.serie || 1, nDPS: params.nDPS || 1, versao: params.versao, leiaute: params.leiaute,
+    semIm: params.semIm, semPisCofins: params.semPisCofins, semCTribMun: false, subst: params.subst || null });
+  return hashDps(xml);
+}
+
+/** Opções de envio da tentativa confirmada: exatamente as da recusada, sem o código municipal. */
+export const opcoesConfirmadas = (params, id) => ({ versao: params.versao, leiaute: params.leiaute, semIm: params.semIm, semPisCofins: params.semPisCofins,
+  subst: params.subst || null, semCTribMun: true, confirmacao: id });
+
+export function pedirConfirmacao({ xmlRecusado, opc, tpAmb, cTribMun, codigo, mensagem, agora = new Date() }) {
   return {
-    id: crypto.randomUUID(), tipo: "E0314", hash, cTribMun, codigo, mensagem: String(mensagem || "").slice(0, 500),
-    opc: { versao: opc.versao, leiaute: opc.leiaute, semIm: !!opc.semIm, semPisCofins: !!opc.semPisCofins },
+    id: crypto.randomUUID(), tipo: "E0314", hash: hashDps(xmlRecusado), params: parametrosDaTentativa(xmlRecusado, opc, tpAmb),
+    cTribMun, codigo, mensagem: String(mensagem || "").slice(0, 500),
     criadoEm: agora.toISOString(), validoAte: new Date(agora.getTime() + VALIDADE_CONFIRMACAO_MS).toISOString(),
     consequencias: CONSEQUENCIAS_E0314,
   };
 }
 
-/** Confere um pedido antes de usar. Lança erro de usuário com o motivo. */
-export function validarConfirmacao(pedido, { id, hash, agora = new Date() }) {
-  const nao = (msg) => { throw Object.assign(new Error(msg), { usuario: true }); };
-  if (!pedido || pedido.id !== id) nao("Não há confirmação pendente para esta nota. Emita de novo.");
-  if (pedido.usadoEm) nao(`Esta confirmação já foi usada em ${new Date(pedido.usadoEm).toLocaleString("pt-BR")}. Para outra tentativa, emita de novo.`);
-  if (pedido.canceladoEm) nao("Esta emissão foi interrompida pelo usuário. Para tentar outra vez, emita de novo.");
-  if (agora.getTime() > Date.parse(pedido.validoAte)) nao("A confirmação venceu (30 minutos). Emita de novo para o Emissor Nacional conferir os dados outra vez.");
-  if (pedido.hash !== hash) nao("Os dados da nota ou da empresa mudaram depois da recusa. Emita de novo: a confirmação vale só para os dados recusados.");
-  return true;
+export function estadoConfirmacao(p, agora = new Date()) {
+  if (!p) return null;
+  if (p.canceladoEm) return "cancelada";
+  if (p.consumidaEm || p.usadoEm) return "consumida";
+  if (p.transmissaoIniciadaEm) return "transmissao_iniciada";
+  if (p.reservadaEm && agora.getTime() - Date.parse(p.reservadaEm) < RESERVA_MAX_MS) return "reservada";
+  if (agora.getTime() > Date.parse(p.validoAte)) return "expirada";
+  return "pendente";
 }
+
+const nao = (msg) => { throw Object.assign(new Error(msg), { usuario: true }); };
+const MSG = {
+  reservada: "Esta confirmação já está sendo usada (outro clique ou outro computador). Aguarde o resultado.",
+  transmissao_iniciada: "A nota já foi enviada com esta confirmação e o resultado não chegou. Não reenvie: use \"Consultar\" em Notas emitidas.",
+  consumida: "Esta confirmação já foi usada. Para outra tentativa, emita de novo.",
+  cancelada: "Esta emissão foi interrompida pelo usuário. Para tentar outra vez, emita de novo.",
+  expirada: "A confirmação venceu (30 minutos). Emita de novo para o Emissor Nacional conferir os dados outra vez.",
+};
+
+/** Confere o pedido e devolve os campos da reserva. Lança erro de usuário com o motivo. */
+export function reservarConfirmacao(p, { id, hash, por = "", agora = new Date() }) {
+  if (!p || p.id !== id) nao("Não há confirmação pendente para esta nota. Emita de novo.");
+  const e = estadoConfirmacao(p, agora);
+  if (e !== "pendente") nao(MSG[e]);
+  if (p.hash !== hash) nao("Os dados da nota ou da empresa mudaram depois da recusa. Emita de novo: a confirmação vale só para os dados recusados.");
+  return { reservadaEm: agora.toISOString(), reservadaPor: por };
+}
+export const liberarConfirmacao = (motivo, agora = new Date()) => ({ reservadaEm: null, reservadaPor: null, ultimaFalhaLocal: { em: agora.toISOString(), motivo: String(motivo).slice(0, 300) } });
+export const iniciarTransmissao = (novaChave, agora = new Date()) => ({ transmissaoIniciadaEm: agora.toISOString(), novaNota: novaChave });
+export const consumirConfirmacao = (resultado, agora = new Date()) => ({ consumidaEm: agora.toISOString(), resultado });
+
+export function cancelarPedido(p, { id, por = "", agora = new Date() }) {
+  if (!p || p.id !== id) nao("Não há confirmação pendente com esse identificador.");
+  const e = estadoConfirmacao(p, agora);
+  if (e !== "pendente" && e !== "expirada") nao(MSG[e]);
+  return { canceladoEm: agora.toISOString(), canceladoPor: por };
+}
+
+/** Visão do pedido para a tela, com o estado calculado agora. */
+export const pedidoParaTela = (p, agora = new Date()) => (p ? { ...p, estado: estadoConfirmacao(p, agora) } : null);

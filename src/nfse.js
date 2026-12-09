@@ -2,6 +2,7 @@
 // leiaute da NT SE/CGNFS-e 009 (XSD de 20/10/2026): finNFSe obrigatório e xDescServ no fim de cServ.
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
+import http from "node:http";
 import zlib from "node:zlib";
 import { esc, agoraBelem, docId, cnpjValido, docValido, regimeIbsCbs } from "./nfe.js";
 import { assinar, caList } from "./sefaz.js";
@@ -136,12 +137,23 @@ export const comDeclaracao = (xml) => DECL + String(xml).replace(/^\uFEFF?<\?xml
 export const gz64 = (xml) => zlib.gzipSync(Buffer.from(comDeclaracao(xml), "utf8")).toString("base64");
 export const ungz64 = (b64) => zlib.gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
 
+// Só para testes automatizados: EMITEJA_SEFIN_SIMULADO aponta o envio para um Emissor Nacional falso no próprio
+// computador (http://127.0.0.1:porta). Qualquer outro endereço é recusado, para nunca desviar notas reais.
+function simulado() {
+  const v = process.env.EMITEJA_SEFIN_SIMULADO;
+  if (!v) return null;
+  const u = new URL(v);
+  if (u.protocol !== "http:" || u.hostname !== "127.0.0.1") throw new Error("EMITEJA_SEFIN_SIMULADO só aceita http://127.0.0.1.");
+  return u;
+}
 function req(tpAmb, metodo, caminho, corpo, cert) {
-  const u = new URL(SEFIN[tpAmb] + caminho);
+  const sim = simulado();
+  const u = new URL(sim ? `${sim.origin}/${tpAmb}${caminho}` : SEFIN[tpAmb] + caminho);
+  const mod = sim ? http : https;
   const dados = corpo === undefined ? undefined : JSON.stringify(corpo);
   return new Promise((resolve, reject) => {
-    const r = https.request({
-      hostname: u.hostname, path: u.pathname + u.search, method: metodo,
+    const r = mod.request({
+      hostname: u.hostname, ...(sim ? { port: u.port } : {}), path: u.pathname + u.search, method: metodo,
       key: cert.keyPem, cert: cert.chainPem || cert.certPem, ca: caList() || undefined,
       headers: { Accept: "application/json", ...(dados ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(dados) } : {}) },
       timeout: 40000,
@@ -197,6 +209,7 @@ export async function consultarNfse(tpAmb, chave, cert) {
 // PDF oficial do DANFSe, gerado pelo Ambiente de Dados Nacional (ADN). Pode estar fora do ar: quem chama tem plano B.
 export const ADN = { 1: "https://adn.nfse.gov.br", 2: "https://adn.producaorestrita.nfse.gov.br" };
 export function baixarDanfse(tpAmb, chave, cert) {
+  if (process.env.EMITEJA_SEFIN_SIMULADO) return Promise.reject(new Error("ADN desligado no modo de teste"));
   const u = new URL(`${ADN[tpAmb]}/danfse/${chave}`);
   return new Promise((resolve, reject) => {
     const r = https.request({ hostname: u.hostname, path: u.pathname, method: "GET", key: cert.keyPem, cert: cert.chainPem || cert.certPem,
