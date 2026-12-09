@@ -26,6 +26,7 @@ import * as lc214 from "./lc214.js";
 import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
 import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
+import * as cadastro from "./cadastro.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -130,6 +131,7 @@ function estado() {
     procurador: { ...(certProc ? { aberto: true, titular: certProc.titular, doc: docCert(certProc), validade: certProc.validade } : { aberto: false, arquivo: fs.existsSync(pfxProc) }),
       lembrada: fs.existsSync(arqSenha(PASTA_PROC)) },
     empresa: cfg.empresa,
+    cadastro: cadastro.cadastroParaTela(cfg.empresa),
     nfe: cfg.nfe,
     nfse: cfg.nfse,
     pendentes: notas.filter((n) => n.status === "pendente" && !enviandoAgora(n)).map((n) => n.chave),
@@ -311,6 +313,14 @@ function avancarDps(reg) { store.avancar("nfse", reg.tpAmb, reg.numero); }
 
 // Confere as alíquotas de IBS/CBS que o Sistema Nacional pôs na NFS-e com as da vigência da competência
 // (ver ibscbs.js). Não muda a nota: só guarda um aviso para aparecer na lista de notas.
+// Compara o grupo emit da NFS-e autorizada (Cadastro Nacional) com o cadastro da empresa: só gera sugestões, não troca campo.
+function sugerirCadastroDaNota(reg, nfseXml) {
+  try {
+    const dados = cadastro.dadosDoEmit(nfseXml);
+    if (!dados) return;
+    store.atualizarConfig((c) => { c.empresa.sugestoes = cadastro.sugerirDoEmit(c.empresa, dados, { chave: reg.chave, tpAmb: reg.tpAmb }); });
+  } catch { /* sugestão é só informativa: nunca atrapalha a emissão */ }
+}
 function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   try {
     const comp = reg.dados?.competencia || reg.competencia;
@@ -444,7 +454,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   reg.enviandoDesde = undefined;
   store.salvarXml(reg, "dps", r.assinado);
   if (r.autorizada) {
-    if (r.nfseXml) { store.salvarXml(reg, "nfse", r.nfseXml); conferirIbsCbsDaNota(reg, r.nfseXml, emp); }
+    if (r.nfseXml) { store.salvarXml(reg, "nfse", r.nfseXml); conferirIbsCbsDaNota(reg, r.nfseXml, emp); sugerirCadastroDaNota(reg, r.nfseXml); }
     const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
     avancarDps(reg);
@@ -519,6 +529,7 @@ async function consultarNFSe(reg) {
   const r = await nfse.consultarNfse(reg.tpAmb, reg.chaveNfse, cert);
   store.salvarXml(reg, "nfse", r.nfseXml);
   conferirIbsCbsDaNota(reg, r.nfseXml);
+  sugerirCadastroDaNota(reg, r.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
   avancarDps(reg);
   store.salvarNota(reg);
@@ -895,7 +906,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST") {
       const b = await corpo(req);
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
-      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/usuarios": "administrador",
+      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/usuarios": "administrador",
         "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
@@ -992,8 +1003,13 @@ const server = http.createServer(async (req, res) => {
             throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}. Para outra empresa, use "Nova empresa" no topo.`);
           // Sob a trava, relendo a configuração: outro computador pode ter avançado a numeração depois que esta tela abriu.
           // O próximo número nunca volta para um número já usado ou em uso.
+          // Origem e data por campo do prestador; origens e sugestões só mudam por aqui e pelo botão da sugestão, nunca vindo da tela.
+          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, ...enviada } = b.empresa || {};
           store.atualizarConfig((cfg) => {
-            cfg.empresa = { ...cfg.empresa, ...b.empresa, conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
+            const ed = cadastro.aplicarEdicao(cfg.empresa, enviada, { carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
+              origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por: `${quem().usuario} em ${quem().computador}` });
+            cfg.empresa = { ...cfg.empresa, ...enviada, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes,
+              conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
             const ajusta = (tipo, grupo, novo, sMin, sMax) => {
               if (!novo) return;
               for (const t of [1, 2]) {
@@ -1008,6 +1024,19 @@ const server = http.createServer(async (req, res) => {
           });
           aposRenomear(store.renomearPeloCnpj());
           registro.operacao("salvar empresa", { empresa: store.ativa });
+          return json(res, 200, estado());
+        }
+        case "/api/empresa/sugestao": {
+          if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const campo = String(b.campo || ""), valor = String(b.valor ?? "");
+          if (!cadastro.CAMPOS_PRESTADOR.includes(campo)) throw usuario("Campo inválido.");
+          const por = `${quem().usuario} em ${quem().computador}`;
+          store.atualizarConfig((cfg) => {
+            const mudar = b.acao === "aceitar" ? cadastro.aceitarSugestao : b.acao === "recusar" ? cadastro.recusarSugestao : null;
+            if (!mudar) throw usuario("Ação inválida.");
+            try { Object.assign(cfg.empresa, mudar(cfg.empresa, campo, valor, { por })); } catch (e) { throw e.usuario ? usuario(e.message) : e; }
+          });
+          registro.operacao(b.acao === "aceitar" ? "aceitar dado do Cadastro Nacional" : "recusar dado do Cadastro Nacional", { empresa: store.ativa, campo });
           return json(res, 200, estado());
         }
         case "/api/sefaz/status": {
