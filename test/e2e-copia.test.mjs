@@ -123,3 +123,89 @@ test("Lote do mês: sem competência não prepara; com competência copia só os
   assert.match(dps, /<cClassTrib>200052<\/cClassTrib>/);
   const l = notas(); assert.equal(new Set(l.map((n) => n.chave)).size, l.length);   // cada cópia é uma nota nova
 });
+
+// ---------- ajustes finais da etapa 4 ----------
+const copiar = (grupos, competencia, chave = original.chave) => api("/api/nfse/copiar", { empresa: ativa, grupos, competencia, itens: [{ chave }] });
+
+test("Competência impossível é recusada na cópia e na emissão de cópia", pular, async () => {
+  for (const c of ["2026-02-30", "2026-13-45", "", "2026-11"]) {
+    const r = await copiar(["descricao"], c);
+    assert.equal(r.ok, false, c); assert.match(r.erro, /competência válida/);
+  }
+  const n0 = gov.recebidos.length;
+  const e = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...ORIGINAL, competencia: "2026-02-30", ibsCbs: undefined } });
+  assert.equal(e.ok, false); assert.match(e.erro, /competência válida/);
+  const s = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...ORIGINAL, competencia: undefined, ibsCbs: undefined } });
+  assert.equal(s.ok, false); assert.match(s.erro, /competência válida/);
+  assert.equal(gov.recebidos.length, n0);                                      // nada transmitido
+});
+
+test("Nota já copiada não é emitida de novo por engano (servidor exige confirmação explícita)", pular, async () => {
+  const c = await copiar(["descricao", "valor", "tomador"], "2026-11-20");
+  assert.ok(c.itens[0].jaCopiada.some((x) => x.tpAmb === 2));
+  const n0 = gov.recebidos.length;
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, dados: c.itens[0].dados });
+  assert.equal(r.ok, false); assert.match(r.erro, /já foi emitida de novo/);
+  assert.equal(gov.recebidos.length, n0);
+  // na tela, a cópia avulsa mostra o aviso e pede a marcação
+  const { pg, erros } = await tela();
+  await pg.click('nav.menu button[data-p="p-hist"]');
+  await pg.click(`button[data-copiar="${original.chave}"]`);
+  await pg.fill("#h-copia-comp", "2026-11-20"); await pg.click("[data-preencher-copia]");
+  await pg.locator("[data-confirmar-nova-copia]").waitFor();
+  assert.deepEqual(erros, []);
+  await pg.close();
+});
+
+test("Tomador cadastrado com campo vazio: a cópia deixa vazio e avisa; retenção, alíquota e códigos só se escolhidos", pular, async () => {
+  const lista = JSON.parse(fs.readFileSync(path.join(pastaEmp(), "tomadores.json"), "utf8")).find((t) => t.doc === DOC);
+  const s = await api("/api/tomadores/salvar", { tomador: { ...lista, fone: "", origens: undefined, sugestoes: undefined }, empresa: ativa });
+  assert.ok(s.ok !== false, s.erro);
+  const c = (await copiar(["descricao", "valor", "tomador"], "2026-11-25")).itens[0];
+  assert.equal(c.dados.toma.fone, undefined); assert.deepEqual(c.camposVazios, ["fone"]);
+  assert.ok(c.avisos.some((a) => /Ficam vazios .*telefone/.test(a)));
+  assert.equal(c.dados.retencao, undefined); assert.equal(c.dados.aliquota, undefined); assert.equal(c.dados.cNBS, undefined);
+  assert.ok(c.avisos.some((a) => /ISS retido/.test(a)));
+  // emite (confirmando nova cópia): DPS sem retenção, códigos e alíquota da empresa, classificação atual, número novo
+  const antes = notas(), regOrig = antes.find((n) => n.chave === original.chave), arqOrig = digitais(regOrig);
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: c.dados });
+  assert.equal(r.status, "autorizada", r.erro || r.motivo);
+  const dps = gov.recebidos.at(-1).xml;
+  assert.match(dps, /<tpRetISSQN>1<\/tpRetISSQN>/); assert.doesNotMatch(dps, /<cNBS>/); assert.match(dps, /<cTribNac>171901<\/cTribNac>/);
+  assert.match(dps, /<cClassTrib>200052<\/cClassTrib>/); assert.match(dps, /<dCompet>2026-11-25<\/dCompet>/);
+  assert.doesNotMatch(dps.match(/<toma>[\s\S]*?<\/toma>/)[0], /<fone>/);
+  const depois = notas(), nova = depois.find((n) => n.chave === r.chave);
+  assert.equal(nova.origem, original.chave); assert.ok(!antes.some((n) => n.numero === nova.numero && n.tpAmb === nova.tpAmb && n.status === "autorizada"));
+  assert.equal(nova.tentativas.length, 1); assert.equal(nova.tentativas[0].resultado, "autorizada");
+  assert.deepEqual(depois.find((n) => n.chave === original.chave), regOrig); assert.deepEqual(digitais(regOrig), arqOrig);
+});
+
+test("Lote: todas as cópias com exatamente a competência escolhida; item já copiado só sai se marcado de novo, com alerta", pular, async () => {
+  const { pg, erros } = await tela();
+  await pg.click('nav.menu button[data-p="p-lote"]');
+  await pg.locator('#l-grupos input[data-grupo="descricao"]').waitFor();
+  await pg.fill("#l-mes", new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7));
+  await pg.fill("#l-comp", "2027-01-10"); await pg.locator("#l-comp").dispatchEvent("change");
+  await pg.click("#l-buscar");
+  await pg.locator("[data-copiado]").first().waitFor();
+  const comps = await pg.locator("[data-competencia-item]").evaluateAll((l) => l.map((x) => x.dataset.competenciaItem));
+  assert.ok(comps.length >= 3); assert.ok(comps.every((c) => c === "2027-01-10"), comps.join(","));
+  assert.equal(await pg.locator(".lote-item input[type=date]").count(), 0);    // não se edita nota a nota
+  // a original já foi copiada: desmarcada; marcando, aparece o alerta
+  const cardOrig = pg.locator(".lote-item").filter({ hasText: "Já emitida de novo" }).first();
+  assert.equal(await cardOrig.locator(".lote-topo input[type=checkbox]").isChecked(), false);
+  await cardOrig.locator(".lote-topo input[type=checkbox]").check();
+  assert.match(await cardOrig.locator("[data-nova-copia]").textContent(), /será emitida outra vez/);
+  await cardOrig.locator(".lote-topo input[type=checkbox]").uncheck();
+  // só as não copiadas saem, todas com 2027-01-10
+  const n0 = gov.recebidos.length;
+  const marcadas = await pg.locator(".lote-item .lote-topo input[type=checkbox]:checked").count();
+  await pg.click("#l-rodape button.primary");
+  await pg.click("#l-rodape .confirm button.primary");
+  await pg.locator("#l-rodape .result.ok").waitFor({ timeout: 60000 });
+  assert.deepEqual(erros, []);
+  await pg.close();
+  const novos = gov.recebidos.slice(n0);
+  assert.equal(novos.length, marcadas);
+  assert.ok(novos.every((x) => /<dCompet>2027-01-10<\/dCompet>/.test(x.xml)));
+});

@@ -1344,7 +1344,7 @@ a{color:var(--accent)}
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave } : {}) }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}) }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
       catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
@@ -1764,7 +1764,9 @@ a{color:var(--accent)}
     $("s-ctn").value = tem("codigos") && d.cTribNac ? d.cTribNac : (emp.cTribNac || "");
     $("s-comp-data").value = d.competencia;
     copiaExtra = {}; for(const k of ["cTribMun","cNBS","cLocPrestacao"]) if(d[k]) copiaExtra[k] = d[k];
-    copiandoDe = { chave: r.chave, numero: r.nNFSe || r.numero };
+    copiandoDe = { chave: r.chave, numero: r.nNFSe || r.numero, confirmarNovaCopia: false };
+    const ja = (c.jaCopiada || []).filter(x => x.tpAmb === tpAmb);
+    const chkNova = el("input",{type:"checkbox","data-confirmar-nova-copia":""}); chkNova.onchange = () => { copiandoDe.confirmarNovaCopia = chkNova.checked; };
     const extras = Object.entries(copiaExtra).map(([k,v]) => ({cTribMun:"código municipal",cNBS:"NBS",cLocPrestacao:"local da prestação"})[k] + " " + v);
     $("s-copia").replaceChildren(el("div",{class:"confirm","data-copia-ativa":r.chave},
       el("strong",{}, `Cópia da NFS-e nº ${copiandoDe.numero}: nota nova, com número próprio`),
@@ -1772,6 +1774,8 @@ a{color:var(--accent)}
       el("span",{class:"hint"}, "Não copiado: " + [...c.naoCopiado, ...c.nuncaCopiado].join("; ") + "."),
       extras.length ? el("span",{class:"hint"}, "Também vão na nota: " + extras.join(", ") + ".") : null,
       ...c.avisos.map(a => el("span",{class:"hint",style:"color:var(--warn)","data-aviso-copia":""}, a)),
+      ja.length ? el("span",{class:"hint",style:"color:var(--bad, #b00020)"}, "Esta nota já foi emitida de novo neste ambiente: " + ja.map(x => x.numero).join(", ") + ".") : null,
+      ja.length ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chkNova, "Quero emitir outra cópia desta nota.") : null,
       el("div",{class:"row"}, el("button",{type:"button",class:"btn small",onclick:()=>{ pararCopia(); $("s-clear").click(); }},"Desfazer cópia"))));
     document.querySelector('nav.menu button[data-p="p-nfse"]').click();
     mostrarPrev("s");
@@ -1897,13 +1901,18 @@ a{color:var(--accent)}
       const o = i.o, card = el("div",{class:"item lote-item"+(i.sel || i.res ? "" : " off")});
       if(o.erro){ card.append(el("div",{class:"lote-topo"}, el("strong",{}, o.arquivo || o.numero || "Nota"), el("span",{class:"pill rejeitada"},"não dá para copiar")), el("span",{class:"hint"}, o.erro)); box.append(card); continue; }
       const chk = el("input",{type:"checkbox"}); chk.checked = i.sel; chk.disabled = !!i.res || loteRodando;
-      chk.onchange = () => { i.sel = chk.checked; card.classList.toggle("off", !i.sel); rodapeLote(); };
+      // Nota que já tem cópia neste ambiente: vem desmarcada; se a pessoa marcar, fica explícito que sai outra cópia.
+      const jaCopiada = (o.copias||[]).some(c => c.tpAmb===tpAmb);
+      const alertaNova = el("span",{class:"hint", style:"color:var(--bad, #b00020)","data-nova-copia":""});
+      const mostrarAlerta = () => { alertaNova.textContent = jaCopiada && i.sel ? "Atenção: você marcou uma nota que já foi emitida de novo. Ela será emitida outra vez." : ""; };
+      chk.onchange = () => { i.sel = chk.checked; i.novaCopia = jaCopiada && chk.checked; mostrarAlerta(); card.classList.toggle("off", !i.sel); rodapeLote(); };
+      mostrarAlerta();
       const copias = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
       card.append(el("div",{class:"lote-topo"},
         el("label",{class:"marcar"}, chk, `${o.tipo==="nfse" ? "NFS-e" : "NF-e"} · ${o.cliente || "Cliente não identificado"}`),
         el("span",{class:"hint"}, `copiada da ${o.numero}${o.dhEmi ? " de " + o.dhEmi.slice(8,10)+"/"+o.dhEmi.slice(5,7)+"/"+o.dhEmi.slice(0,4) : ""}`),
         o.tpAmb ? el("span",{class:"pill "+(o.tpAmb===1?"p":"h")}, o.tpAmb===1?"real":"teste") : null));
-      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "Já emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."));
+      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "Já emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."), alertaNova);
       if(o.aviso) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, o.aviso));
       if(o.tipo==="nfse" && !i.d){ chk.disabled = true; card.classList.add("off"); card.append(el("span",{class:"hint","data-espera":""}, i.espera || "")); box.append(card); continue; }
       if(o.tipo==="nfse" && i.copia){
@@ -1917,11 +1926,11 @@ a{color:var(--accent)}
         g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),
           campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),
           el("label",{}, el("b",{},"ISS"), ret),
-          (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };
-            return el("label",{}, el("b",{},"Competência"), c); })(),
+          // competência: a escolhida para o lote, igual para todas (não se edita nota a nota)
+          el("label",{}, el("b",{},"Competência"), el("span",{"data-competencia-item":i.d.competencia}, i.d.competencia.split("-").reverse().join("/") + " (a do lote)")),
           campo("Informações complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
         const t = i.d.toma = i.d.toma || {};
-        g.append(maisCampos({ ...o, abrirDetalhes: i.copia && (i.copia.tomadorForaDoCadastro || !i.d.toma.doc) }, "Cliente, endereço e códigos do serviço",
+        g.append(maisCampos({ ...o, abrirDetalhes: i.copia && (i.copia.tomadorForaDoCadastro || !i.d.toma.doc || (i.copia.camposVazios||[]).length) }, "Cliente, endereço e códigos do serviço",
           campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou razão social", t.nome, v => t.nome = v, { cls:"wide" }),
           campo("E-mail", t.email, v => t.email = v), campo("Telefone", t.fone, v => t.fone = v),
           campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),
@@ -1955,7 +1964,7 @@ a{color:var(--accent)}
   function dadosLote(i){
     const d = JSON.parse(JSON.stringify(i.d));
     const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });
-    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; delete d.ibsCbs; d.retencao = Number(d.retencao || 1); limpa(d.toma);
+    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = $("l-comp").value; delete d.ibsCbs; d.retencao = Number(d.retencao || 1); limpa(d.toma);
       d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }
     else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }
     return d;
@@ -1983,6 +1992,9 @@ a{color:var(--accent)}
     box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));
   }
   async function emitirLote(sel, prod){
+    // Todas as NFS-e com exatamente a competência escolhida agora; se mudou depois de preparar, prepara de novo antes.
+    const comp = $("l-comp").value;
+    if(sel.some(i => i.o.tipo==="nfse" && (!comp || i.d.competencia !== comp))){ $("l-msg").textContent = "A competência mudou ou está vazia. Confira a competência acima e revise as notas de novo."; await refazer(); return; }
     loteRodando = true; renderLote();
     const info = el("div",{class:"result wait"}, "Emitindo uma nota de cada vez. Não feche o EmiteJá."); $("l-rodape").replaceChildren(info);
     let feitas = 0, erros = 0, parou = "";
@@ -1990,7 +2002,7 @@ a{color:var(--accent)}
       i.ultimo = null; i.erroEnvio = null;
       i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando…"));
       try {
-        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave });
+        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}) });
         mostrarEm(i.st, r); i.ultimo = r;
         if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;
         if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situação incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }

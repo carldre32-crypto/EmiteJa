@@ -24,6 +24,17 @@ const docId = (v) => String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const vazio = (v) => v === undefined || v === null || String(v).trim() === "";
 const falha = (m) => { const e = new Error(m); e.usuario = true; throw e; };
 
+/** Data AAAA-MM-DD que existe no calendário (rejeita 2026-13-45, 2026-02-30 etc.), entre 2000 e 2099. */
+export function competenciaValida(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? ""));
+  if (!m) return false;
+  const [a, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (a < 2000 || a > 2099) return false;
+  const d = new Date(Date.UTC(a, mes - 1, dia));
+  return d.getUTCFullYear() === a && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+export const MSG_COMPETENCIA = "Informe uma competência válida para a nova nota (a da nova operação), como 15/11/2026.";
+
 /**
  * Monta os dados da nova NFS-e a partir dos dados da nota antiga.
  * @param {object} origem dados da nota antiga (formato do formulário). Não é alterado.
@@ -31,7 +42,7 @@ const falha = (m) => { const e = new Error(m); e.usuario = true; throw e; };
  *   cadastro de tomadores com o mesmo CPF/CNPJ, ou null), emp (configuração atual da empresa).
  */
 export function montarCopia(origem, { grupos = [], competencia, tomadorCadastro = null, emp = {} } = {}) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(competencia || ""))) falha("Informe a competência da nova nota (a da nova operação).");
+  if (!competenciaValida(competencia)) falha(MSG_COMPETENCIA);
   const escolhidos = new Set(grupos.filter((g) => GRUPOS_COPIA.some((x) => x.id === g)));
   const o = JSON.parse(JSON.stringify(origem || {}));
   const dados = { competencia }, avisos = [];
@@ -41,14 +52,18 @@ export function montarCopia(origem, { grupos = [], competencia, tomadorCadastro 
   }
 
   // Tomador: do cadastro atual. Sem cadastro, os dados da nota antiga só entram com aviso para conferir.
-  let tomadorForaDoCadastro = false;
+  let tomadorForaDoCadastro = false, camposVazios = [];
   const docOrig = docId(o.toma?.doc);
   if (escolhidos.has("tomador")) {
     if (tomadorCadastro && docId(tomadorCadastro.doc) === docOrig && docOrig) {
+      // só o que está no cadastro atual; campo vazio no cadastro fica vazio (nunca completado com o valor antigo)
       dados.toma = { doc: docOrig };
       for (const c of CAMPOS_TOMA) if (!vazio(tomadorCadastro[c])) dados.toma[c] = tomadorCadastro[c];
-      const mudou = CAMPOS_TOMA.filter((c) => !vazio(o.toma?.[c]) && String(o.toma[c]).trim().toUpperCase() !== String(tomadorCadastro[c] ?? "").trim().toUpperCase());
+      const vazios = CAMPOS_TOMA.filter((c) => vazio(tomadorCadastro[c]) && !vazio(o.toma?.[c]));
+      const mudou = CAMPOS_TOMA.filter((c) => !vazio(o.toma?.[c]) && !vazio(tomadorCadastro[c]) && String(o.toma[c]).trim().toUpperCase() !== String(tomadorCadastro[c]).trim().toUpperCase());
       if (mudou.length) avisos.push(`Tomador com os dados do cadastro atual, diferentes da nota antiga em: ${mudou.map((c) => NOMES_TOMA[c]).join(", ")}.`);
+      if (vazios.length) avisos.push(`Ficam vazios (estão vazios no cadastro atual do tomador; a nota antiga tinha): ${vazios.map((c) => NOMES_TOMA[c]).join(", ")}. Confira antes de emitir.`);
+      camposVazios = vazios;
     } else if (docOrig) {
       tomadorForaDoCadastro = true;
       dados.toma = { doc: docOrig };
@@ -67,6 +82,6 @@ export function montarCopia(origem, { grupos = [], competencia, tomadorCadastro 
 
   const copiado = GRUPOS_COPIA.filter((g) => escolhidos.has(g.id) && (g.id !== "tomador" || dados.toma)).map((g) => g.nome);
   const naoCopiado = GRUPOS_COPIA.filter((g) => !copiado.includes(g.nome)).map((g) => g.nome);
-  return { dados, copiado, naoCopiado, nuncaCopiado: NUNCA_COPIADOS, avisos, tomadorForaDoCadastro };
+  return { dados, copiado, naoCopiado, nuncaCopiado: NUNCA_COPIADOS, avisos, tomadorForaDoCadastro, camposVazios };
 }
 const NOMES_TOMA = { nome: "nome", email: "e-mail", fone: "telefone", cep: "CEP", logradouro: "logradouro", numero: "número", complemento: "complemento", bairro: "bairro", cMun: "código IBGE" };

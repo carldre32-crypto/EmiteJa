@@ -382,6 +382,13 @@ async function emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confi
     if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
     subst = { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
   }
+  // Cópia de outra nota (origem): competência obrigatória e válida; e não emite de novo, por engano, uma nota que já
+  // foi copiada neste ambiente (precisa de confirmação explícita para uma segunda cópia).
+  if (b.origem && !confirmada) {
+    if (!copia.competenciaValida(b.dados?.competencia)) throw usuario(copia.MSG_COMPETENCIA);
+    const ja = (copiasPorOrigem()[String(b.origem)] || []).filter((c) => c.tpAmb === tpAmb);
+    if (ja.length && b.confirmarNovaCopia !== true) throw usuario(`Esta nota já foi emitida de novo (${ja.map((c) => c.numero).join(", ")}). Para emitir outra cópia, marque de novo e confirme.`);
+  }
   let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst,
     versao: nfse.VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb) };
   if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
@@ -612,8 +619,8 @@ function copiarNfse(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
   const grupos = Array.isArray(b.grupos) ? b.grupos.map(String) : [];
   const competencia = String(b.competencia || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(competencia)) throw usuario("Informe a competência da nova nota (a da nova operação).");
-  const emp = store.config().empresa, tomadores = store.tomadores();
+  if (!copia.competenciaValida(competencia)) throw usuario(copia.MSG_COMPETENCIA);
+  const emp = store.config().empresa, tomadores = store.tomadores(), ja = copiasPorOrigem();
   return (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((it) => {
     try {
       let origem;
@@ -627,7 +634,7 @@ function copiarNfse(b) {
       else return { erro: "Nada para copiar." };
       const doc = docId(origem.toma?.doc);
       const tomadorCadastro = doc ? tomadores.find((t) => t.doc === doc) || null : null;
-      return copia.montarCopia(origem, { grupos, competencia, tomadorCadastro, emp });
+      return { ...copia.montarCopia(origem, { grupos, competencia, tomadorCadastro, emp }), jaCopiada: it.chave ? ja[String(it.chave)] || [] : [] };
     } catch (e) { return { erro: e.usuario ? e.message : "Não consegui copiar esta nota (" + e.message + ")." }; }
   });
 }
