@@ -33,8 +33,10 @@ async function telaClientes() {
   const pg = await nav.newPage();
   const erros = []; pg.on("pageerror", (e) => erros.push(e.message));
   await pg.goto(`${URLBASE}/?t=${TOKEN}`);
+  await pg.waitForLoadState("networkidle");                                    // a tela termina de carregar antes de clicar
   await pg.click('nav.menu button[data-p="p-cli"]');
   await pg.locator(`#k-tom tr[data-doc="${DOC}"]`).waitFor();
+  await pg.waitForLoadState("networkidle");
   return { pg, erros };
 }
 const origem = (pg, campo) => pg.locator(`#t-${campo}`).locator("xpath=ancestor::label").locator(".origem").textContent();

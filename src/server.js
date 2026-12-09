@@ -27,6 +27,7 @@ import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
 import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
+import * as copia from "./copia.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -132,6 +133,7 @@ function estado() {
       lembrada: fs.existsSync(arqSenha(PASTA_PROC)) },
     empresa: cfg.empresa,
     cadastro: cadastro.cadastroParaTela(cfg.empresa),
+    copia: { grupos: copia.GRUPOS_COPIA.map(({ id, nome }) => ({ id, nome })), nunca: copia.NUNCA_COPIADOS },
     nfe: cfg.nfe,
     nfse: cfg.nfse,
     pendentes: notas.filter((n) => n.status === "pendente" && !enviandoAgora(n)).map((n) => n.chave),
@@ -604,6 +606,31 @@ function loteOrigem(mes) {
     copias: ja[n.chave] || [], ...dadosDaNota(n),
   }));
 }
+// Cópia personalizada de NFS-e: monta o formulário da nova nota com os grupos escolhidos. Lê a nota antiga sem alterá-la.
+// Itens: { chave } de uma nota desta empresa, ou { dados } de um XML/PDF importado no lote.
+function copiarNfse(b) {
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+  const grupos = Array.isArray(b.grupos) ? b.grupos.map(String) : [];
+  const competencia = String(b.competencia || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(competencia)) throw usuario("Informe a competência da nova nota (a da nova operação).");
+  const emp = store.config().empresa, tomadores = store.tomadores();
+  return (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((it) => {
+    try {
+      let origem;
+      if (it && it.chave) {
+        const reg = store.nota(String(it.chave));
+        if (!reg || reg.tipo !== "nfse") return { erro: "Nota não encontrada nesta empresa." };
+        const d = dadosDaNota(reg);
+        if (d.erro) return { erro: d.erro };
+        origem = d.dados;
+      } else if (it && it.dados && typeof it.dados === "object") origem = it.dados;
+      else return { erro: "Nada para copiar." };
+      const doc = docId(origem.toma?.doc);
+      const tomadorCadastro = doc ? tomadores.find((t) => t.doc === doc) || null : null;
+      return copia.montarCopia(origem, { grupos, competencia, tomadorCadastro, emp });
+    } catch (e) { return { erro: e.usuario ? e.message : "Não consegui copiar esta nota (" + e.message + ")." }; }
+  });
+}
 // PDF do DANFSe: com o certificado aberto, baixa o XML oficial pela chave; sem ele, usa o que dá para ler do PDF.
 async function lerPdfNota(a) {
   const p = lerDanfse(await textosPdf(Buffer.from(String(a.pdfBase64 || ""), "base64")));
@@ -913,7 +940,7 @@ const server = http.createServer(async (req, res) => {
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
       const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/usuarios": "administrador",
         "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
-        "/api/tomadores/salvar": "emissor", "/api/tomadores/sugestao": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
+        "/api/tomadores/salvar": "emissor", "/api/tomadores/sugestao": "emissor", "/api/nfse/copiar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
         "/api/nfse/certificado": "administrador" };
       if (PERM[url.pathname]) usuarios.exigir(PERM[url.pathname]);
@@ -1071,6 +1098,7 @@ const server = http.createServer(async (req, res) => {
           registro.operacao("salvar tomador", { empresa: store.ativa });
           return json(res, 200, store.tomadores());
         }
+        case "/api/nfse/copiar": return json(res, 200, { grupos: copia.GRUPOS_COPIA, itens: copiarNfse(b) });
         case "/api/tomadores/sugestao": {
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
           const campo = String(b.campo || ""), valor = String(b.valor ?? "");

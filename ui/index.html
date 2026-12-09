@@ -341,6 +341,7 @@ a{color:var(--accent)}
 
   <section class="panel" id="p-nfse" hidden>
     <div id="s-subst"></div>
+    <div id="s-copia"></div>
     <fieldset>
       <legend>Cliente (tomador)</legend>
       <div class="grid">
@@ -434,15 +435,16 @@ a{color:var(--accent)}
       <div class="grid">
         <label><b>Notas emitidas em</b><input id="l-mes" type="month"></label>
         <label><b>Tipo</b><select id="l-tipo"><option value="">NFS-e e NF-e</option><option value="nfse">Só NFS-e</option><option value="nfe">Só NF-e</option></select></label>
-        <label><b>Competência das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Vazio: avança a da nota copiada (outubro vira novembro).</span></label>
+        <label><b>Competência das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Obrigatória: a da nova operação. Não é tirada da nota antiga.</span></label>
         <label class="marcar wide"><input type="checkbox" id="l-trocames" checked> Atualizar o mês escrito na descrição e nas observações (ex.: outubro/2026 vira novembro/2026)</label>
       </div>
+      <div id="l-grupos"></div>
       <div class="row">
         <button type="button" class="btn primary" id="l-buscar">Buscar notas do mês</button>
         <label class="btn" for="l-xml">Importar PDF ou XML…</label><input id="l-xml" type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple hidden>
         <span id="l-msg" class="hint"></span>
       </div>
-      <span class="hint">Copia cliente, serviço ou produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
+      <span class="hint">Nas NFS-e, copia só o que estiver marcado em "Escolher o que copiar". Nas NF-e, copia cliente, produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
     </fieldset>
     <div id="l-lista" style="display:grid;gap:10px"></div>
     <div id="l-rodape" style="display:grid;gap:10px"></div>
@@ -679,6 +681,7 @@ a{color:var(--accent)}
   async function carregar(){
     try { estado = await api("/api/estado"); } catch(e){ aviso("bad","Não consegui falar com o EmiteJá.", e.message); return; }
     if(estado.simulado && !$("faixa-simulado")) document.body.prepend(el("div",{id:"faixa-simulado",style:"background:#b00020;color:#fff;padding:8px 16px;font-weight:700;text-align:center"}, "MODO DE TESTE: Emissor Nacional SIMULADO (" + estado.simulado + "). Nenhuma nota vai ao governo."));
+    montarEscolhaLote();
     const emp = estado.empresa || {};
     const sel = $("emp-sel");
     sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : e.nfseProcurador ? " (NFS-e por procuração)" : " (certificado fechado)"))));
@@ -1291,6 +1294,7 @@ a{color:var(--accent)}
   let substituindo = null;
   const MOTIVOS_SUBST = { "01":"Desenquadramento do Simples Nacional", "02":"Enquadramento no Simples Nacional", "03":"Inclusão retroativa de imunidade/isenção", "04":"Exclusão retroativa de imunidade/isenção", "05":"Rejeição pelo tomador ou intermediário responsável pelo recolhimento", "99":"Outros" };
   async function iniciarSubst(r){
+    pararCopia();
     let reg; try { reg = (await api("/api/notas")).find(n => n.chave === r.chave); } catch {}
     const d = reg && reg.dados;
     if(d){
@@ -1322,7 +1326,7 @@ a{color:var(--accent)}
         bairro: $("s-bairro").value.trim(), cMun: dig($("s-cmun").value) },
       descricao: $("s-desc").value.trim(), valor: money($("s-valor").value), cTribNac: dig($("s-ctn").value),
       aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),
-      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim() };
+      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim(), ...(copiandoDe ? copiaExtra : {}) };
   }
   $("s-go").onclick = () => {
     const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
@@ -1334,13 +1338,13 @@ a{color:var(--accent)}
       substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };
     }
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [...(copiandoDe && !substituir ? [["Cópia da", `NFS-e nº ${copiandoDe.numero} (nota nova, número próprio)`]] : []),["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); carregar(); }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave } : {}) }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
       catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
@@ -1348,7 +1352,7 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
+  $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
 
   // ---------- painel ----------
   const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
@@ -1587,6 +1591,7 @@ a{color:var(--accent)}
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
         if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));
+        if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small","data-copiar":r.chave,onclick:()=>iniciarCopia(r)},"Copiar"));
         if(r.tipo==="nfse" && r.status==="rejeitada" && r.confirmacao) acoes.append(el("button",{type:"button",class:"btn small","data-ver-pedido":r.confirmacao.id,onclick:async ()=>{
           const box = $("h-cancel");
           try { const n = await api("/api/nfse/confirmacao?id=" + encodeURIComponent(r.confirmacao.id)); mostrarEm(box, n); box.scrollIntoView({ block:"start" }); }
@@ -1703,6 +1708,75 @@ a{color:var(--accent)}
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não cancelar"))));
   }
 
+  // ---------- cópia personalizada de NFS-e ----------
+  // A pessoa escolhe os grupos de campos. A escolha fica lembrada neste computador. Competência e classificação IBS/CBS
+  // nunca são copiadas; o tomador vem do cadastro atual. O servidor monta a cópia (/api/nfse/copiar) sem tocar na original.
+  const CHAVE_GRUPOS = "emiteja:copia:grupos";
+  function gruposSalvos(){ const todos = (estado?.copia?.grupos||[]).map(g => g.id); try { const v = JSON.parse(localStorage.getItem(CHAVE_GRUPOS)); if(Array.isArray(v)) return v.filter(x => todos.includes(x)); } catch {} return todos; }
+  function escolhaGrupos(onchange){
+    const marcados = new Set(gruposSalvos());
+    const resumo = el("span",{class:"hint","data-resumo-copia":""});
+    const caixas = (estado?.copia?.grupos||[]).map(g => { const c = el("input",{type:"checkbox","data-grupo":g.id}); c.checked = marcados.has(g.id);
+      c.onchange = () => { atual(); try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(ler())); } catch {} if(onchange) onchange(); }; return el("label",{class:"marcar"}, c, g.nome); });
+    const ler = () => caixas.map(l => l.querySelector("input")).filter(c => c.checked).map(c => c.dataset.grupo);
+    const atual = () => { const g = ler(), nomes = (estado?.copia?.grupos||[]).filter(x => g.includes(x.id)).map(x => x.nome);
+      resumo.textContent = "Será copiado: " + (nomes.length ? nomes.join(", ") : "nada") + ". Nunca copiado: " + (estado?.copia?.nunca||[]).join("; ") + "."; };
+    atual();
+    const box = el("div",{class:"sugestoes","data-escolha-copia":""}, el("b",{}, "Escolher o que copiar (NFS-e)"), el("div",{class:"row",style:"flex-wrap:wrap;gap:6px 18px"}, ...caixas), resumo);
+    return { box, ler };
+  }
+  let escolhaLote = null;
+  function montarEscolhaLote(){ if(escolhaLote || !estado?.copia) return; escolhaLote = escolhaGrupos(() => refazer()); $("l-grupos").replaceChildren(escolhaLote.box); }
+
+  // Cópia de uma NFS-e do histórico para a emissão avulsa.
+  let copiandoDe = null, copiaExtra = {};
+  function pararCopia(){ copiandoDe = null; copiaExtra = {}; $("s-copia").replaceChildren(); }
+  function iniciarCopia(r){
+    const esc = escolhaGrupos();
+    const comp = el("input",{type:"date",id:"h-copia-comp"});
+    const msg = el("div",{});
+    const go = el("button",{type:"button",class:"btn primary","data-preencher-copia":""}, "Preencher a emissão");
+    go.onclick = async () => {
+      if(!comp.value){ msg.replaceChildren(el("div",{class:"result err"}, "Informe a competência da nova nota (a da nova operação).")); comp.focus(); return; }
+      try {
+        const res = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: esc.ler(), competencia: comp.value, itens: [{ chave: r.chave }] });
+        const c = res.itens[0]; if(c.erro) throw new Error(c.erro);
+        preencherCopia(r, c); $("h-cancel").replaceChildren();
+      } catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    $("h-cancel").replaceChildren(el("div",{class:"confirm","data-copia":r.chave},
+      el("strong",{}, `Copiar a NFS-e nº ${r.nNFSe || r.numero} de ${r.cliente || "—"} para uma nota nova`),
+      el("span",{class:"hint"}, "A nota original e os XMLs dela não mudam. A nova nota terá número próprio e histórico próprio."),
+      esc.box, el("label",{}, el("b",{}, "Competência da nova nota"), comp), msg,
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não copiar"))));
+    $("h-cancel").scrollIntoView({ block:"start" });
+  }
+  function preencherCopia(r, c){
+    pararSubst(); pararCopia();
+    const d = c.dados, emp = estado.empresa || {}, tem = (g) => c.copiado.includes((estado.copia.grupos.find(x => x.id===g)||{}).nome);
+    // o que não foi escolhido fica vazio ou no padrão atual da empresa: nada da nota antiga entra sem ter sido marcado
+    $("s-tomador").value = ""; docDosCampos = ""; limparTomadorEmissao(); $("s-doc").value = "";
+    if(d.toma){ $("s-doc").value = d.toma.doc || ""; for(const [k,i] of Object.entries(S_TOMA)) $(i).value = d.toma[k] || ""; docDosCampos = d.toma.doc || "";
+      if(tomadores.some(t => t.doc === d.toma.doc)) $("s-tomador").value = d.toma.doc; }
+    $("s-desc").value = d.descricao || ""; $("s-valor").value = d.valor!=null ? String(d.valor).replace(".",",") : ""; $("s-obs").value = d.observacoes || "";
+    $("s-ret").value = String(tem("iss") && d.retencao ? d.retencao : 1);
+    $("s-aliq").value = tem("iss") && d.aliquota!=null ? String(d.aliquota).replace(".",",") : (emp.aliqIss || "");
+    $("s-ctn").value = tem("codigos") && d.cTribNac ? d.cTribNac : (emp.cTribNac || "");
+    $("s-comp-data").value = d.competencia;
+    copiaExtra = {}; for(const k of ["cTribMun","cNBS","cLocPrestacao"]) if(d[k]) copiaExtra[k] = d[k];
+    copiandoDe = { chave: r.chave, numero: r.nNFSe || r.numero };
+    const extras = Object.entries(copiaExtra).map(([k,v]) => ({cTribMun:"código municipal",cNBS:"NBS",cLocPrestacao:"local da prestação"})[k] + " " + v);
+    $("s-copia").replaceChildren(el("div",{class:"confirm","data-copia-ativa":r.chave},
+      el("strong",{}, `Cópia da NFS-e nº ${copiandoDe.numero}: nota nova, com número próprio`),
+      el("span",{}, "Copiado: " + (c.copiado.length ? c.copiado.join(", ") : "nada") + "."),
+      el("span",{class:"hint"}, "Não copiado: " + [...c.naoCopiado, ...c.nuncaCopiado].join("; ") + "."),
+      extras.length ? el("span",{class:"hint"}, "Também vão na nota: " + extras.join(", ") + ".") : null,
+      ...c.avisos.map(a => el("span",{class:"hint",style:"color:var(--warn)","data-aviso-copia":""}, a)),
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn small",onclick:()=>{ pararCopia(); $("s-clear").click(); }},"Desfazer cópia"))));
+    document.querySelector('nav.menu button[data-p="p-nfse"]').click();
+    mostrarPrev("s");
+  }
+
   // ---------- lote do mês ----------
   const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
@@ -1731,18 +1805,42 @@ a{color:var(--accent)}
     const r = ym + "-" + String(Math.min(Number(data.slice(8,10)) || 1, fim)).padStart(2,"0"), hoje = hojeLocal();
     return r > hoje ? hoje : r;
   }
-  function prepararItem(o){
+  // NF-e: como antes (copia cliente, produtos e valores). NFS-e: o servidor monta só o que foi escolhido.
+  function prepararNfe(o){
     const d = JSON.parse(JSON.stringify(o.dados || {}));
-    // Quantos meses entre a nota copiada e hoje: a competência e o texto andam o mesmo tanto.
     const passo = o.dhEmi ? Math.max(0, nMes(hojeLocal().slice(0,7)) - nMes(o.dhEmi.slice(0,7))) : 0;
-    if(o.tipo==="nfse") d.competencia = $("l-comp").value || (d.competencia ? avancar(d.competencia, passo) : undefined);
     if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, passo); d.observacoes = trocaMes(d.observacoes, passo); }
     const jaAqui = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
     return { o, d, sel: !o.erro && !jaAqui.length, res: null };
   }
-  function carregarLote(lista, origem){
+  async function prepararLote(lista){
+    const comp = $("l-comp").value, nfse = lista.filter(o => !o.erro && o.tipo==="nfse");
+    let copias = [];
+    if(comp && nfse.length){
+      montarEscolhaLote();
+      const r = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: escolhaLote ? escolhaLote.ler() : [], competencia: comp,
+        itens: nfse.map(o => o.deArquivo ? { dados: o.dados } : { chave: o.chave }) });
+      copias = r.itens;
+    }
+    let k = 0;
+    return lista.map(o => {
+      if(o.erro || o.tipo!=="nfse") return prepararNfe(o);
+      if(!comp) return { o, d: null, sel: false, res: null, espera: "Informe a competência das novas NFS-e (acima) para preparar a cópia." };
+      const c = copias[k++] || { erro: "Sem resposta." };
+      if(c.erro) return { o, d: null, sel: false, res: null, espera: c.erro };
+      const d = c.dados;
+      const antes = (o.dados && o.dados.competencia) || o.dhEmi || "";
+      const passo = antes ? nMes(comp.slice(0,7)) - nMes(antes.slice(0,7)) : 0;
+      if($("l-trocames").checked && passo){ if(d.descricao) d.descricao = trocaMes(d.descricao, passo); if(d.observacoes) d.observacoes = trocaMes(d.observacoes, passo); }
+      const jaAqui = (o.copias||[]).filter(c2 => c2.tpAmb===tpAmb);
+      return { o, d, copia: c, sel: !jaAqui.length, res: null };
+    });
+  }
+  async function carregarLote(lista, origem){
     const tipo = $("l-tipo").value;
-    lote = lista.filter(o => !tipo || o.tipo===tipo || o.erro).map(prepararItem);
+    montarEscolhaLote();
+    try { lote = await prepararLote(lista.filter(o => !tipo || o.tipo===tipo || o.erro)); }
+    catch(e){ $("l-msg").textContent = e.message; return; }
     const ok = lote.filter(i => !i.o.erro).length;
     $("l-msg").textContent = ok ? `${ok} nota(s) ${origem}.` : `Nenhuma nota ${origem}.`;
     renderLote();
@@ -1750,7 +1848,7 @@ a{color:var(--accent)}
   $("l-buscar").onclick = async () => {
     if(loteRodando) return;
     $("l-msg").textContent = "Buscando…";
-    try { carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }
+    try { await carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }
     catch(e){ $("l-msg").textContent = e.message; }
   };
   $("l-xml").onchange = async () => {
@@ -1759,10 +1857,17 @@ a{color:var(--accent)}
     $("l-msg").textContent = "Lendo os arquivos…";
     const b64 = async (f) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for(let i=0;i<u.length;i+=32768) s += String.fromCharCode.apply(null, u.subarray(i, i+32768)); return btoa(s); };
     try { const arquivos = await Promise.all(fs_.map(async f => /\.pdf$/i.test(f.name) || f.type==="application/pdf" ? { nome: f.name, pdfBase64: await b64(f) } : { nome: f.name, xml: await f.text() }));
-      carregarLote(await api("/api/lote/importar", { arquivos }), "lidas dos arquivos"); }
+      await carregarLote((await api("/api/lote/importar", { arquivos })).map(o => ({ ...o, deArquivo: true })), "lidas dos arquivos"); }
     catch(e){ $("l-msg").textContent = e.message; }
   };
-  const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };
+  // Mudou competência, grupos ou o mês no texto: prepara de novo as que ainda não foram emitidas (a marcação fica).
+  async function refazer(){
+    if(loteRodando || !lote.length) return;
+    const pend = lote.filter(i => !i.res), feitos = lote.filter(i => i.res);
+    try { const novos = await prepararLote(pend.map(i => i.o)); novos.forEach((n, k) => { if(n.d && pend[k].d && !pend[k].sel) n.sel = false; }); lote = [...feitos, ...novos]; }
+    catch(e){ $("l-msg").textContent = e.message; return; }
+    renderLote();
+  }
   $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;
   const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);
   // Botão que passa o texto inteiro (inclusive o já digitado) para MAIÚSCULAS.
@@ -1783,7 +1888,7 @@ a{color:var(--accent)}
   // Bloco com o resto dos dados da nota, tudo editável. Abre sozinho quando a nota veio de PDF ou tem aviso.
   function maisCampos(o, titulo, ...campos){
     const det = el("details",{class:"wide"}, el("summary",{style:"cursor:pointer;font-weight:600;color:var(--accent)"}, "Editar " + titulo.toLowerCase()), el("div",{class:"grid", style:"margin-top:10px"}, ...campos));
-    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length)) det.open = true;
+    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length) || o.abrirDetalhes) det.open = true;
     return det;
   }
   function renderLote(){
@@ -1800,6 +1905,11 @@ a{color:var(--accent)}
         o.tpAmb ? el("span",{class:"pill "+(o.tpAmb===1?"p":"h")}, o.tpAmb===1?"real":"teste") : null));
       if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "Já emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."));
       if(o.aviso) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, o.aviso));
+      if(o.tipo==="nfse" && !i.d){ chk.disabled = true; card.classList.add("off"); card.append(el("span",{class:"hint","data-espera":""}, i.espera || "")); box.append(card); continue; }
+      if(o.tipo==="nfse" && i.copia){
+        card.append(el("span",{class:"hint","data-copiado":""}, "Copiado: " + (i.copia.copiado.length ? i.copia.copiado.join(", ") : "nada") + ". Competência e classificação IBS/CBS: da nova operação e da empresa."));
+        i.copia.avisos.forEach(a => card.append(el("span",{class:"hint", style:"color:var(--warn)","data-aviso-copia":""}, a)));
+      }
       const g = el("div",{class:"grid"});
       if(o.tipo==="nfse"){
         const ret = el("select",{}, el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);
@@ -1811,7 +1921,7 @@ a{color:var(--accent)}
             return el("label",{}, el("b",{},"Competência"), c); })(),
           campo("Informações complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
         const t = i.d.toma = i.d.toma || {};
-        g.append(maisCampos(o, "Cliente, endereço e códigos do serviço",
+        g.append(maisCampos({ ...o, abrirDetalhes: i.copia && (i.copia.tomadorForaDoCadastro || !i.d.toma.doc) }, "Cliente, endereço e códigos do serviço",
           campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou razão social", t.nome, v => t.nome = v, { cls:"wide" }),
           campo("E-mail", t.email, v => t.email = v), campo("Telefone", t.fone, v => t.fone = v),
           campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),
@@ -1845,7 +1955,7 @@ a{color:var(--accent)}
   function dadosLote(i){
     const d = JSON.parse(JSON.stringify(i.d));
     const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });
-    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; d.retencao = Number(d.retencao || 1); limpa(d.toma);
+    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; delete d.ibsCbs; d.retencao = Number(d.retencao || 1); limpa(d.toma);
       d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }
     else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }
     return d;
@@ -1853,7 +1963,7 @@ a{color:var(--accent)}
   function rodapeLote(){
     const box = $("l-rodape"); box.replaceChildren();
     if(!lote.length) return;
-    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro);
+    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro && i.d);
     const total = sel.reduce((t,i) => t + (totalItem(i)||0), 0);
     const prod = tpAmb===1;
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, sel.length ? `Revisar e emitir ${sel.length} nota(s)` : "Nenhuma nota marcada");
@@ -1890,7 +2000,7 @@ a{color:var(--accent)}
       }
     }
     loteRodando = false; carregar();
-    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro).length;
+    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro && i.d).length;
     renderLote();
     $("l-rodape").prepend(el("div",{class:"result "+(erros||parou ? "err" : "ok")},
       el("strong",{}, `${feitas} nota(s) emitida(s)` + (erros ? `, ${erros} com problema` : "") + "."),
