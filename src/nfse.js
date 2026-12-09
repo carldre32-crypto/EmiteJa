@@ -137,15 +137,12 @@ export const comDeclaracao = (xml) => DECL + String(xml).replace(/^\uFEFF?<\?xml
 export const gz64 = (xml) => zlib.gzipSync(Buffer.from(comDeclaracao(xml), "utf8")).toString("base64");
 export const ungz64 = (b64) => zlib.gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
 
-// Só para testes automatizados: EMITEJA_SEFIN_SIMULADO aponta o envio para um Emissor Nacional falso no próprio
-// computador (http://127.0.0.1:porta). Qualquer outro endereço é recusado, para nunca desviar notas reais.
-function simulado() {
-  const v = process.env.EMITEJA_SEFIN_SIMULADO;
-  if (!v) return null;
-  const u = new URL(v);
-  if (u.protocol !== "http:" || u.hostname !== "127.0.0.1") throw new Error("EMITEJA_SEFIN_SIMULADO só aceita http://127.0.0.1.");
-  return u;
-}
+// Emissor Nacional simulado (só testes): ligado pelo servidor na abertura, depois de configSimulado (simulado.js)
+// conferir modo de teste, endereço local e pasta temporária. Sem isso, as variáveis de ambiente não fazem nada aqui.
+let SIM = null;
+export function usarSimulado(cfg) { SIM = cfg && /^http:\/\/127\.0\.0\.1:\d+$/.test(cfg.origin) ? new URL(cfg.origin) : null; }
+export const simuladoAtivo = () => !!SIM;
+const simulado = () => SIM;
 function req(tpAmb, metodo, caminho, corpo, cert) {
   const sim = simulado();
   const u = new URL(sim ? `${sim.origin}/${tpAmb}${caminho}` : SEFIN[tpAmb] + caminho);
@@ -209,7 +206,7 @@ export async function consultarNfse(tpAmb, chave, cert) {
 // PDF oficial do DANFSe, gerado pelo Ambiente de Dados Nacional (ADN). Pode estar fora do ar: quem chama tem plano B.
 export const ADN = { 1: "https://adn.nfse.gov.br", 2: "https://adn.producaorestrita.nfse.gov.br" };
 export function baixarDanfse(tpAmb, chave, cert) {
-  if (process.env.EMITEJA_SEFIN_SIMULADO) return Promise.reject(new Error("ADN desligado no modo de teste"));
+  if (SIM) return Promise.reject(new Error("ADN desligado no modo de teste"));
   const u = new URL(`${ADN[tpAmb]}/danfse/${chave}`);
   return new Promise((resolve, reject) => {
     const r = https.request({ hostname: u.hostname, path: u.pathname, method: "GET", key: cert.keyPem, cert: cert.chainPem || cert.certPem,

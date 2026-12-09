@@ -654,6 +654,7 @@ a{color:var(--accent)}
   $("emp-nova").onclick = () => trocarEmpresa("/api/empresas/nova", {});
   async function carregar(){
     try { estado = await api("/api/estado"); } catch(e){ aviso("bad","Não consegui falar com o EmiteJá.", e.message); return; }
+    if(estado.simulado && !$("faixa-simulado")) document.body.prepend(el("div",{id:"faixa-simulado",style:"background:#b00020;color:#fff;padding:8px 16px;font-weight:700;text-align:center"}, "MODO DE TESTE: Emissor Nacional SIMULADO (" + estado.simulado + "). Nenhuma nota vai ao governo."));
     const emp = estado.empresa || {};
     const sel = $("emp-sel");
     sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : e.nfseProcurador ? " (NFS-e por procuração)" : " (certificado fechado)"))));

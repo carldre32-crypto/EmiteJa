@@ -25,6 +25,7 @@ import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
 import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
 import * as envio from "./envio.js";
+import { configSimulado } from "./simulado.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -36,6 +37,11 @@ function pastaBase() {
   return path.basename(dir).toLowerCase() === "programa" ? path.dirname(dir) : dir;
 }
 const BASE = pastaBase();
+// Emissor Nacional simulado: só em teste explícito (ver simulado.js). Configuração errada: o programa não abre.
+let SIMULADO = null;
+try { SIMULADO = configSimulado(process.env, BASE); } catch (e) { console.error(e.message); process.exit(2); }
+nfse.usarSimulado(SIMULADO);
+if (SIMULADO) console.log(`*** MODO DE TESTE: Emissor Nacional SIMULADO em ${SIMULADO.origin}. Nenhuma nota vai ao governo. ***`);
 const store = criarStore(BASE);
 registro.iniciar(store.DADOS);
 usuarios.iniciar(store.DADOS);
@@ -117,6 +123,7 @@ function estado() {
   const notas = store.notas();
   return {
     ativa: store.ativa,
+    ...(SIMULADO ? { simulado: SIMULADO.origin } : {}),
     empresas: store.empresas().map((e) => ({ ...e, aberto: certs.has(e.id) })),
     certificado: { ...(cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: fs.existsSync(store.pfxPath) }),
       lembrada: fs.existsSync(arqSenha(store.atual.pasta)), podeLembrar: senhas.disponivel, abrindoSalvas },
@@ -314,6 +321,12 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
 }
 
 async function emitirNFSe(b) {
+  if (b.confirmacao) {
+    // Antes de tudo (até do certificado): a confirmação só vale na empresa e na pasta de dados onde nasceu.
+    if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Selecione a empresa da nota recusada.");
+    const o = store.notas().find((n) => n.confirmacao && n.confirmacao.id === String(b.confirmacao.id || ""));
+    if (o) conferirOrigem(o.confirmacao);
+  }
   const cert = exigirCertNfse();
   const procuracao = usaProcurador();
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
@@ -332,6 +345,7 @@ async function emitirNFSe(b) {
     if (!orig) throw usuario("Não há confirmação pendente com esse identificador. Emita de novo.");
     if (orig.tpAmb !== tpAmb) throw usuario("A confirmação é de outro ambiente.");
     const ped = orig.confirmacao;
+    conferirOrigem(ped, emp);
     const hash = envio.hashConteudoDps(emp, orig.dados, ped.params);
     store.mudarConfirmacao(id, (n, p) => envio.reservarConfirmacao(p, { id, hash, por: `${quem().usuario} em ${quem().computador}` }));
     registro.operacao("confirmar envio sem código municipal", { ...resumo(orig), confirmacao: id });
@@ -389,7 +403,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
-      ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
+      ...(SIMULADO ? { simulado: true } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   const { serie, numero } = reg;
   // Cada tentativa grava o XML assinado num arquivo novo (o nome leva a hora da reserva e o número da tentativa);
@@ -448,6 +462,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     if (res.parar) {
       // E0314 em produção: a nota não é reenviada sem o código municipal sem a confirmação do usuário.
       reg.confirmacao = envio.pedirConfirmacao({ xmlRecusado: res.dps.xml, opc, tpAmb, cTribMun: res.parar.cTribMun, codigo: res.parar.codigo, mensagem: res.parar.mensagem });
+      reg.confirmacao.origem = origemDaEmpresa(emp);
       if (subst) reg.confirmacao.substituir = b.substituir;
       reg.motivo += ` | O Emissor Nacional recusou o código municipal ${res.parar.cTribMun}. A nota NÃO foi reenviada: confirme o envio sem o código ou cancele.`;
     }
@@ -458,9 +473,26 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   return reg;
 }
 
+// O pedido pertence à empresa (id e CNPJ) e à pasta de dados onde nasceu. Outra empresa selecionada, outra pasta ou
+// uma nota copiada para outro lugar não usam nem recuperam o pedido.
+// A pasta é identificada por um código gravado nela (id-pasta.txt), e não pelo caminho: o mesmo servidor pode aparecer
+// como \\servidor\... num computador e Z:\... em outro.
+function idPasta() {
+  const f = path.join(store.atual.pasta, "id-pasta.txt");
+  try { fs.writeFileSync(f, crypto.randomUUID(), { flag: "wx" }); } catch { /* já existe */ }
+  return fs.readFileSync(f, "utf8").trim();
+}
+const origemDaEmpresa = (emp) => ({ empresa: store.ativa, cnpj: docId(emp.cnpj), pasta: idPasta() });
+function conferirOrigem(ped, emp = store.config().empresa) {
+  const o = ped && ped.origem, aqui = origemDaEmpresa(emp);
+  if (!o || o.empresa !== aqui.empresa || o.cnpj !== aqui.cnpj || o.pasta !== aqui.pasta) throw usuario("Esta confirmação é de outra empresa ou de outra pasta de dados. Selecione a empresa da nota recusada.");
+}
 // Cancelamento do pedido de confirmação do E0314: a emissão para aqui e o histórico fica guardado.
 function cancelarConfirmacao(b) {
   const id = String(b.id || "");
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Selecione a empresa da nota recusada.");
+  const antes = store.notas().find((x) => x.confirmacao && x.confirmacao.id === id);
+  if (antes) conferirOrigem(antes.confirmacao);
   const n = store.mudarConfirmacao(id, (nota, p) => envio.cancelarPedido(p, { id, por: `${quem().usuario} em ${quem().computador}` }),
     { motivoCancelamento: "Emissão interrompida pelo usuário depois da recusa do código municipal (E0314)." });
   registro.operacao("cancelar envio sem código municipal", { ...resumo(n), confirmacao: id });
@@ -470,6 +502,7 @@ function cancelarConfirmacao(b) {
 function verConfirmacao(chave, id) {
   const n = store.notas().find((x) => x.confirmacao && (id ? x.confirmacao.id === id : x.chave === chave));
   if (!n) throw usuario("Esta nota não tem confirmação pendente.");
+  conferirOrigem(n.confirmacao);
   return comPedidoParaTela(n);
 }
 

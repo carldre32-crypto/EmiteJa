@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import zlib from "node:zlib";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import forge from "node-forge";
@@ -18,7 +18,8 @@ import forge from "node-forge";
 const require = createRequire(import.meta.url);
 let chromium = null;
 try { ({ chromium } = require("playwright")); } catch { /* sem navegador: pula */ }
-const PROGRAMA = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "programa", "emiteja.cjs");
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const PROGRAMA = path.join(AQUI, "..", "programa", "emiteja.cjs");
 const CNPJ = "11343899000161";
 
 // ---------- Emissor Nacional falso ----------
@@ -31,6 +32,10 @@ function emissorFalso() {
         const xml = zlib.gunzipSync(Buffer.from(JSON.parse(corpo).dpsXmlGZipB64, "base64")).toString("utf8");
         gov.recebidos.push({ url: req.url, xml });
         if (gov.modo === "cair") { req.socket.destroy(); return; }         // recebeu e não respondeu
+        if (gov.modo === "segurar") {                                       // transmissão demorada: só responde quando o teste soltar
+          gov.modo = "normal";
+          return gov.aoReceber(() => { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ erros: [{ Codigo: "E0001", Descricao: "Recusa de teste" }] })); });
+        }
         if (/<cTribMun>/.test(xml)) {
           res.writeHead(400, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ erros: [{ Codigo: "E0314", Descricao: "Código de tributação municipal não cadastrado para o município" }] }));
@@ -69,14 +74,14 @@ const api = async (p, body) => {
 const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", cNBS: "113022100",
   toma: { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" } };
 const emitir = () => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 1, confirmarProducao: true, dados: DADOS });
-const notasArq = () => path.join(BASE, "dados", "empresas", ativa, "notas.json");
+const notasArq = (emp = ativa) => path.join(BASE, "dados", "empresas", emp, "notas.json");
 const editarNota = (chave, fn) => { const l = JSON.parse(fs.readFileSync(notasArq(), "utf8")); fn(l.find((n) => n.chave === chave && n.confirmacao)); fs.writeFileSync(notasArq(), JSON.stringify(l)); };
 
 before(async () => {
   if (!chromium) return;
   srv = await emissorFalso();
   BASE = fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-e2e-"));
-  prog = spawn(process.execPath, [PROGRAMA], { env: { ...process.env, EMITEJA_BASE: BASE, EMITEJA_NAO_ABRIR: "1", EMITEJA_PORTA: String(20000 + Math.floor(Math.random() * 20000)),
+  prog = spawn(process.execPath, [PROGRAMA], { env: { ...process.env, EMITEJA_BASE: BASE, EMITEJA_NAO_ABRIR: "1", EMITEJA_MODO_TESTE: "1", EMITEJA_PORTA: String(20000 + Math.floor(Math.random() * 20000)),
     EMITEJA_SEFIN_SIMULADO: `http://127.0.0.1:${srv.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
   const url = await new Promise((ok, falha) => {
     let s = ""; prog.stdout.on("data", (d) => { s += d; const m = s.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]+/); if (m) ok(m[0]); });
@@ -201,4 +206,82 @@ test("Envio sem resposta: confirmação fica em transmissão iniciada e não há
   // a tentativa sem resposta ficou registrada com o XML
   const nova = JSON.parse(fs.readFileSync(notasArq(), "utf8")).find((n) => n.chave === v.confirmacao.novaNota);
   assert.equal(nova.tentativas.at(-1).resultado, "sem_resposta"); assert.ok(nova.tentativas.at(-1).arquivo);
+  // limpeza para os testes seguintes: dá a nota incerta como resolvida (como se a consulta tivesse respondido)
+  const l = JSON.parse(fs.readFileSync(notasArq(), "utf8")); l.find((n) => n.chave === nova.chave).status = "rejeitada";
+  fs.writeFileSync(notasArq(), JSON.stringify(l));
+});
+
+// Outro processo (outro computador na mesma pasta de rede) tentando usar a confirmação, com o relógio adiantado.
+const outroProcesso = (id, hash, agora) => execFileSync(process.execPath, [path.join(AQUI, "ajuda-confirmar.mjs"), BASE, id, hash, agora.toISOString()], { encoding: "utf8" }).trim();
+
+test("Transmissão demorada (mais de 3 min): estado gravado antes do envio e outro processo não reutiliza a confirmação", { skip: !chromium && "Playwright não instalado" }, async () => {
+  gov.recebidos = []; gov.modo = "normal";
+  const r0 = await emitir(); assert.ok(r0.confirmacao, JSON.stringify(r0)); const id = r0.confirmacao.id;
+  const pedidoNoDisco = () => JSON.parse(fs.readFileSync(notasArq(), "utf8")).find((n) => n.confirmacao && n.confirmacao.id === id).confirmacao;
+  let soltar, noDiscoAoReceber;
+  const recebeu = new Promise((ok) => { gov.aoReceber = (fn) => { noDiscoAoReceber = pedidoNoDisco(); soltar = fn; ok(); }; });
+  gov.modo = "segurar";
+  const envio = api("/api/nfse/confirmacao", { acao: "usar", id, empresa: ativa, tpAmb: 1, confirmarProducao: true });
+  await recebeu;                                                          // o governo recebeu e ainda não respondeu
+  // no instante em que o governo recebeu, o arquivo já dizia "transmissão iniciada"
+  assert.ok(noDiscoAoReceber.transmissaoIniciadaEm, "transmissaoIniciadaEm não estava gravado quando o governo recebeu");
+  assert.ok(noDiscoAoReceber.reservadaEm);
+  // outro processo, com o relógio 4, 10 e 60 minutos à frente (reserva de 3 min já "vencida"): recusado
+  for (const min of [4, 10, 60]) assert.match(outroProcesso(id, noDiscoAoReceber.hash, new Date(Date.now() + min * 60000)), /Não reenvie/);
+  // e pela própria tela/servidor também
+  const tela = await api("/api/nfse/confirmacao", { acao: "usar", id, empresa: ativa, tpAmb: 1, confirmarProducao: true });
+  assert.equal(tela.ok, false);
+  assert.equal(gov.recebidos.length, 2);
+  soltar();                                                               // o governo responde (recusa de teste)
+  const r = await envio;
+  assert.equal(r.status, "rejeitada", r.erro);
+  assert.equal(pedidoNoDisco().resultado.status, "rejeitada");
+  assert.match(outroProcesso(id, noDiscoAoReceber.hash, new Date(Date.now() + 4 * 60000)), /já foi usada/);
+  assert.equal(gov.recebidos.length, 2);                                  // nenhum envio a mais
+});
+
+test("Confirmação presa à empresa e à pasta de dados de origem", { skip: !chromium && "Playwright não instalado" }, async () => {
+  gov.recebidos = []; gov.modo = "normal";
+  const r0 = await emitir(); const id = r0.confirmacao.id;
+  const A = ativa;
+  const usar = (empresa) => api("/api/nfse/confirmacao", { acao: "usar", id, empresa, tpAmb: 1, confirmarProducao: true });
+  const cancelar = (empresa) => api("/api/nfse/confirmacao", { acao: "cancelar", id, empresa });
+
+  // troca para outra empresa
+  const nova = await api("/api/empresas/nova", {});
+  assert.ok(nova.ok, nova.erro); const B = nova.ativa; assert.notEqual(B, A);
+  ativa = B;
+  for (const r of [await api("/api/nfse/confirmacao?id=" + id), await usar(B), await usar(A), await cancelar(B), await cancelar(A)]) assert.equal(r.ok, false);
+
+  // mesmo copiando a nota recusada para dentro da outra empresa, a confirmação não serve lá
+  const notaA = JSON.parse(fs.readFileSync(notasArq(A), "utf8")).find((n) => n.confirmacao && n.confirmacao.id === id);
+  fs.writeFileSync(notasArq(B), JSON.stringify([notaA]));
+  const ver = await api("/api/nfse/confirmacao?id=" + id);
+  assert.equal(ver.ok, false); assert.match(ver.erro, /outra empresa ou de outra pasta/);
+  const u = await usar(B); assert.equal(u.ok, false); assert.match(u.erro, /outra empresa ou de outra pasta/);
+  const c = await cancelar(B); assert.equal(c.ok, false); assert.match(c.erro, /outra empresa ou de outra pasta/);
+  assert.equal(JSON.parse(fs.readFileSync(notasArq(B), "utf8"))[0].confirmacao.canceladoEm, undefined);
+  assert.equal(gov.recebidos.length, 1);
+
+  // volta para a empresa de origem: o pedido continua pendente e intacto
+  const volta = await api("/api/empresas/usar", { id: A });
+  assert.ok(volta.ok, volta.erro); ativa = A;
+  const v = await api("/api/nfse/confirmacao?id=" + id);
+  assert.equal(v.confirmacao.estado, "pendente");
+
+  // a mesma empresa em OUTRA pasta de dados (identificador da pasta diferente): recusado
+  const idArq = path.join(BASE, "dados", "empresas", A, "id-pasta.txt");
+  const original = fs.readFileSync(idArq, "utf8");
+  fs.writeFileSync(idArq, "00000000-0000-4000-8000-000000000000");
+  try {
+    const o = await api("/api/nfse/confirmacao?id=" + id);
+    assert.equal(o.ok, false); assert.match(o.erro, /outra empresa ou de outra pasta/);
+    const ou = await usar(A); assert.equal(ou.ok, false); assert.match(ou.erro, /outra empresa ou de outra pasta/);
+  } finally { fs.writeFileSync(idArq, original); }
+  assert.equal(gov.recebidos.length, 1);
+
+  // de volta à pasta certa, a confirmação ainda funciona uma vez
+  const ok = await usar(A);
+  assert.equal(ok.status, "autorizada", ok.erro);
+  assert.equal(gov.recebidos.length, 2);
 });

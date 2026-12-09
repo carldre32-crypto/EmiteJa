@@ -254,6 +254,31 @@ test("Concorrência: três processos confirmando ao mesmo tempo, só um consegue
   assert.equal(res.filter((x) => /sendo usada/.test(x)).length, 2, res.join(" | "));
 });
 
+const outroProcesso = (base, id, h, agora) => new Promise((ok) => {
+  const c = spawn(process.execPath, [path.join(AQUI, "ajuda-confirmar.mjs"), base, id, h, ...(agora ? [agora.toISOString()] : [])], { stdio: ["ignore", "pipe", "pipe"] });
+  let s = ""; c.stdout.on("data", (d) => (s += d)); c.on("close", () => ok(s.trim()));
+});
+
+test("Transmissão com mais de 3 minutos: a reserva não vence e outro processo não reutiliza a confirmação", async () => {
+  const { base, store } = lojaTemp();
+  const p = notaComPedido(store);
+  const t0 = Date.now(), em = (min) => new Date(t0 + min * 60000);
+  store.mudarConfirmacao(p.id, (n, ped) => envio.reservarConfirmacao(ped, { id: p.id, hash: hashAgora(p), agora: em(0) }));
+  store.mudarConfirmacao(p.id, () => envio.iniciarTransmissao("DPSNOVA", em(0.5)));
+  // o estado de transmissão já está no disco antes de qualquer operação de rede
+  assert.ok(JSON.parse(fs.readFileSync(path.join(store.atual.pasta, "notas.json"), "utf8")).find((n) => n.chave === "DPS1").confirmacao.transmissaoIniciadaEm);
+  for (const min of [4, 10, 60]) {
+    assert.equal(envio.estadoConfirmacao(store.nota("DPS1").confirmacao, em(min)), "transmissao_iniciada");
+    assert.match(await outroProcesso(base, p.id, hashAgora(p), em(min)), /Não reenvie/);
+  }
+  // comparação: só reservada (sem transmissão), depois de 4 minutos outro processo pode assumir
+  const { base: b2, store: s2 } = lojaTemp();
+  const p2 = notaComPedido(s2);
+  s2.mudarConfirmacao(p2.id, (n, ped) => envio.reservarConfirmacao(ped, { id: p2.id, hash: hashAgora(p2), agora: em(0) }));
+  assert.match(await outroProcesso(b2, p2.id, hashAgora(p2), em(1)), /sendo usada/);
+  assert.equal(await outroProcesso(b2, p2.id, hashAgora(p2), em(4)), "ok");
+});
+
 test("Tentativas gravadas não são regravadas e entram no manifesto com SHA-256", () => {
   const { store } = lojaTemp();
   const reg = { chave: "DPS2", tipo: "nfse", tpAmb: 2, competencia: "2026-12", dhEmi: "2026-12-09T10:00:00-03:00" };
