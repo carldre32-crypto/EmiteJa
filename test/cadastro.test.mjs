@@ -129,3 +129,60 @@ test("Telefone e e-mail do cadastro saem no grupo prest da DPS (sem mudar o leia
   const sem = montarDps({ ...emp, fone: "", email: "" }, dados, { tpAmb: 2, serie: 1, nDPS: 1 }).xml.match(/<prest>[\s\S]*?<\/prest>/)[0];
   assert.doesNotMatch(sem, /<fone>|<email>/);
 });
+
+// ---------- Etapa 3: tomadores ----------
+import { tomadorDaNota, aceitarSugestaoTomador, CAMPOS_TOMADOR } from "../src/cadastro.js";
+const TOMA = { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", email: "contato@instituto.org", fone: "3133334444", cep: "30130011",
+  logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS", cMun: "3106200" };
+const NOTA = (n, tpAmb = 1) => ({ chave: "DPS" + n, nNFSe: String(n), tpAmb });
+
+test("Tomador novo vindo de NFS-e autorizada: criado com origem 'NFS-e autorizada', nota e data", () => {
+  const r = tomadorDaNota(null, TOMA, { em: "2026-12-08T10:00:00-03:00", nota: NOTA(9, 2) });
+  assert.equal(r.doc, "44641193000135"); assert.equal(r.fone, "3133334444");
+  assert.deepEqual(r.origens.fone, { origem: "nota", em: "2026-12-08T10:00:00-03:00", nota: NOTA(9, 2) });
+  assert.equal(r.origens.complemento, undefined); assert.deepEqual(r.sugestoes, []);
+});
+
+test("Tomador antigo (sem origens): lido sem migração; nota preenche só o vazio e o diferente vira sugestão", () => {
+  const antigo = { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", fone: "3100000000", cep: "30130011", ultimaNota: "2026-11-01" };
+  assert.deepEqual(origemDe(antigo, "fone"), { origem: "manual", em: null, legado: true });
+  const r = tomadorDaNota(antigo, TOMA, { em: "2026-12-08T10:00:00-03:00", nota: NOTA(10) });
+  assert.equal(r.fone, "3100000000");                                         // não trocado
+  assert.equal(r.origens.fone, undefined);                                    // continua sem registro (legado)
+  assert.equal(r.email, "contato@instituto.org"); assert.equal(r.origens.email.origem, "nota");
+  assert.deepEqual(r.sugestoes.map((s) => [s.campo, s.valor, s.atual]), [["fone", "3133334444", "3100000000"]]);
+  assert.equal(antigo.email, undefined);                                      // não altera o objeto recebido
+});
+
+test("Tomador: igual com máscara não sugere; nota mais antiga que o digitado não sugere; recusado não volta", () => {
+  const t = { ...TOMA, fone: "(31) 3333-4444", origens: { numero: { origem: "manual", em: "2026-12-09T10:00:00Z" } }, numero: "2900" };
+  assert.deepEqual(tomadorDaNota(t, TOMA, { em: "2026-12-08T10:00:00-03:00", nota: NOTA(9) }).sugestoes, []);
+  const r = tomadorDaNota(t, TOMA, { em: "2026-12-10T10:00:00-03:00", nota: NOTA(11) });
+  assert.deepEqual(r.sugestoes.map((s) => s.campo), ["numero"]);
+  const rec = { ...r, ...recusarSugestao(r, "numero", "2881") };
+  assert.deepEqual(tomadorDaNota(rec, TOMA, { em: "2026-12-11T10:00:00-03:00", nota: NOTA(12) }).sugestoes, []);
+});
+
+test("Tomador: aceitar grava a origem da sugestão (nota e data); campo mudado depois não troca", () => {
+  const r = tomadorDaNota({ doc: TOMA.doc, nome: "INSTITUTO", fone: "3100000000" }, TOMA, { em: "2026-12-08T10:00:00-03:00", nota: NOTA(10) });
+  const m = aceitarSugestaoTomador(r, "fone", "3133334444", { agora: new Date("2026-12-09T12:00:00Z"), por: "carlos em PC1" });
+  assert.equal(m.fone, "3133334444");
+  assert.deepEqual(m.origens.fone, { origem: "nota", em: "2026-12-08T10:00:00-03:00", nota: NOTA(10), aceitoEm: "2026-12-09T12:00:00.000Z", aceitoPor: "carlos em PC1" });
+  assert.throws(() => aceitarSugestaoTomador({ ...r, fone: "3199999999" }, "fone", "3133334444"), /mudou depois/);
+});
+
+test("Tomador: edição na tela marca só o que mudou; a tela não forja origem de nota", () => {
+  const guardado = tomadorDaNota(null, TOMA, { em: "2026-12-08T10:00:00-03:00", nota: NOTA(9) });
+  const r = aplicarEdicao(guardado, { ...TOMA, numero: "2900", complemento: "SALA 2", bairro: "FUNCIONARIOS" },
+    { campos: CAMPOS_TOMADOR, origensTela: { complemento: { origem: "importacao", fonte: "consulta pública do CNPJ" }, numero: { origem: "nota" } }, em: "2026-12-09T12:00:00Z", por: "carlos em PC1" });
+  assert.equal(r.origens.numero.origem, "manual"); assert.equal(r.origens.complemento.origem, "importacao");
+  assert.equal(r.origens.bairro.origem, "nota"); assert.equal(r.origens.nome.origem, "nota");
+});
+
+test("Tomador e prestador nunca se misturam", () => {
+  // dados do tomador não têm campos do prestador e vice-versa
+  const r = tomadorDaNota(null, { ...TOMA, razao: "X", im: "1", ie: "2" }, { em: "2026-12-08T10:00:00-03:00", nota: NOTA(9) });
+  assert.equal(r.razao, undefined); assert.equal(r.im, undefined); assert.equal(r.ie, undefined);
+  // NFS-e com tomador: as sugestões do prestador saem só do grupo emit
+  assert.ok(!sugerirDoEmit(EMP, dadosDoEmit(nfse())).some((s) => /3133334444|tomador@/.test(s.valor)));
+});

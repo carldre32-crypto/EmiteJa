@@ -259,7 +259,24 @@ a{color:var(--accent)}
     </fieldset>
     <fieldset><legend>Tomadores da empresa selecionada</legend>
       <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emissão, escolha em "Tomador cadastrado".</span>
-      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th>Conferir</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
+    </fieldset>
+    <fieldset id="k-tom-det" hidden><legend>Tomador</legend>
+      <div id="t-sugestoes" hidden></div>
+      <div id="t-consulta-dif" hidden></div>
+      <div class="grid">
+        <label><b>CPF ou CNPJ</b><input id="t-doc" class="num" readonly></label>
+        <label class="wide"><b>Nome ou razão social</b><input id="t-nome"></label>
+        <label><b>E-mail</b><input id="t-email" type="email"></label>
+        <label><b>Telefone</b><input id="t-fone" class="num"></label>
+        <label><b>CEP</b><input id="t-cep" class="num"></label>
+        <label class="wide"><b>Logradouro</b><input id="t-logradouro"></label>
+        <label><b>Número</b><input id="t-numero"></label>
+        <label><b>Complemento</b><input id="t-complemento"></label>
+        <label><b>Bairro</b><input id="t-bairro"></label>
+        <label><b>Código IBGE</b><input id="t-cMun" class="num"></label>
+      </div>
+      <div class="row"><button type="button" class="btn primary" id="t-save">Salvar tomador</button><button type="button" class="btn" id="t-consultar">Consultar CNPJ</button><button type="button" class="btn" id="t-fechar">Fechar</button><span id="t-msg" class="hint"></span></div>
     </fieldset>
   </section>
 
@@ -328,7 +345,7 @@ a{color:var(--accent)}
       <legend>Cliente (tomador)</legend>
       <div class="grid">
         <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
-        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
+        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, o que estiver vazio vem da consulta pública.</span></label>
         <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
         <label><b>E-mail</b><input id="s-email" type="email"></label>
         <label><b>Telefone</b><input id="s-fone" class="num"></label>
@@ -339,6 +356,7 @@ a{color:var(--accent)}
         <label><b>Bairro</b><input id="s-bairro"></label>
         <label><b>Código IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>
       </div>
+      <div id="s-toma-dif" hidden></div>
     </fieldset>
     <fieldset>
       <legend>Serviço</legend>
@@ -789,25 +807,31 @@ a{color:var(--accent)}
           el("button",{type:"button",class:"btn","data-acao":"recusar",onclick:()=>enviar("recusar")}, "Manter o atual"), msg); }));
   }
   CAD.forEach(k => $("e-"+k).addEventListener("input", () => { delete origensTela[k]; }));
-  // Consulta pública do CNPJ na empresa: preenche só campo vazio; o que já está preenchido e difere aparece para escolher.
+  // Consulta pública (CNPJ ou CEP): só preenche campo VAZIO. O que já está preenchido e difere aparece numa caixa para
+  // escolher campo a campo ("Usar este"); nada é trocado sozinho. origens (opcional) anota o que veio da consulta.
+  function aplicarConsulta({ vindo, input, nomes, fonte, origens, caixa, titulo }){
+    const comparar = (k, v) => ["cep","fone","ie","cMun"].includes(k) ? dig(v) : String(v||"").trim().toUpperCase().replace(/\s+/g," ");
+    const difs = [];
+    for(const [k, v] of Object.entries(vindo)){
+      if(v==null || v==="") continue; const e = input(k); if(!e) continue;
+      if(!e.value.trim()){ e.value = v; if(origens) origens[k] = { origem:"importacao", fonte }; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }
+      else if(comparar(k, e.value) !== comparar(k, v)) difs.push([k, v]);
+    }
+    const box = $(caixa);
+    const antigas = [...box.querySelectorAll(".linha")].filter(l => !difs.some(([k]) => l.dataset.campo === k));
+    box.hidden = !difs.length && !antigas.length; box.className = "sugestoes";
+    box.replaceChildren(el("b",{}, titulo || "A consulta pública trouxe valores diferentes dos preenchidos"),
+      el("span",{class:"hint"}, "Os campos preenchidos não foram trocados. Use só o que estiver certo."), ...antigas,
+      ...difs.map(([k, v]) => el("div",{class:"linha","data-campo":k}, el("span",{}, `${nomes[k]}: `, el("b",{}, v), ` (hoje: ${input(k).value})`),
+        el("button",{type:"button",class:"btn","data-acao":"usar",onclick:(ev)=>{ input(k).value = v; if(origens) origens[k] = { origem:"importacao", fonte }; ev.target.closest(".linha").remove(); if(!box.querySelector(".linha")) box.hidden = true; }}, "Usar este"))));
+  }
   async function cnpjEmpresa(){
     const c = udoc($("e-cnpj").value); if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;
     $("e-cnpj").classList.add("buscando");
     try {
       const r = await api("/api/cnpj/"+c);
-      const vindo = { razao:r.razao, fantasia:r.fantasia, ie:r.ie, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, fone:r.fone, email:r.email };
-      const comparar = (k, v) => ["cep","fone","ie"].includes(k) ? dig(v) : String(v||"").trim().toUpperCase();
-      const difs = [];
-      for(const [k, v] of Object.entries(vindo)){
-        if(!v) continue; const e = $("e-"+k);
-        if(!e.value.trim()){ e.value = v; origensTela[k] = { origem:"importacao", fonte:"consulta pública do CNPJ" }; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }
-        else if(comparar(k, e.value) !== comparar(k, v)) difs.push([k, v]);
-      }
-      const box = $("e-cnpj-dif"); box.hidden = !difs.length; box.className = "sugestoes";
-      box.replaceChildren(el("b",{}, "A consulta pública do CNPJ trouxe valores diferentes dos preenchidos"),
-        el("span",{class:"hint"}, "Os campos preenchidos não foram trocados. Use só o que estiver certo."),
-        ...difs.map(([k, v]) => el("div",{class:"linha"}, el("span",{}, `${NOME_CAD[k]}: `, el("b",{}, v), ` (hoje: ${$("e-"+k).value})`),
-          el("button",{type:"button",class:"btn",onclick:(ev)=>{ $("e-"+k).value = v; origensTela[k] = { origem:"importacao", fonte:"consulta pública do CNPJ" }; ev.target.closest(".linha").remove(); }}, "Usar este"))));
+      aplicarConsulta({ vindo: { razao:r.razao, fantasia:r.fantasia, ie:r.ie, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, fone:r.fone, email:r.email },
+        input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta pública do CNPJ", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta pública do CNPJ trouxe valores diferentes dos preenchidos" });
       if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo("e-cnpj", "Situação na Receita: "+r.situacao); else alertaCampo("e-cnpj", "");
     } catch(e){ alertaCampo("e-cnpj", e.message); }
     finally { $("e-cnpj").classList.remove("buscando"); }
@@ -823,8 +847,9 @@ a{color:var(--accent)}
       $("e-msg").textContent = "Salvo."; carregar();
     } catch(e){ $("e-msg").textContent = e.message; }
   };
-  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || $("e-logradouro").value) return; try { const r = await api("/api/cep/"+dig($("e-cep").value));
-    for(const k of ["logradouro","bairro"]) if(r[k] && !$("e-"+k).value){ $("e-"+k).value = r[k]; origensTela[k] = { origem:"importacao", fonte:"consulta do CEP" }; } } catch {} };
+  // CEP da empresa: consulta sempre que o CEP mudar; preenche só o vazio e mostra o que difere (antes, com logradouro preenchido, nem conferia).
+  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || dig($("e-cep").value)===dig(cadCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("e-cep").value));
+    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro }, input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta do CEP", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos" }); } catch {} };
 
   // ---------- CEP do cliente ----------
   $("n-cep").onblur = async () => {
@@ -1226,7 +1251,30 @@ a{color:var(--accent)}
     finally { el0.classList.remove("buscando"); }
   }
   function alertaCampo(campo, msg){ const h = $(campo).parentElement.querySelector(".hint"); if(h){ h.dataset.orig = h.dataset.orig || h.textContent; h.textContent = msg || h.dataset.orig; } }
-  $("s-doc").addEventListener("blur", () => viaCnpj("s-doc", r => ({ "s-nome": r.razao, "s-email": r.email, "s-fone": r.fone, "s-cep": r.cep, "s-log": r.logradouro, "s-num": r.numero, "s-comp": r.complemento, "s-bairro": r.bairro, "s-cmun": r.cMun })));
+  // Tomador na emissão. Os campos pertencem a um documento (docDosCampos): trocou o CPF/CNPJ, os dados do cliente anterior
+  // saem antes de qualquer preenchimento (nunca se misturam dois clientes). Tomador cadastrado vem do cadastro; senão, da
+  // consulta pública, que só preenche campo vazio e mostra o que difere.
+  const S_TOMA = { nome:"s-nome", email:"s-email", fone:"s-fone", cep:"s-cep", logradouro:"s-log", numero:"s-num", complemento:"s-comp", bairro:"s-bairro", cMun:"s-cmun" };
+  const NOME_TOMA = { nome:"Nome ou razão social", email:"E-mail", fone:"Telefone", cep:"CEP", logradouro:"Logradouro", numero:"Número", complemento:"Complemento", bairro:"Bairro", cMun:"Código IBGE" };
+  let docDosCampos = "";
+  function limparTomadorEmissao(){ Object.values(S_TOMA).forEach(i => $(i).value = ""); $("s-toma-dif").replaceChildren(); $("s-toma-dif").hidden = true; }
+  function tomadorNaEmissao(t){ limparTomadorEmissao(); $("s-doc").value = t.doc; for(const [k,i] of Object.entries(S_TOMA)) $(i).value = t[k] || ""; docDosCampos = t.doc; }
+  $("s-doc").addEventListener("blur", async () => {
+    const c = udoc($("s-doc").value);
+    if(c && docDosCampos && c !== docDosCampos){ limparTomadorEmissao(); $("s-tomador").value = ""; }
+    if(c === docDosCampos) { if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return; }
+    const t = tomadores.find(x => x.doc === c);
+    if(t && c !== docDosCampos){ tomadorNaEmissao(t); $("s-tomador").value = t.doc; return; }
+    docDosCampos = c;
+    if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;
+    $("s-doc").classList.add("buscando");
+    try { const r = await api("/api/cnpj/"+c);
+      aplicarConsulta({ vindo: { nome:r.razao, email:r.email, fone:r.fone, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, cMun:r.cMun },
+        input: k => $(S_TOMA[k]), nomes: NOME_TOMA, caixa: "s-toma-dif", titulo: "A consulta pública do CNPJ trouxe valores diferentes dos preenchidos" });
+      if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo("s-doc", "Situação na Receita: "+r.situacao); else alertaCampo("s-doc", ""); }
+    catch(e){ alertaCampo("s-doc", e.message); }
+    finally { $("s-doc").classList.remove("buscando"); }
+  });
   $("n-doc").addEventListener("blur", () => viaCnpj("n-doc", r => ({ "n-nome": r.razao, "n-ie": r.ie, "n-email": r.email, "n-cep": r.cep, "n-log": r.logradouro, "n-num": r.numero, "n-comp": r.complemento, "n-bairro": r.bairro, "n-mun": r.municipio, "n-uf": r.uf, "n-cmun": r.cMun })));
   $("e-cnpj").addEventListener("blur", cnpjEmpresa);
 
@@ -1234,7 +1282,8 @@ a{color:var(--accent)}
   $("s-cep").onblur = async () => {
     if(dig($("s-cep").value).length!==8) return;
     try { const r = await api("/api/cep/"+dig($("s-cep").value));
-      if(r.logradouro) $("s-log").value=r.logradouro; if(r.bairro) $("s-bairro").value=r.bairro; $("s-cmun").value=r.cMun||""; }
+      aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $(S_TOMA[k]), nomes: NOME_TOMA, caixa: "s-toma-dif",
+        titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos (confira o código IBGE: ele define o município da nota)" }); }
     catch(e){ $("s-cmun").placeholder = e.message; }
   };
   // ---------- substituição de NFS-e ----------
@@ -1249,6 +1298,7 @@ a{color:var(--accent)}
       const m = { "s-doc":t.doc, "s-nome":t.nome, "s-email":t.email, "s-fone":t.fone, "s-cep":t.cep, "s-log":t.logradouro, "s-num":t.numero, "s-comp":t.complemento, "s-bairro":t.bairro, "s-cmun":t.cMun,
         "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };
       for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";
+      docDosCampos = udoc(t.doc || "");
       if(d.retencao) $("s-ret").value = String(d.retencao);
       mostrarPrev("s");
     }
@@ -1298,7 +1348,7 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
+  $("s-clear").onclick = () => { $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
 
   // ---------- painel ----------
   const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
@@ -1333,9 +1383,9 @@ a{color:var(--accent)}
     $("s-tomador").replaceChildren(el("option",{value:""},"Digitar um novo"), ...tomadores.map(t => el("option",{value:t.doc}, `${t.nome || "(sem nome)"} · ${fmtCnpj(t.doc)}`)));
   }
   $("s-tomador").onchange = () => {
-    const t = tomadores.find(x => x.doc === $("s-tomador").value); if(!t) return;
-    const m = { "s-doc": t.doc, "s-nome": t.nome, "s-email": t.email, "s-fone": t.fone, "s-cep": t.cep, "s-log": t.logradouro, "s-num": t.numero, "s-comp": t.complemento, "s-bairro": t.bairro, "s-cmun": t.cMun };
-    for(const [k,v] of Object.entries(m)) $(k).value = v || "";
+    const t = tomadores.find(x => x.doc === $("s-tomador").value);
+    if(!t){ $("s-doc").value = ""; limparTomadorEmissao(); docDosCampos = ""; return; }
+    tomadorNaEmissao(t);
   };
   async function renderClientes(){
     let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
@@ -1344,10 +1394,63 @@ a{color:var(--accent)}
       el("td",{}, (x.aberto ? "aberto" : x.certificado ? "fechado" : "não enviado") + (x.nfseProcurador ? " · NFS-e por procuração" : "")), el("td",{}, x.emiteTodoMes ? "sim" : "não"),
       el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));
     await carregarTomadores();
-    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),
-      el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :
-      [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));
+    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{"data-doc":t.doc}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),
+      el("td",{}, (t.sugestoes||[]).length ? el("span",{class:"hint","data-sugestoes":String(t.sugestoes.length)}, `${t.sugestoes.length} ${t.sugestoes.length>1?"dados":"dado"} para conferir`) : ""),
+      el("td",{}, el("button",{type:"button",class:"btn small","data-abrir":t.doc,onclick:()=>abrirTomador(t.doc)},"Abrir"), " ",
+        el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :
+      [el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));
+    if(tomAberto && !$("k-tom-det").hidden) abrirTomador(tomAberto, true);
   }
+  // Ficha do tomador: origem e data de cada campo, sugestões (de NFS-e autorizadas) e consulta pública que só preenche o vazio.
+  const T_CAMPOS = ["nome","email","fone","cep","logradouro","numero","complemento","bairro","cMun"];
+  let tomAberto = null, tomCarregado = {}, tomOrigensTela = {};
+  function textoOrigemTomador(o){
+    if(!o) return "";
+    if(o.legado) return "Cadastro antigo, sem origem registrada";
+    const nota = o.nota ? `NFS-e ${o.nota.nNFSe ? "nº "+o.nota.nNFSe : ""}${o.nota.tpAmb===2?" (teste)":""} de ${dataBr(o.em)}` : "";
+    const aceito = o.aceitoEm ? `, aceito em ${dataBr(o.aceitoEm)}` : "";
+    if(o.origem==="nota") return nota + aceito;
+    if(o.origem==="importacao") return `${o.fonte ? o.fonte[0].toUpperCase()+o.fonte.slice(1) : "Consulta pública"} em ${dataBr(o.em)}` + aceito;
+    return `Digitado${o.por ? " por "+o.por.split(" em ")[0] : ""}${o.em ? " em "+dataBr(o.em) : ""}`;
+  }
+  function abrirTomador(doc, manterTela){
+    const t = tomadores.find(x => x.doc === doc); if(!t) { $("k-tom-det").hidden = true; tomAberto = null; return; }
+    tomAberto = doc; $("k-tom-det").hidden = false; $("t-msg").textContent = "";
+    if(!manterTela){ $("t-consulta-dif").hidden = true; $("t-consulta-dif").replaceChildren(); }
+    $("t-doc").value = fmtCnpj(t.doc);
+    T_CAMPOS.forEach(k => $("t-"+k).value = t[k] || "");
+    tomCarregado = {}; T_CAMPOS.forEach(k => tomCarregado[k] = $("t-"+k).value); tomOrigensTela = {};
+    T_CAMPOS.forEach(k => { const lab = $("t-"+k).closest("label"); let sp = lab.querySelector(".origem"); if(!sp){ sp = el("span",{class:"origem"}); lab.appendChild(sp); }
+      const o = t[k] ? ((t.origens||{})[k] || { legado:true }) : null; sp.textContent = o ? "Origem: " + textoOrigemTomador(o) : ""; });
+    const l = t.sugestoes || [], box = $("t-sugestoes");
+    box.hidden = !l.length; box.className = "sugestoes";
+    box.replaceChildren(el("b",{}, "Dados de NFS-e autorizadas para conferir"),
+      el("span",{class:"hint"}, "Vieram de notas emitidas para este tomador e diferem do cadastro. Nada foi trocado: escolha campo a campo."),
+      ...l.map(s => { const msg = el("span",{class:"hint"});
+        const enviar = async (acao) => { try { tomadores = await api("/api/tomadores/sugestao", { acao, doc: t.doc, campo:s.campo, valor:s.valor, empresa: estado.ativa }); renderClientes(); } catch(e){ msg.textContent = e.message; } };
+        return el("div",{class:"linha","data-sugestao":s.campo},
+          el("span",{}, `${NOME_TOMA[s.campo]}: `, el("b",{}, s.valor), ` (hoje: ${s.atual})`),
+          el("span",{class:"hint"}, `NFS-e ${s.nota?.nNFSe ? "nº "+s.nota.nNFSe : ""}${s.nota?.tpAmb===2?" do ambiente de teste":""} de ${dataBr(s.em)}`),
+          el("button",{type:"button",class:"btn","data-acao":"aceitar",onclick:()=>enviar("aceitar")}, "Usar este"),
+          el("button",{type:"button",class:"btn","data-acao":"recusar",onclick:()=>enviar("recusar")}, "Manter o atual"), msg); }));
+  }
+  T_CAMPOS.forEach(k => $("t-"+k).addEventListener("input", () => { delete tomOrigensTela[k]; }));
+  $("t-fechar").onclick = () => { $("k-tom-det").hidden = true; tomAberto = null; };
+  $("t-save").onclick = async () => {
+    const tomador = { doc: tomAberto }; T_CAMPOS.forEach(k => tomador[k] = $("t-"+k).value.trim());
+    try { await api("/api/tomadores/salvar", { tomador, carregado: tomCarregado, origensTela: tomOrigensTela, empresa: estado.ativa }); $("t-consulta-dif").hidden = true; await renderClientes(); $("t-msg").textContent = "Salvo."; }
+    catch(e){ $("t-msg").textContent = e.message; }
+  };
+  $("t-consultar").onclick = async () => {
+    if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(tomAberto||"")) { $("t-msg").textContent = "A consulta pública é só para CNPJ."; return; }
+    try { const r = await api("/api/cnpj/"+tomAberto);
+      aplicarConsulta({ vindo: { nome:r.razao, email:r.email, fone:r.fone, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, cMun:r.cMun },
+        input: k => $("t-"+k), nomes: NOME_TOMA, fonte: "consulta pública do CNPJ", origens: tomOrigensTela, caixa: "t-consulta-dif", titulo: "A consulta pública do CNPJ trouxe valores diferentes do cadastro" });
+      $("t-msg").textContent = "Consulta feita. Confira e clique em Salvar tomador."; }
+    catch(e){ $("t-msg").textContent = e.message; }
+  };
+  $("t-cep").onblur = async () => { if(dig($("t-cep").value).length!==8 || dig($("t-cep").value)===dig(tomCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("t-cep").value));
+    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $("t-"+k), nomes: NOME_TOMA, fonte: "consulta do CEP", origens: tomOrigensTela, caixa: "t-consulta-dif", titulo: "A consulta do CEP trouxe valores diferentes do cadastro" }); } catch {} };
 
   // ---------- relatórios ----------
   ["r-emp","r-comp","r-amb","r-sit"].forEach(i => $(i).onchange = renderRel);

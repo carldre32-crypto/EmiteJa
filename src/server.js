@@ -691,11 +691,14 @@ async function pdfDaNota(reg, xml, loja = store.atual) {
 }
 
 // ---------- clientes (empresas emitentes) e tomadores ----------
+// Tomador de NFS-e autorizada: entra no cadastro de tomadores desta empresa. Tomador novo é criado; campo vazio é
+// preenchido; campo diferente vira sugestão (nada é trocado sozinho). O próprio CNPJ da empresa nunca entra como tomador.
 function lembrarTomador(t, reg) {
   if (!t || !t.doc) return;
   try {
-    store.salvarTomador({ doc: t.doc, nome: t.nome, email: t.email, fone: t.fone, cep: t.cep, logradouro: t.logradouro, numero: t.numero,
-      complemento: t.complemento, bairro: t.bairro, cMun: t.cMun, ultimaNota: reg.dhEmi });
+    if (docId(t.doc) === docId(store.config().empresa.cnpj)) return;
+    const nota = { chave: reg.chave, nNFSe: reg.nNFSe || null, tpAmb: reg.tpAmb };
+    store.mudarTomador(t.doc, (atual) => ({ ...cadastro.tomadorDaNota(atual, t, { em: reg.dhEmi, nota }), ultimaNota: reg.dhEmi }));
   } catch (e) { console.error("Não consegui guardar o tomador:", e.message); }
 }
 // Resumo de cada empresa emitente na competência pedida (só notas de produção e autorizadas contam como emitidas).
@@ -908,7 +911,7 @@ const server = http.createServer(async (req, res) => {
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
       const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/usuarios": "administrador",
         "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
-        "/api/tomadores/salvar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
+        "/api/tomadores/salvar": "emissor", "/api/tomadores/sugestao": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
         "/api/nfse/certificado": "administrador" };
       if (PERM[url.pathname]) usuarios.exigir(PERM[url.pathname]);
@@ -1050,8 +1053,35 @@ const server = http.createServer(async (req, res) => {
         case "/api/nfe/consultar": return json(res, 200, await comTrava(() => comRegistro("consultar", b, consultarNFe)));
         case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => comRegistro("cancelar", b, cancelarNFe)));
         case "/api/tomadores/salvar": {
-          const t = store.salvarTomador({ ...b.tomador, ultimaNota: undefined });
+          // Edição na tela de tomadores: campo mudado vira "digitado" (ou "consulta pública", se veio dela e não foi mexido);
+          // campo não mexido mantém a origem; origens e sugestões nunca vêm da tela.
+          if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const doc = docId(b.tomador?.doc);
+          if (doc && doc === docId(store.config().empresa.cnpj)) throw usuario("Esse é o CNPJ da própria empresa: os dados dela ficam em Configuração, não em tomadores.");
+          const por = `${quem().usuario} em ${quem().computador}`;
+          const t = store.mudarTomador(doc, (atual) => {
+            const base = atual || { doc };
+            const ed = cadastro.aplicarEdicao(base, b.tomador || {}, { campos: cadastro.CAMPOS_TOMADOR, carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
+              origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por });
+            return { ...base, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes };
+          });
           if (!t) throw usuario("Informe um CPF ou CNPJ válido.");
+          registro.operacao("salvar tomador", { empresa: store.ativa });
+          return json(res, 200, store.tomadores());
+        }
+        case "/api/tomadores/sugestao": {
+          if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const campo = String(b.campo || ""), valor = String(b.valor ?? "");
+          if (!cadastro.CAMPOS_TOMADOR.includes(campo)) throw usuario("Campo inválido.");
+          const mudar = b.acao === "aceitar" ? cadastro.aceitarSugestaoTomador : b.acao === "recusar" ? cadastro.recusarSugestao : null;
+          if (!mudar) throw usuario("Ação inválida.");
+          const por = `${quem().usuario} em ${quem().computador}`;
+          const t = store.mudarTomador(b.doc, (atual) => {
+            if (!atual) throw usuario("Tomador não encontrado nesta empresa.");
+            try { return { ...atual, ...mudar(atual, campo, valor, { por }) }; } catch (e) { throw e.usuario ? usuario(e.message) : e; }
+          });
+          if (!t) throw usuario("Tomador não encontrado nesta empresa.");
+          registro.operacao(b.acao === "aceitar" ? "aceitar dado do tomador" : "recusar dado do tomador", { empresa: store.ativa, campo });
           return json(res, 200, store.tomadores());
         }
         case "/api/tomadores/excluir": store.excluirTomador(String(b.doc || "")); return json(res, 200, store.tomadores());

@@ -11,9 +11,13 @@
 export const CAMPOS_PRESTADOR = ["razao", "fantasia", "ie", "im", "cep", "logradouro", "numero", "complemento", "bairro", "fone", "email"];
 export const NOMES_CAMPOS = { razao: "Razão social", fantasia: "Nome fantasia", ie: "Inscrição estadual", im: "Inscrição municipal", cep: "CEP",
   logradouro: "Logradouro", numero: "Número", complemento: "Complemento", bairro: "Bairro", fone: "Telefone", email: "E-mail" };
-export const ORIGENS = { manual: "Digitado", importacao: "Consulta pública", cadastro_nacional: "Cadastro Nacional" };
+export const ORIGENS = { manual: "Digitado", importacao: "Consulta pública", cadastro_nacional: "Cadastro Nacional", nota: "NFS-e autorizada" };
+// Tomador (cliente da empresa): cadastro separado, em tomadores.json de cada empresa. Nunca se mistura com o prestador.
+export const CAMPOS_TOMADOR = ["nome", "email", "fone", "cep", "logradouro", "numero", "complemento", "bairro", "cMun"];
+export const NOMES_CAMPOS_TOMADOR = { nome: "Nome ou razão social", email: "E-mail", fone: "Telefone", cep: "CEP", logradouro: "Logradouro", numero: "Número",
+  complemento: "Complemento", bairro: "Bairro", cMun: "Código IBGE do município" };
 
-const SO_DIGITOS = new Set(["cep", "fone", "ie", "im"]);
+const SO_DIGITOS = new Set(["cep", "fone", "ie", "im", "cMun"]);
 const semAcento = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 /** Forma de comparar: dígitos nos campos numéricos; nos outros, maiúsculas sem acento e espaços simples. */
 export const normalizar = (campo, v) => {
@@ -36,9 +40,9 @@ export function origemDe(emp, campo) {
  * Origem: "importacao" só quando a tela diz que o valor veio da consulta pública e a pessoa não mexeu depois;
  * Cadastro Nacional só pelo botão de aceitar sugestão (nunca vindo da tela); o resto é digitado.
  */
-export function aplicarEdicao(guardado, enviado, { carregado = null, origensTela = {}, em = new Date().toISOString(), por = "" } = {}) {
+export function aplicarEdicao(guardado, enviado, { campos = CAMPOS_PRESTADOR, carregado = null, origensTela = {}, em = new Date().toISOString(), por = "" } = {}) {
   const valores = {}, origens = { ...(guardado.origens || {}) };
-  for (const c of CAMPOS_PRESTADOR) {
+  for (const c of campos) {
     if (!(c in enviado)) continue;
     let novo = String(enviado[c] ?? "").trim();
     if (carregado && c in carregado && normalizar(c, novo) === normalizar(c, carregado[c])) novo = guardado[c] ?? "";
@@ -124,8 +128,48 @@ export function recusarSugestao(emp, campo, valor, { agora = new Date(), por = "
 }
 
 /** Visão para a tela: origem de cada campo e as sugestões pendentes. */
-export function cadastroParaTela(emp) {
+export function cadastroParaTela(emp, { campos = CAMPOS_PRESTADOR, nomes = NOMES_CAMPOS } = {}) {
   const origens = {};
-  for (const c of CAMPOS_PRESTADOR) origens[c] = origemDe(emp, c);
-  return { origens, sugestoes: (emp.sugestoes || []).map((s) => ({ ...s, nome: NOMES_CAMPOS[s.campo] })) };
+  for (const c of campos) origens[c] = origemDe(emp, c);
+  return { origens, sugestoes: (emp.sugestoes || []).map((s) => ({ ...s, nome: nomes[s.campo] })) };
+}
+
+// ---------- tomadores ----------
+/**
+ * Dados de tomador vindos de uma NFS-e autorizada (o que foi na nota). Regras:
+ * - tomador novo: criado com esses dados, origem "NFS-e autorizada" com a nota e a data;
+ * - campo vazio no cadastro: preenchido com a mesma origem;
+ * - campo preenchido e diferente: vira sugestão (nada é trocado sozinho), exceto se a nota for mais antiga que o dado
+ *   do cadastro ou o mesmo valor já tiver sido recusado.
+ * Devolve o registro novo (não altera o recebido).
+ */
+export function tomadorDaNota(atual, t, { em, nota = null } = {}) {
+  const doc = docId(t.doc);
+  const r = atual ? JSON.parse(JSON.stringify(atual)) : { doc };
+  r.origens = { ...(r.origens || {}) }; r.sugestoes = [...(r.sugestoes || [])];
+  const recusadas = r.sugestoesRecusadas || [];
+  for (const c of CAMPOS_TOMADOR) {
+    const valor = String(t[c] ?? "").trim();
+    if (vazio(c, valor) || normalizar(c, valor) === normalizar(c, r[c])) continue;
+    if (vazio(c, r[c])) { r[c] = valor; r.origens[c] = { origem: "nota", em, nota }; r.sugestoes = r.sugestoes.filter((s) => s.campo !== c); continue; }
+    const o = origemDe(r, c);
+    if (o && o.em && em && quando(o.em) > quando(em)) continue;
+    if (recusadas.some((x) => x.campo === c && x.valor === normalizar(c, valor))) continue;
+    const i = r.sugestoes.findIndex((s) => s.campo === c);
+    if (i >= 0 && r.sugestoes[i].em && em && quando(r.sugestoes[i].em) > quando(em)) continue;
+    const s = { campo: c, valor, atual: String(r[c] ?? ""), tipo: "conflito", origem: "nota", em, nota };
+    if (i >= 0) r.sugestoes[i] = s; else r.sugestoes.push(s);
+  }
+  return r;
+}
+
+/** Aceitar sugestão do tomador: mesma regra do prestador, com a origem da sugestão (nota ou consulta pública). */
+export function aceitarSugestaoTomador(r, campo, valor, { agora = new Date(), por = "" } = {}) {
+  const s = acharSugestao(r, campo, valor);
+  if (normalizar(campo, r[campo]) !== normalizar(campo, s.atual)) falha("O campo mudou depois da sugestão. Confira o valor atual antes de trocar.");
+  return {
+    [campo]: s.valor,
+    origens: { ...(r.origens || {}), [campo]: { origem: s.origem, em: s.em, ...(s.nota ? { nota: s.nota } : {}), ...(s.fonte ? { fonte: s.fonte } : {}), aceitoEm: agora.toISOString(), aceitoPor: por } },
+    sugestoes: (r.sugestoes || []).filter((x) => x !== s),
+  };
 }

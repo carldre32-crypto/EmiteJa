@@ -137,3 +137,19 @@ test("Consulta pública do CNPJ na tela: só preenche campo vazio; diferença ap
   assert.equal(e.origens.ie.origem, "importacao"); assert.equal(e.origens.razao.origem, "importacao");
   assert.equal(e.fone, "9132428603"); assert.equal(e.origens.fone.origem, "cadastro_nacional");
 });
+
+test("CEP da empresa: mudar o CEP confere o endereço mesmo com logradouro preenchido, sem trocar sozinho", pular, async () => {
+  const { pg, erros } = await telaConfig();
+  await pg.route("**/api/cep/**", (rt) => rt.fulfill({ contentType: "application/json", body: JSON.stringify({ logradouro: "TRAVESSA NOVA", bairro: "MARCO", cMun: "1501402", uf: "PA" }) }));
+  const antes = config().empresa.origens.logradouro;
+  await pg.fill("#e-cep", "66093999"); await pg.locator("#e-cep").blur();
+  await pg.locator('#e-cnpj-dif .linha[data-campo="logradouro"]').waitFor();
+  assert.equal(await pg.inputValue("#e-logradouro"), "AVENIDA ROMULO MAIORANA");
+  assert.equal(await pg.locator('#e-cnpj-dif .linha[data-campo="bairro"]').count(), 0);     // igual: nada a escolher
+  await pg.fill("#e-cep", "66093675");                                         // volta o CEP: nada salvo de diferente
+  await pg.click("#e-save");
+  await pg.locator("#e-msg", { hasText: "Salvo." }).waitFor();
+  assert.deepEqual(erros, []);
+  await pg.close();
+  assert.deepEqual(config().empresa.origens.logradouro, antes);              // origem do campo não alterado preservada
+});

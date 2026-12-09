@@ -95,13 +95,16 @@ function lojaEmpresa(pasta) {
     },
     // Tomadores (clientes da empresa emitente), guardados a cada nota autorizada ou cadastrados à mão.
     tomadores() { return ler(path.join(pasta, "tomadores.json"), []); },
-    salvarTomador(t) {
-      const doc = String(t.doc || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+    // Muda um tomador sob a trava da empresa: mudar(atual ou null) devolve o registro novo (ou null para não gravar).
+    mudarTomador(doc, mudar) {
+      doc = String(doc || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
       if (doc.length !== 11 && doc.length !== 14) return null;
       return comTravaArquivo(pasta, () => {
         const f = path.join(pasta, "tomadores.json"); const l = ler(f, []);
         const i = l.findIndex((x) => x.doc === doc);
-        const novo = { ...(i >= 0 ? l[i] : {}), ...Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined && v !== "")), doc };
+        const novo = mudar(i >= 0 ? JSON.parse(JSON.stringify(l[i])) : null);
+        if (!novo) return null;
+        novo.doc = doc;
         if (i >= 0) l[i] = novo; else l.push(novo);
         l.sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
         gravar(f, l); return novo;
@@ -295,7 +298,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "salvarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }
