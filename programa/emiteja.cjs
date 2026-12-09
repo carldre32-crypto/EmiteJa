@@ -89553,28 +89553,41 @@ var normalizar = (campo2, v3) => {
 };
 var vazio2 = (campo2, v3) => normalizar(campo2, v3) === "";
 var docId2 = (v3) => String(v3 || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-var quando = (d2) => d2 ? new Date(d2).getTime() : NaN;
+var instante = (d2) => {
+  const n3 = d2 ? new Date(d2).getTime() : NaN;
+  return Number.isFinite(n3) ? n3 : null;
+};
+var maisAntiga = (fonteEm, existenteEm) => {
+  const e2 = instante(existenteEm);
+  if (e2 === null) return false;
+  const f2 = instante(fonteEm);
+  return f2 === null || f2 < e2;
+};
+var semRecusa = (lista2, campo2, valor) => (lista2 || []).filter((r3) => !(r3.campo === campo2 && r3.valor === normalizar(campo2, valor)));
 function origemDe(emp, campo2) {
   if (vazio2(campo2, emp?.[campo2])) return null;
   return emp?.origens?.[campo2] || { origem: "manual", em: null, legado: true };
 }
 function aplicarEdicao(guardado, enviado, { campos = CAMPOS_PRESTADOR, carregado = null, origensTela = {}, em = (/* @__PURE__ */ new Date()).toISOString(), por = "" } = {}) {
-  const valores = {}, origens = { ...guardado.origens || {} };
+  const valores = {}, origens = { ...guardado.origens || {} }, mudados = [];
   for (const c2 of campos) {
     if (!(c2 in enviado)) continue;
     let novo = String(enviado[c2] ?? "").trim();
     if (carregado && c2 in carregado && normalizar(c2, novo) === normalizar(c2, carregado[c2])) novo = guardado[c2] ?? "";
     valores[c2] = novo;
     if (normalizar(c2, novo) === normalizar(c2, guardado[c2])) continue;
+    mudados.push(c2);
     if (vazio2(c2, novo)) {
-      delete origens[c2];
+      origens[c2] = { origem: "manual", em, por, apagado: true };
       continue;
     }
     const t2 = origensTela[c2];
     origens[c2] = t2 && t2.origem === "importacao" ? { origem: "importacao", fonte: String(t2.fonte || "consulta p\xFAblica").slice(0, 60), em, por } : { origem: "manual", em, por };
   }
-  const sugestoes = (guardado.sugestoes || []).filter((s2) => !(s2.campo in valores) || normalizar(s2.campo, valores[s2.campo]) !== normalizar(s2.campo, s2.valor));
-  return { valores, origens, sugestoes };
+  const sugestoes = (guardado.sugestoes || []).filter((s2) => !mudados.includes(s2.campo) && (!(s2.campo in valores) || normalizar(s2.campo, valores[s2.campo]) !== normalizar(s2.campo, s2.valor)));
+  let sugestoesRecusadas = guardado.sugestoesRecusadas || [];
+  for (const c2 of mudados) sugestoesRecusadas = semRecusa(sugestoesRecusadas, c2, valores[c2]);
+  return { valores, origens, sugestoes, sugestoesRecusadas };
 }
 var grupo4 = (xml, nome) => (String(xml || "").match(new RegExp(`<(?:\\w+:)?${nome}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${nome}>`)) || [])[1] || "";
 var desfaz = (s2) => String(s2).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
@@ -89607,11 +89620,11 @@ function sugerirDoEmit(emp, dados, { chave = null, tpAmb = null } = {}) {
   for (const c2 of CAMPOS_PRESTADOR) {
     const valor = String(dados.valores?.[c2] ?? "").trim();
     if (vazio2(c2, valor) || normalizar(c2, valor) === normalizar(c2, emp[c2])) continue;
-    const o2 = origemDe(emp, c2);
-    if (o2 && o2.em && dados.em && quando(o2.em) > quando(dados.em)) continue;
+    const o2 = emp.origens?.[c2];
+    if (o2 && maisAntiga(dados.em, o2.em)) continue;
     if (recusadas.some((r3) => r3.campo === c2 && r3.valor === normalizar(c2, valor))) continue;
     const i2 = lista2.findIndex((s3) => s3.campo === c2);
-    if (i2 >= 0 && lista2[i2].em && dados.em && quando(lista2[i2].em) > quando(dados.em)) continue;
+    if (i2 >= 0 && maisAntiga(dados.em, lista2[i2].em)) continue;
     const s2 = {
       campo: c2,
       valor,
@@ -89642,7 +89655,8 @@ function aceitarSugestao(emp, campo2, valor, { agora = /* @__PURE__ */ new Date(
   return {
     [campo2]: s2.valor,
     origens: { ...emp.origens || {}, [campo2]: { origem: "cadastro_nacional", em: s2.em, nota: s2.nota, aceitoEm: agora.toISOString(), aceitoPor: por } },
-    sugestoes: (emp.sugestoes || []).filter((x2) => x2 !== s2)
+    sugestoes: (emp.sugestoes || []).filter((x2) => x2.campo !== campo2),
+    sugestoesRecusadas: semRecusa(emp.sugestoesRecusadas, campo2, s2.valor)
   };
 }
 function recusarSugestao(emp, campo2, valor, { agora = /* @__PURE__ */ new Date(), por = "" } = {}) {
@@ -89666,17 +89680,17 @@ function tomadorDaNota(atual2, t2, { em, nota = null } = {}) {
   for (const c2 of CAMPOS_TOMADOR) {
     const valor = String(t2[c2] ?? "").trim();
     if (vazio2(c2, valor) || normalizar(c2, valor) === normalizar(c2, r3[c2])) continue;
+    const o2 = r3.origens[c2];
+    if (o2 && maisAntiga(em, o2.em)) continue;
+    if (recusadas.some((x2) => x2.campo === c2 && x2.valor === normalizar(c2, valor))) continue;
     if (vazio2(c2, r3[c2])) {
       r3[c2] = valor;
       r3.origens[c2] = { origem: "nota", em, nota };
       r3.sugestoes = r3.sugestoes.filter((s3) => s3.campo !== c2);
       continue;
     }
-    const o2 = origemDe(r3, c2);
-    if (o2 && o2.em && em && quando(o2.em) > quando(em)) continue;
-    if (recusadas.some((x2) => x2.campo === c2 && x2.valor === normalizar(c2, valor))) continue;
     const i2 = r3.sugestoes.findIndex((s3) => s3.campo === c2);
-    if (i2 >= 0 && r3.sugestoes[i2].em && em && quando(r3.sugestoes[i2].em) > quando(em)) continue;
+    if (i2 >= 0 && maisAntiga(em, r3.sugestoes[i2].em)) continue;
     const s2 = { campo: c2, valor, atual: String(r3[c2] ?? ""), tipo: "conflito", origem: "nota", em, nota };
     if (i2 >= 0) r3.sugestoes[i2] = s2;
     else r3.sugestoes.push(s2);
@@ -89689,7 +89703,8 @@ function aceitarSugestaoTomador(r3, campo2, valor, { agora = /* @__PURE__ */ new
   return {
     [campo2]: s2.valor,
     origens: { ...r3.origens || {}, [campo2]: { origem: s2.origem, em: s2.em, ...s2.nota ? { nota: s2.nota } : {}, ...s2.fonte ? { fonte: s2.fonte } : {}, aceitoEm: agora.toISOString(), aceitoPor: por } },
-    sugestoes: (r3.sugestoes || []).filter((x2) => x2 !== s2)
+    sugestoes: (r3.sugestoes || []).filter((x2) => x2.campo !== campo2),
+    sugestoesRecusadas: semRecusa(r3.sugestoesRecusadas, campo2, s2.valor)
   };
 }
 
@@ -90498,7 +90513,10 @@ function lembrarTomador(t2, reg) {
   try {
     if (docId(t2.doc) === docId(store.config().empresa.cnpj)) return;
     const nota = { chave: reg.chave, nNFSe: reg.nNFSe || null, tpAmb: reg.tpAmb };
-    store.mudarTomador(t2.doc, (atual2) => ({ ...tomadorDaNota(atual2, t2, { em: reg.dhEmi, nota }), ultimaNota: reg.dhEmi }));
+    store.mudarTomador(t2.doc, (atual2) => ({
+      ...tomadorDaNota(atual2, t2, { em: reg.dhEmi, nota }),
+      ultimaNota: atual2 && atual2.ultimaNota && maisAntiga(reg.dhEmi, atual2.ultimaNota) ? atual2.ultimaNota : reg.dhEmi
+    }));
   } catch (e2) {
     console.error("N\xE3o consegui guardar o tomador:", e2.message);
   }
@@ -90917,6 +90935,7 @@ var server = import_node_http2.default.createServer(async (req2, res) => {
               ...ed.valores,
               origens: ed.origens,
               sugestoes: ed.sugestoes,
+              sugestoesRecusadas: ed.sugestoesRecusadas,
               conferidoPor: `${quem().usuario} em ${quem().computador}`,
               conferidoEm: (/* @__PURE__ */ new Date()).toISOString()
             };
@@ -90980,7 +90999,7 @@ var server = import_node_http2.default.createServer(async (req2, res) => {
               origensTela: b2.origensTela && typeof b2.origensTela === "object" ? b2.origensTela : {},
               por
             });
-            return { ...base, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes };
+            return { ...base, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas };
           });
           if (!t2) throw usuario("Informe um CPF ou CNPJ v\xE1lido.");
           operacao("salvar tomador", { empresa: store.ativa });

@@ -166,3 +166,60 @@ test("O CNPJ da própria empresa nunca entra como tomador", pular, async () => {
   assert.equal((await emitirTeste({ ...TOMA, doc: CNPJ, nome: "EMPRESA DE TESTE" })).status, "autorizada");
   assert.ok(!JSON.parse(fs.readFileSync(arqTomadores(), "utf8")).some((t) => t.doc === CNPJ));
 });
+
+// ---------- verificações finais da etapa 3 ----------
+test("Recusa e depois edição manual: o recusado não volta, valor novo sugere e aceitar não deixa resíduo", pular, async () => {
+  // número 2900 foi recusado antes e depois a pessoa digitou 2881A à mão
+  assert.equal(tomador().numero, "2881A"); assert.ok(tomador().sugestoesRecusadas.some((r) => r.campo === "numero" && r.valor === "2900"));
+  assert.equal((await emitirTeste({ ...TOMA, numero: "2900" })).status, "autorizada");
+  assert.deepEqual(tomador().sugestoes.filter((s) => s.campo === "numero"), []);
+  assert.equal((await emitirTeste({ ...TOMA, numero: "3000" })).status, "autorizada");
+  assert.deepEqual(tomador().sugestoes.filter((s) => s.campo === "numero").map((s) => s.valor), ["3000"]);
+  const { pg, erros } = await telaClientes();
+  await pg.click(`button[data-abrir="${DOC}"]`);
+  await pg.click('#t-sugestoes [data-sugestao="numero"] button[data-acao="aceitar"]');
+  await pg.locator('#t-sugestoes [data-sugestao="numero"]').waitFor({ state: "detached" });
+  assert.equal(await pg.inputValue("#t-numero"), "3000");
+  assert.deepEqual(erros, []);
+  await pg.close();
+  const t = tomador();
+  assert.equal(t.numero, "3000"); assert.deepEqual(t.sugestoes.filter((s) => s.campo === "numero"), []);
+  assert.ok(!t.sugestoesRecusadas.some((r) => r.campo === "numero" && r.valor === "3000"));
+  // a mesma nota de novo: nada a conferir
+  assert.equal((await emitirTeste({ ...TOMA, numero: "3000" })).status, "autorizada");
+  assert.deepEqual(tomador().sugestoes.filter((s) => s.campo === "numero"), []);
+});
+
+test("Ficha do tomador: CEP não sobrescreve logradouro nem código IBGE", pular, async () => {
+  const { pg, erros } = await telaClientes();
+  await pg.route("**/api/cep/**", (rt) => rt.fulfill({ contentType: "application/json", body: JSON.stringify({ logradouro: "RUA OUTRA", bairro: "CENTRO", cMun: "3100104", uf: "MG" }) }));
+  await pg.click(`button[data-abrir="${DOC}"]`);
+  await pg.locator("#t-nome").waitFor();
+  await pg.fill("#t-cep", "30130099"); await pg.locator("#t-cep").blur();
+  await pg.locator('#t-consulta-dif .linha[data-campo="cMun"]').waitFor();
+  assert.equal(await pg.inputValue("#t-cMun"), "3106200"); assert.equal(await pg.inputValue("#t-logradouro"), "AFONSO PENA");
+  assert.deepEqual(erros, []);
+  await pg.close();
+  assert.equal(tomador().cMun, "3106200");                                    // nada salvo
+});
+
+test("Troca de empresa: mesmo CPF/CNPJ em outra empresa é outro cadastro; a tela de Clientes só mostra os da empresa selecionada", pular, async () => {
+  const antes = tomador(A);
+  const B = (await api("/api/empresas/nova", {})).ativa; ativa = B;
+  const s = await api("/api/tomadores/salvar", { tomador: { doc: DOC, nome: "CADASTRO DA EMPRESA B", fone: "1100000000" }, empresa: B });
+  assert.ok(Array.isArray(Object.values(s)), s.erro);
+  assert.equal(tomador(B).nome, "CADASTRO DA EMPRESA B"); assert.deepEqual(tomador(A), antes);
+  const { pg } = await telaClientes();
+  await pg.click(`button[data-abrir="${DOC}"]`);
+  assert.equal(await pg.inputValue("#t-nome"), "CADASTRO DA EMPRESA B");
+  // a tela continua na empresa B: salvar não alcança a A
+  await pg.fill("#t-email", "b@empresa.b"); await pg.click("#t-save");
+  await pg.locator("#t-msg", { hasText: "Salvo." }).waitFor();
+  await pg.close();
+  assert.deepEqual(tomador(A), antes); assert.equal(tomador(B).email, "b@empresa.b");
+  ativa = A; assert.ok((await api("/api/empresas/usar", { id: A })).ok);
+  const { pg: pg2 } = await telaClientes();
+  await pg2.click(`button[data-abrir="${DOC}"]`);
+  assert.equal(await pg2.inputValue("#t-nome"), antes.nome); assert.notEqual(await pg2.inputValue("#t-email"), "b@empresa.b");
+  await pg2.close();
+});

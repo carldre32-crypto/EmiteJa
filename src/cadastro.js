@@ -26,7 +26,17 @@ export const normalizar = (campo, v) => {
 };
 const vazio = (campo, v) => normalizar(campo, v) === "";
 const docId = (v) => String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-const quando = (d) => (d ? new Date(d).getTime() : NaN);
+const instante = (d) => { const n = d ? new Date(d).getTime() : NaN; return Number.isFinite(n) ? n : null; };
+/**
+ * A fonte (data fonteEm) é mais antiga que o dado ou a sugestão que já existe (data existenteEm)?
+ * Sem data no que existe (cadastro antigo): não dá para dizer, então não é "mais antiga".
+ * Sem data na fonte e com data no que existe: tratada como mais antiga (não pode provar que é mais nova).
+ */
+export const maisAntiga = (fonteEm, existenteEm) => {
+  const e = instante(existenteEm); if (e === null) return false;
+  const f = instante(fonteEm); return f === null || f < e;
+};
+const semRecusa = (lista, campo, valor) => (lista || []).filter((r) => !(r.campo === campo && r.valor === normalizar(campo, valor)));
 
 /** Origem de um campo, ou null se estiver vazio. Campo antigo sem registro: digitado, sem data. */
 export function origemDe(emp, campo) {
@@ -41,22 +51,27 @@ export function origemDe(emp, campo) {
  * Cadastro Nacional só pelo botão de aceitar sugestão (nunca vindo da tela); o resto é digitado.
  */
 export function aplicarEdicao(guardado, enviado, { campos = CAMPOS_PRESTADOR, carregado = null, origensTela = {}, em = new Date().toISOString(), por = "" } = {}) {
-  const valores = {}, origens = { ...(guardado.origens || {}) };
+  const valores = {}, origens = { ...(guardado.origens || {}) }, mudados = [];
   for (const c of campos) {
     if (!(c in enviado)) continue;
     let novo = String(enviado[c] ?? "").trim();
     if (carregado && c in carregado && normalizar(c, novo) === normalizar(c, carregado[c])) novo = guardado[c] ?? "";
     valores[c] = novo;
     if (normalizar(c, novo) === normalizar(c, guardado[c])) continue;     // não mudou: origem fica
-    if (vazio(c, novo)) { delete origens[c]; continue; }
+    mudados.push(c);
+    // apagado à mão: guarda quando, para uma nota mais antiga não preencher de novo
+    if (vazio(c, novo)) { origens[c] = { origem: "manual", em, por, apagado: true }; continue; }
     const t = origensTela[c];
     origens[c] = t && t.origem === "importacao"
       ? { origem: "importacao", fonte: String(t.fonte || "consulta pública").slice(0, 60), em, por }
       : { origem: "manual", em, por };
   }
-  // sugestão que ficou igual ao valor salvo não precisa mais aparecer
-  const sugestoes = (guardado.sugestoes || []).filter((s) => !(s.campo in valores) || normalizar(s.campo, valores[s.campo]) !== normalizar(s.campo, s.valor));
-  return { valores, origens, sugestoes };
+  // Campo decidido à mão: a sugestão pendente dele sai (ela comparava com o valor antigo e só causaria conflito);
+  // sugestão que ficou igual ao valor salvo também sai. Recusa do valor que a pessoa acabou de digitar perde o sentido.
+  const sugestoes = (guardado.sugestoes || []).filter((s) => !mudados.includes(s.campo) && (!(s.campo in valores) || normalizar(s.campo, valores[s.campo]) !== normalizar(s.campo, s.valor)));
+  let sugestoesRecusadas = guardado.sugestoesRecusadas || [];
+  for (const c of mudados) sugestoesRecusadas = semRecusa(sugestoesRecusadas, c, valores[c]);
+  return { valores, origens, sugestoes, sugestoesRecusadas };
 }
 
 // ---------- Cadastro Nacional (grupo emit da NFS-e autorizada) ----------
@@ -88,11 +103,11 @@ export function sugerirDoEmit(emp, dados, { chave = null, tpAmb = null } = {}) {
   for (const c of CAMPOS_PRESTADOR) {
     const valor = String(dados.valores?.[c] ?? "").trim();
     if (vazio(c, valor) || normalizar(c, valor) === normalizar(c, emp[c])) continue;
-    const o = origemDe(emp, c);
-    if (o && o.em && dados.em && quando(o.em) > quando(dados.em)) continue;     // fonte mais antiga não troca mais nova
+    const o = emp.origens?.[c];
+    if (o && maisAntiga(dados.em, o.em)) continue;                                 // fonte mais antiga não troca mais nova (nem campo apagado depois)
     if (recusadas.some((r) => r.campo === c && r.valor === normalizar(c, valor))) continue;
     const i = lista.findIndex((s) => s.campo === c);
-    if (i >= 0 && lista[i].em && dados.em && quando(lista[i].em) > quando(dados.em)) continue;   // já há sugestão mais nova
+    if (i >= 0 && maisAntiga(dados.em, lista[i].em)) continue;                     // já há sugestão mais nova
     const s = { campo: c, valor, atual: String(emp[c] ?? ""), tipo: vazio(c, emp[c]) ? "vazio" : "conflito", origem: "cadastro_nacional",
       em: dados.em, nota: { chave, nNFSe: dados.nNFSe, tpAmb } };
     if (i >= 0) lista[i] = s; else lista.push(s);
@@ -114,7 +129,8 @@ export function aceitarSugestao(emp, campo, valor, { agora = new Date(), por = "
   return {
     [campo]: s.valor,
     origens: { ...(emp.origens || {}), [campo]: { origem: "cadastro_nacional", em: s.em, nota: s.nota, aceitoEm: agora.toISOString(), aceitoPor: por } },
-    sugestoes: (emp.sugestoes || []).filter((x) => x !== s),
+    sugestoes: (emp.sugestoes || []).filter((x) => x.campo !== campo),
+    sugestoesRecusadas: semRecusa(emp.sugestoesRecusadas, campo, s.valor),
   };
 }
 
@@ -151,12 +167,12 @@ export function tomadorDaNota(atual, t, { em, nota = null } = {}) {
   for (const c of CAMPOS_TOMADOR) {
     const valor = String(t[c] ?? "").trim();
     if (vazio(c, valor) || normalizar(c, valor) === normalizar(c, r[c])) continue;
-    if (vazio(c, r[c])) { r[c] = valor; r.origens[c] = { origem: "nota", em, nota }; r.sugestoes = r.sugestoes.filter((s) => s.campo !== c); continue; }
-    const o = origemDe(r, c);
-    if (o && o.em && em && quando(o.em) > quando(em)) continue;
+    const o = r.origens[c];
+    if (o && maisAntiga(em, o.em)) continue;                                       // nota mais antiga que o dado (ou que o apagar): não mexe
     if (recusadas.some((x) => x.campo === c && x.valor === normalizar(c, valor))) continue;
+    if (vazio(c, r[c])) { r[c] = valor; r.origens[c] = { origem: "nota", em, nota }; r.sugestoes = r.sugestoes.filter((s) => s.campo !== c); continue; }
     const i = r.sugestoes.findIndex((s) => s.campo === c);
-    if (i >= 0 && r.sugestoes[i].em && em && quando(r.sugestoes[i].em) > quando(em)) continue;
+    if (i >= 0 && maisAntiga(em, r.sugestoes[i].em)) continue;                     // já há sugestão mais nova
     const s = { campo: c, valor, atual: String(r[c] ?? ""), tipo: "conflito", origem: "nota", em, nota };
     if (i >= 0) r.sugestoes[i] = s; else r.sugestoes.push(s);
   }
@@ -170,6 +186,7 @@ export function aceitarSugestaoTomador(r, campo, valor, { agora = new Date(), po
   return {
     [campo]: s.valor,
     origens: { ...(r.origens || {}), [campo]: { origem: s.origem, em: s.em, ...(s.nota ? { nota: s.nota } : {}), ...(s.fonte ? { fonte: s.fonte } : {}), aceitoEm: agora.toISOString(), aceitoPor: por } },
-    sugestoes: (r.sugestoes || []).filter((x) => x !== s),
+    sugestoes: (r.sugestoes || []).filter((x) => x.campo !== campo),
+    sugestoesRecusadas: semRecusa(r.sugestoesRecusadas, campo, s.valor),
   };
 }

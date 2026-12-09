@@ -698,7 +698,9 @@ function lembrarTomador(t, reg) {
   try {
     if (docId(t.doc) === docId(store.config().empresa.cnpj)) return;
     const nota = { chave: reg.chave, nNFSe: reg.nNFSe || null, tpAmb: reg.tpAmb };
-    store.mudarTomador(t.doc, (atual) => ({ ...cadastro.tomadorDaNota(atual, t, { em: reg.dhEmi, nota }), ultimaNota: reg.dhEmi }));
+    // "Última nota" só anda para a frente: uma nota antiga processada depois não volta a data.
+    store.mudarTomador(t.doc, (atual) => ({ ...cadastro.tomadorDaNota(atual, t, { em: reg.dhEmi, nota }),
+      ultimaNota: atual && atual.ultimaNota && cadastro.maisAntiga(reg.dhEmi, atual.ultimaNota) ? atual.ultimaNota : reg.dhEmi }));
   } catch (e) { console.error("Não consegui guardar o tomador:", e.message); }
 }
 // Resumo de cada empresa emitente na competência pedida (só notas de produção e autorizadas contam como emitidas).
@@ -1011,7 +1013,7 @@ const server = http.createServer(async (req, res) => {
           store.atualizarConfig((cfg) => {
             const ed = cadastro.aplicarEdicao(cfg.empresa, enviada, { carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
               origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por: `${quem().usuario} em ${quem().computador}` });
-            cfg.empresa = { ...cfg.empresa, ...enviada, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes,
+            cfg.empresa = { ...cfg.empresa, ...enviada, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas,
               conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
             const ajusta = (tipo, grupo, novo, sMin, sMax) => {
               if (!novo) return;
@@ -1063,7 +1065,7 @@ const server = http.createServer(async (req, res) => {
             const base = atual || { doc };
             const ed = cadastro.aplicarEdicao(base, b.tomador || {}, { campos: cadastro.CAMPOS_TOMADOR, carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
               origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por });
-            return { ...base, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes };
+            return { ...base, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas };
           });
           if (!t) throw usuario("Informe um CPF ou CNPJ válido.");
           registro.operacao("salvar tomador", { empresa: store.ativa });

@@ -20,12 +20,13 @@ test("Configuração antiga (sem origens) é lida sem migração: preenchido = d
   assert.equal(t.origens.razao.legado, true); assert.deepEqual(t.sugestoes, []);
 });
 
-test("Salvar: só o campo mudado ganha origem e data; não mexido mantém; apagado perde a origem", () => {
+test("Salvar: só o campo mudado ganha origem e data; não mexido mantém; apagado guarda quando foi apagado", () => {
   const guardado = { ...EMP, fone: "9132428603", origens: { fone: { origem: "cadastro_nacional", em: "2026-12-08T11:30:06-03:00", nota: { nNFSe: "9" } } } };
   const r = aplicarEdicao(guardado, { ...EMP, fone: "(91) 3242-8603", email: "belem@bloiseoliveira.com.br", bairro: "" }, { em: "2026-12-09T12:00:00Z", por: "carlos em PC1" });
   assert.equal(r.origens.fone.origem, "cadastro_nacional");             // só mudou a máscara: mesmo valor, mesma origem
   assert.deepEqual(r.origens.email, { origem: "manual", em: "2026-12-09T12:00:00Z", por: "carlos em PC1" });
-  assert.equal(r.origens.bairro, undefined); assert.equal(r.valores.bairro, "");
+  assert.deepEqual(r.origens.bairro, { origem: "manual", em: "2026-12-09T12:00:00Z", por: "carlos em PC1", apagado: true }); assert.equal(r.valores.bairro, "");
+  assert.equal(origemDe({ ...guardado, ...r.valores, origens: r.origens }, "bairro"), null);       // na tela: campo vazio, sem origem
   assert.equal(r.origens.razao, undefined);                              // não mudou: continua sem registro (legado)
 });
 
@@ -185,4 +186,75 @@ test("Tomador e prestador nunca se misturam", () => {
   assert.equal(r.razao, undefined); assert.equal(r.im, undefined); assert.equal(r.ie, undefined);
   // NFS-e com tomador: as sugestões do prestador saem só do grupo emit
   assert.ok(!sugerirDoEmit(EMP, dadosDoEmit(nfse())).some((s) => /3133334444|tomador@/.test(s.valor)));
+});
+
+// ---------- Etapa 3, verificações finais ----------
+import { maisAntiga } from "../src/cadastro.js";
+const com = (r, m) => ({ ...r, ...m });
+const D = (dia) => `2026-12-${String(dia).padStart(2, "0")}T10:00:00-03:00`;
+
+test("Recusa seguida de edição manual: recusado não volta; valor novo sugere; digitar o recusado anula a recusa", () => {
+  let r = tomadorDaNota({ doc: TOMA.doc, ...TOMA, fone: "3100000000" }, { ...TOMA, fone: "3133334444" }, { em: D(5), nota: NOTA(5) });
+  r = com(r, recusarSugestao(r, "fone", "3133334444", { agora: new Date(D(6)) }));
+  // edição manual depois da recusa (para outro valor)
+  r = com(r, aplicarEdicao(r, { fone: "3122222222" }, { campos: CAMPOS_TOMADOR, em: D(7) })); r = com(r, { fone: "3122222222" });
+  assert.equal(r.origens.fone.origem, "manual");
+  // nota posterior com o valor recusado: não reaparece
+  assert.deepEqual(tomadorDaNota(r, { ...TOMA, fone: "3133334444" }, { em: D(8), nota: NOTA(8) }).sugestoes, []);
+  // nota posterior com valor novo e diferente: sugere
+  assert.deepEqual(tomadorDaNota(r, { ...TOMA, fone: "3155555555" }, { em: D(8), nota: NOTA(8) }).sugestoes.map((s) => s.valor), ["3155555555"]);
+  // a pessoa digita o valor que tinha recusado: a recusa sai (não fica registro contraditório)
+  const r2 = aplicarEdicao(r, { fone: "3133334444" }, { campos: CAMPOS_TOMADOR, em: D(9) });
+  assert.equal(r2.sugestoesRecusadas.filter((x) => x.campo === "fone").length, 0);
+});
+
+test("Edição manual de campo com sugestão pendente: a sugestão velha sai (não fica conflito para aceitar depois)", () => {
+  const r = tomadorDaNota({ doc: TOMA.doc, ...TOMA, fone: "3100000000" }, { ...TOMA, fone: "3133334444" }, { em: D(5), nota: NOTA(5) });
+  assert.equal(r.sugestoes.length, 1);
+  const e = aplicarEdicao(r, { fone: "3122222222" }, { campos: CAMPOS_TOMADOR, em: D(6) });
+  assert.deepEqual(e.sugestoes, []);
+  // prestador: mesma regra
+  const emp = { ...EMP, fone: "9132412526" }; emp.sugestoes = sugerirDoEmit(emp, dadosDoEmit(nfse()));
+  assert.deepEqual(aplicarEdicao(emp, { fone: "9130000000" }, { em: D(10) }).sugestoes.map((s) => s.campo), ["email"]);
+});
+
+test("Aceitar não deixa resíduo: sugestões do campo e recusa do mesmo valor saem; nota seguinte igual não gera nada", () => {
+  let r = tomadorDaNota({ doc: TOMA.doc, ...TOMA, fone: "3100000000" }, { ...TOMA, fone: "3133334444" }, { em: D(5), nota: NOTA(5) });
+  r.sugestoesRecusadas = [{ campo: "fone", valor: "3133334444", em: D(4) }];            // registro velho e contraditório
+  r = com(r, aceitarSugestaoTomador(r, "fone", "3133334444", { agora: new Date(D(6)) }));
+  assert.deepEqual(r.sugestoes.filter((s) => s.campo === "fone"), []); assert.deepEqual(r.sugestoesRecusadas, []);
+  assert.deepEqual(tomadorDaNota(r, { ...TOMA, fone: "3133334444" }, { em: D(7), nota: NOTA(7) }).sugestoes.filter((s) => s.campo === "fone"), []);
+  const emp = { ...EMP, fone: "9132412526", sugestoesRecusadas: [{ campo: "fone", valor: "9132428603" }] };
+  emp.sugestoes = [{ campo: "fone", valor: "9132428603", atual: "9132412526", tipo: "conflito", origem: "cadastro_nacional", em: D(8), nota: NOTA(8) }];
+  const m = aceitarSugestao(emp, "fone", "9132428603");
+  assert.deepEqual(m.sugestoes, []); assert.deepEqual(m.sugestoesRecusadas, []);
+});
+
+test("Nota antiga processada depois de uma mais nova: cadastro mais novo preservado em todos os campos", () => {
+  const novo = { ...TOMA, email: "novo@instituto.org", fone: "3199999999", numero: "3000", complemento: "SALA 9" };
+  let r = tomadorDaNota(null, novo, { em: D(20), nota: NOTA(20) });
+  const antes = JSON.parse(JSON.stringify(r));
+  const velha = { ...TOMA, email: "antigo@instituto.org", fone: "3100000000", numero: "2881", complemento: "", nome: "NOME ANTIGO" };
+  r = tomadorDaNota(r, velha, { em: D(1), nota: NOTA(1) });
+  assert.deepEqual(r, antes);                                                   // nenhum campo, origem ou sugestão mudou
+  // campo apagado à mão depois: nota antiga não preenche de novo
+  let a = com(r, aplicarEdicao(r, { complemento: "" }, { campos: CAMPOS_TOMADOR, em: D(21) })); a = com(a, { complemento: "" });
+  assert.equal(tomadorDaNota(a, { ...TOMA, complemento: "SALA 1" }, { em: D(2), nota: NOTA(2) }).complemento, "");
+  // campo que nunca teve dado: nota antiga pode preencher (não há nada mais novo)
+  assert.equal(tomadorDaNota({ doc: TOMA.doc, nome: "X" }, { ...TOMA, complemento: "SALA 1" }, { em: D(2), nota: NOTA(2) }).complemento, "SALA 1");
+});
+
+test("Nota antiga não substitui sugestão mais nova (tomador e prestador); sem data, não passa à frente de quem tem", () => {
+  let r = tomadorDaNota({ doc: TOMA.doc, ...TOMA, fone: "3100000000" }, { ...TOMA, fone: "3177777777" }, { em: D(15), nota: NOTA(15) });
+  r = tomadorDaNota(r, { ...TOMA, fone: "3166666666" }, { em: D(3), nota: NOTA(3) });
+  assert.deepEqual(r.sugestoes.map((s) => [s.valor, s.nota.nNFSe]), [["3177777777", "15"]]);
+  r = tomadorDaNota(r, { ...TOMA, fone: "3155555555" }, { em: undefined, nota: NOTA(0) });
+  assert.deepEqual(r.sugestoes.map((s) => s.valor), ["3177777777"]);
+  let l = sugerirDoEmit(EMP, dadosDoEmit(nfse({ fone: "9177777777", dhProc: D(15) })));
+  l = sugerirDoEmit({ ...EMP, sugestoes: l }, dadosDoEmit(nfse({ fone: "9166666666", dhProc: D(3) })));
+  assert.equal(l.find((s) => s.campo === "fone").valor, "9177777777");
+  // prestador: nota antiga não sugere em campo apagado à mão depois
+  const emp = { ...EMP, fone: "", origens: { fone: { origem: "manual", em: D(10), apagado: true } } };
+  assert.deepEqual(sugerirDoEmit(emp, dadosDoEmit(nfse({ dhProc: D(8) }))).filter((s) => s.campo === "fone"), []);
+  assert.equal(maisAntiga(undefined, D(1)), true); assert.equal(maisAntiga(D(1), undefined), false); assert.equal(maisAntiga(D(2), D(1)), false);
 });

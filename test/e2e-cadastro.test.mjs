@@ -153,3 +153,14 @@ test("CEP da empresa: mudar o CEP confere o endereço mesmo com logradouro preen
   await pg.close();
   assert.deepEqual(config().empresa.origens.logradouro, antes);              // origem do campo não alterado preservada
 });
+
+test("Prestador: NFS-e antiga processada depois de uma mais nova não gera sugestão nem troca nada", pular, async () => {
+  const antes = config().empresa;
+  gov.emit = { ...CADASTRO_NACIONAL, fone: "9100000001", email: "ANTIGO@EXEMPLO.COM" };
+  gov.dhProc = "2026-01-10T10:00:00-03:00";                                   // muito antes dos dados atuais
+  assert.equal((await emitirTeste()).status, "autorizada");
+  const e = config().empresa;
+  assert.equal(e.fone, antes.fone); assert.equal(e.email, antes.email); assert.deepEqual(e.origens, antes.origens);
+  assert.ok(!(e.sugestoes || []).some((s) => ["fone", "email"].includes(s.campo)));
+  gov.emit = null; gov.dhProc = undefined;
+});
