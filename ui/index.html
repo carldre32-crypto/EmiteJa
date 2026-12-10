@@ -118,6 +118,16 @@ fieldset{border:1px solid var(--line);border-radius:var(--r);background:var(--su
 legend{font-weight:600;font-size:15px;padding:0 6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .grid .wide{grid-column:1/-1}
+.secao{border:1px solid var(--line,#d7dde4);border-radius:var(--r);margin:10px 0;background:var(--card,transparent)}
+.secao>summary{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 36px 10px 14px;list-style:none;flex-wrap:wrap;position:relative}
+.secao>summary::-webkit-details-marker{display:none}
+.secao>summary::after{content:"▸";position:absolute;right:14px;top:10px;transition:transform .15s}.secao[open]>summary::after{transform:rotate(90deg)}
+.secao .sn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
+.secao .resumo{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.secao>:not(summary){margin-left:14px;margin-right:14px}.secao>:last-child{margin-bottom:12px}
+.secao fieldset{margin-top:6px}
+.so-ver{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin-top:10px;font-size:13px}.so-ver dt{color:var(--muted)}.so-ver dd{margin:0}
+@media (max-width:560px){.secao .resumo{max-width:100%;flex-basis:100%;white-space:normal}.so-ver{grid-template-columns:1fr}.so-ver dd{margin-bottom:6px}}
 label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
 label b{color:var(--fg);font-weight:500}
 input,select,textarea{font:15px var(--font);color:var(--fg);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
@@ -144,7 +154,7 @@ textarea{min-height:64px;resize:vertical}
 .hint.aviso{color:var(--warn)}
 .rtc .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;margin-right:6px}
 .rtc .tag.ausente{background:#fde2e1;color:#8a1c14}.rtc .tag.incerto{background:#fff1c2;color:#6b4e00}.rtc .tag.contabil{background:#e3e8ff;color:#1f3a93}.rtc .tag.divergente{background:#fde2e1;color:#8a1c14}.rtc .tag.informativo{background:#e8eef3;color:#33414d}
-.rtc li{font-size:13px}.rtc .sit{font-weight:600}.rtc ul{margin:0;padding-left:0;list-style:none;display:grid;gap:4px}
+.rtc li{font-size:13px}.rtc .tag.ok{background:#dff3e4;color:#1d5b2c}.rtc.conf th{text-align:left;font-size:12px;color:var(--muted)}.rtc.conf tr.dif td{color:#8a1c14;font-weight:600}.rtc.conf .row{justify-content:space-between}.rtc .sit{font-weight:600}.rtc ul{margin:0;padding-left:0;list-style:none;display:grid;gap:4px}
 .prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
@@ -345,39 +355,66 @@ a{color:var(--accent)}
   <section class="panel" id="p-nfse" hidden>
     <div id="s-subst"></div>
     <div id="s-copia"></div>
-    <fieldset>
-      <legend>Cliente (tomador)</legend>
+    <!-- Emissão em cinco seções (etapa 7, plano v2). Os campos e ids são os mesmos de antes; só mudaram de lugar. -->
+    <p class="hint secoes-dica">A emissão está em cinco seções. Toque no título para abrir ou fechar; o resumo ao lado mostra o que já está preenchido.</p>
+    <details class="secao" data-secao="1" open>
+      <summary><span class="sn">1</span><b>Dados da operação</b><span class="resumo" id="s-res-1"></span></summary>
       <div class="grid">
-        <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
-        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, o que estiver vazio vem da consulta pública.</span></label>
-        <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
-        <label><b>E-mail</b><input id="s-email" type="email"></label>
-        <label><b>Telefone</b><input id="s-fone" class="num"></label>
-        <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endereço"></label>
-        <label class="wide"><b>Logradouro</b><input id="s-log"></label>
-        <label><b>Número</b><input id="s-num"></label>
-        <label><b>Complemento</b><input id="s-comp"></label>
-        <label><b>Bairro</b><input id="s-bairro"></label>
-        <label><b>Código IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>
-      </div>
-      <div id="s-toma-dif" hidden></div>
-    </fieldset>
-    <fieldset>
-      <legend>Serviço</legend>
-      <div class="grid">
-        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descrição para letras maiúsculas">AA Tudo em maiúsculas</button></span></label>
-        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
-        <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
-        <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
-        <label><b>ISS</b><select id="s-ret"><option value="1">Não retido</option><option value="2">Retido pelo cliente</option></select></label>
         <label><b>Competência</b><input id="s-comp-data" type="date"></label>
+        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
+        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descrição para letras maiúsculas">AA Tudo em maiúsculas</button></span></label>
         <label class="wide"><b>Informações complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>
       </div>
+      <dl class="so-ver"><dt>Data de emissão</dt><dd id="s-ver-emissao">Na hora do envio (horário de Belém).</dd></dl>
+    </details>
+    <details class="secao" data-secao="2">
+      <summary><span class="sn">2</span><b>Tomador e serviço</b><span class="resumo" id="s-res-2"></span></summary>
+      <fieldset>
+        <legend>Cliente (tomador)</legend>
+        <div class="grid">
+          <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
+          <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, o que estiver vazio vem da consulta pública.</span></label>
+          <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
+          <label><b>E-mail</b><input id="s-email" type="email"></label>
+          <label><b>Telefone</b><input id="s-fone" class="num"></label>
+          <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endereço"></label>
+          <label class="wide"><b>Logradouro</b><input id="s-log"></label>
+          <label><b>Número</b><input id="s-num"></label>
+          <label><b>Complemento</b><input id="s-comp"></label>
+          <label><b>Bairro</b><input id="s-bairro"></label>
+          <label><b>Código IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>
+        </div>
+        <div id="s-toma-dif" hidden></div>
+      </fieldset>
+      <fieldset>
+        <legend>Serviço</legend>
+        <div class="grid">
+          <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
+        </div>
+        <dl class="so-ver"><dt>Cód. tributação municipal</dt><dd id="s-ver-ctm">—</dd><dt>Código NBS</dt><dd id="s-ver-nbs">—</dd></dl>
+        <span class="hint">O código municipal e o NBS vêm da Configuração (ou da nota copiada).</span>
+        <span class="hint aviso" id="s-cad-hint"></span>
+      </fieldset>
+    </details>
+    <details class="secao" data-secao="3">
+      <summary><span class="sn">3</span><b>Tributação municipal e federal</b><span class="resumo" id="s-res-3"></span></summary>
+      <div class="grid">
+        <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
+        <label><b>ISS</b><select id="s-ret"><option value="1">Não retido</option><option value="2">Retido pelo cliente</option></select></label>
+      </div>
       <span class="hint">O código de tributação e a alíquota vêm da Configuração. Confirme com o contador.</span>
-      <span class="hint aviso" id="s-cad-hint"></span>
+      <dl class="so-ver"><dt>PIS, COFINS e CSLL</dt><dd id="s-ver-piscofins">—</dd><dt>IRRF, CP e CSLL retidos</dt><dd>Não informados nesta versão. As retenções federais são uma etapa separada, com aprovação do responsável contábil.</dd><dt>Total de retenções</dt><dd id="s-ver-ret">—</dd></dl>
+    </details>
+    <details class="secao" data-secao="4">
+      <summary><span class="sn">4</span><b>IBS/CBS</b><span class="resumo" id="s-res-4"></span></summary>
+      <span class="hint">CST, cClassTrib e indicador da operação vêm da Configuração da empresa (ou da nota copiada). Trocar só para esta nota é a etapa 4b, ainda não feita.</span>
       <div class="prev" id="s-prev"></div>
       <div class="prev rtc" id="s-rtc" data-previa-ibscbs></div>
-    </fieldset>
+    </details>
+    <details class="secao" data-secao="5">
+      <summary><span class="sn">5</span><b>Destinatário e local</b><span class="resumo" id="s-res-5"></span></summary>
+      <dl class="so-ver"><dt>Destinatário</dt><dd id="s-ver-dest">O próprio tomador (indicador 0).</dd><dt>Local da prestação</dt><dd id="s-ver-local">—</dd><dt>Município de incidência</dt><dd>Definido pelo Sistema Nacional na nota autorizada.</dd><dt>Intermediário</dt><dd>Não incluído nesta versão (o grupo nunca foi testado no governo).</dd></dl>
+    </details>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
       <button type="button" class="btn" id="s-clear">Limpar</button>
@@ -472,6 +509,7 @@ a{color:var(--accent)}
       <tbody id="h-body"></tbody>
     </table></div>
     <div id="h-cancel"></div>
+    <div id="h-ibscbs" data-conferencia-ibscbs></div>
   </section>
 
   <!-- Configuração -->
@@ -1016,6 +1054,37 @@ a{color:var(--accent)}
   }
   ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });
 
+  // ---------- conferência IBS/CBS de nota autorizada (etapa 7) ----------
+  // Só mostra: refaz a prévia com o que foi enviado na DPS e põe ao lado do que o Sistema Nacional calculou.
+  // Não grava nada na nota. Diferença no ambiente de teste aparece como do ambiente, não como erro.
+  const ROT_CONF = { cstCombina: "CST combina com o cClassTrib", usoEmNfse: "cClassTrib de uso em NFS-e", nbsAdmite: "cClassTrib admitido para o NBS", vigenciaDefinitiva: "Alíquotas definitivas na competência" };
+  async function conferirIbsCbsNota(r){
+    const box = $("h-ibscbs"); box.replaceChildren(el("div",{class:"result"},"Conferindo IBS/CBS…"));
+    let c; try { c = await api("/api/nfse/conferir-ibscbs?chave=" + encodeURIComponent(r.chave) + "&e=" + encodeURIComponent(r.empresa)); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    const fmt = (k, v) => v==null ? "—" : k.startsWith("p") ? pctR(v) : brl(v);
+    const p = c.previa, cmp = c.comparacao;
+    const titulo = el("div",{}, el("b",{}, `Conferência IBS/CBS · NFS-e ${c.numero || ""}`), el("span",{class:"hint"}, c.tpAmb===2 ? " (ambiente de teste)" : " (produção)"));
+    const fechar = el("button",{type:"button",class:"btn small",onclick:()=>box.replaceChildren()},"Fechar");
+    let corpo;
+    if(!cmp){
+      corpo = el("span",{class:"hint"}, c.semIbsCbs ? "Esta nota não tem IBS/CBS calculado pelo Sistema Nacional: não há o que comparar." : "A prévia não calcula este caso (veja as pendências abaixo); os valores da nota estão no DANFSe.");
+    } else {
+      const tb = el("table",{}, el("tr",{}, el("th",{},"Campo"), el("th",{},"Prévia"), el("th",{},"Na nota"), el("th",{},"")));
+      for(const f of c.campos) tb.append(el("tr",{"data-campo":f.campo, class: f.igual===false ? "dif" : ""}, el("td",{}, f.rotulo), el("td",{class:"v"}, fmt(f.campo, f.previsto)), el("td",{class:"v"}, fmt(f.campo, f.nota)),
+        el("td",{}, f.igual===null ? el("span",{class:"tag informativo"},"Não veio") : f.igual ? el("span",{class:"tag ok"},"Igual") : el("span",{class:"tag divergente"},"Diferente"))));
+      const res = cmp.ok ? "Tudo igual ao previsto." : cmp.causaProvavel==="ambiente"
+        ? "Diferente nas alíquotas: o ambiente de teste tem usado parâmetros de 2027. Não é erro do EmiteJá e a nota não foi alterada."
+        : "Diferente do previsto: confira com o contador. A nota não foi alterada.";
+      corpo = el("div",{}, tb, el("div",{class: cmp.ok ? "hint" : "hint aviso","data-resultado": cmp.ok ? "igual" : cmp.causaProvavel}, res));
+    }
+    const conf = p.conferencias ? el("ul",{}, ...Object.entries(ROT_CONF).map(([k,n]) => el("li",{}, el("span",{class:"tag " + (p.conferencias[k] ? "ok" : "incerto")}, p.conferencias[k] ? "Conferido" : "Não conferido"), n))) : null;
+    const pend = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));
+    box.replaceChildren(el("div",{class:"prev rtc conf"}, el("div",{class:"row"}, titulo, fechar),
+      el("div",{class:"hint"}, `Classificação enviada na DPS: CST ${p.classificacao.cst || "—"} · cClassTrib ${p.classificacao.cClassTrib || "—"} · cIndOp ${p.classificacao.cIndOp || "—"} · competência ${p.competencia || "—"}`),
+      corpo, conf, pend.length ? el("ul",{}, ...pend) : null, el("span",{class:"hint"},"Só conferência: nada foi gravado na nota nem no XML.")));
+    box.scrollIntoView({block:"nearest"});
+  }
+
   // ---------- prévia IBS/CBS (etapa 6) ----------
   // Informativa: o servidor calcula com a mesma classificação que a DPS levaria, mas nada daqui entra na DPS.
   // Dado ausente, incerto ou que depende do contador aparece marcado; nada é escolhido ou trocado sozinho.
@@ -1023,13 +1092,45 @@ a{color:var(--accent)}
   const ROT_PEND = { ausente: "Falta", incerto: "Incerto", contabil: "Contador", divergente: "Divergente", informativo: "Informação" };
   const ORIGEM_CL = { empresa: "da configuração da empresa", nota: "da nota copiada" };
   const pctR = (v) => Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}) + "%";
-  function agendarPreviaRtc(){ clearTimeout(rtcTimer); rtcTimer = setTimeout(mostrarPreviaRtc, 350); }
+  function agendarPreviaRtc(){ atualizarSecoes(); clearTimeout(rtcTimer); rtcTimer = setTimeout(mostrarPreviaRtc, 350); }
+
+  // ---------- emissão em cinco seções (etapa 7) ----------
+  // Só organização da tela: os campos, ids e regras são os mesmos. O resumo de cada seção e os campos "só para conferência"
+  // são lidos do formulário e da Configuração; nada aqui muda o que vai na DPS.
+  const SECOES_KEY = "emiteja-secoes-nfse";
+  const secoes = () => [...document.querySelectorAll('#p-nfse details.secao')];
+  try { const salvo = JSON.parse(localStorage.getItem(SECOES_KEY) || "null"); if(Array.isArray(salvo)) secoes().forEach((d,i) => { if(typeof salvo[i]==="boolean") d.open = salvo[i]; }); } catch {}
+  secoes().forEach(d => d.addEventListener("toggle", () => { try { localStorage.setItem(SECOES_KEY, JSON.stringify(secoes().map(x => x.open))); } catch {} }));
+  function abrirSecao(n){ const d = document.querySelector(`#p-nfse details.secao[data-secao="${n}"]`); if(d) d.open = true; }
+  let resumoRtc = "";
+  function atualizarSecoes(){
+    if(!$("s-res-1")) return;
+    const emp = (estado && estado.empresa) || {}, crt = Number(emp.crt||1);
+    const v = money($("s-valor").value), comp = $("s-comp-data").value, desc = $("s-desc").value.trim();
+    $("s-res-1").textContent = [comp ? comp.slice(5,7) + "/" + comp.slice(0,4) : "sem competência", v > 0 ? brl(v) : "sem valor", desc ? (desc.length > 40 ? desc.slice(0,40) + "…" : desc) : "sem descrição"].join(" · ");
+    const nome = $("s-nome").value.trim(), doc = $("s-doc").value.trim();
+    $("s-res-2").textContent = [nome || doc || "tomador não identificado", "serviço " + ($("s-ctn").value || "sem código")].join(" · ");
+    const ret = Number($("s-ret").value) === 2, aliq = money($("s-aliq").value);
+    $("s-res-3").textContent = (ret ? "ISS retido pelo cliente" : "ISS não retido") + (aliq > 0 ? ` · ${fmtP(aliq)}` : "");
+    $("s-res-4").textContent = resumoRtc || "prévia informativa";
+    const ex = (copiandoDe ? copiaExtra : {}) || {};
+    const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada)` : emp[ek || k] ? `${emp[ek || k]} (da Configuração)` : "não informado";
+    $("s-ver-ctm").textContent = origem("cTribMun"); $("s-ver-nbs").textContent = origem("cNBS");
+    const local = ex.cLocPrestacao || emp.cMun || "1501402";
+    $("s-ver-local").textContent = local + (local === (emp.cMun || "1501402") ? " (município do prestador)" : ex.cLocPrestacao ? " (da nota copiada)" : "");
+    $("s-res-5").textContent = "destinatário: o tomador · local " + local;
+    $("s-ver-piscofins").textContent = crt === 3 ? "Nada informado na nota (empresa fora do Simples)." : "0 - PIS/COFINS/CSLL Não Retidos (padrão para optante do Simples, aceito pelo governo).";
+    $("s-ver-ret").textContent = ret ? "ISS retido pelo cliente (valor apurado pelo Sistema Nacional); nenhuma retenção federal informada." : "Nenhuma retenção informada.";
+  }
+  $("p-nfse").addEventListener("input", atualizarSecoes); $("p-nfse").addEventListener("change", atualizarSecoes);
+  $("s-go").addEventListener("click", () => { if(!(money($("s-valor").value) > 0) || !$("s-desc").value.trim() || !$("s-comp-data").value) abrirSecao(1); });
   async function mostrarPreviaRtc(){
     const box = $("s-rtc"); if(!box || !estado || !estado.ativa) return;
     const seq = ++rtcSeq; let p;
     try { p = await api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: dadosNfse() }); } catch(e){ box.replaceChildren(el("b",{},"Prévia IBS/CBS"), el("span",{class:"hint"}, e.message)); return; }
     if(seq !== rtcSeq) return;
     const c = p.classificacao, SIT = { completa: "Completa", incompleta: "Com pendências", "sem-calculo": "Sem cálculo" };
+    resumoRtc = (SIT[p.situacao] || p.situacao) + (p.valores ? " · " + brl(p.valores.total) + " previsto" : ""); atualizarSecoes();
     const cab = el("div",{}, el("b",{},"Prévia IBS/CBS "), el("span",{class:"hint"},"(informativa, não vai na DPS) · "), el("span",{class:"sit","data-situacao":p.situacao}, SIT[p.situacao] || p.situacao));
     const linhaCl = c.cst || c.cClassTrib
       ? el("div",{class:"hint"}, `Classificação ${ORIGEM_CL[c.origem] || ""}: CST ${c.cst || "—"}${c.cstDescricao ? " (" + c.cstDescricao + ")" : ""} · cClassTrib ${c.cClassTrib || "—"}${c.descricao ? " (" + c.descricao + ")" : ""} · cIndOp ${c.cIndOp || "não informado"}`,
@@ -1625,6 +1726,7 @@ a{color:var(--accent)}
       const cp = botaoConsultaPublica(r); if(cp) acoes.append(cp);
       if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
       if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
+      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small","data-conferir-ibscbs":r.chave,onclick:()=>conferirIbsCbsNota(r)},"Conferir IBS/CBS"));
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
         if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));

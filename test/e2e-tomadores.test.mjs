@@ -3,7 +3,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const DOC = "44641193000135";
@@ -130,6 +130,7 @@ test("Emissão: trocar o CPF/CNPJ limpa os dados do cliente anterior; CEP não t
   await pg.route("**/api/cep/**", (rt) => rt.fulfill({ contentType: "application/json", body: JSON.stringify({ logradouro: "RUA B", bairro: "CENTRO", cMun: "1500800", uf: "PA" }) }));
   await pg.goto(`${URLBASE}/?t=${TOKEN}`);
   await pg.click('nav.menu button[data-p="p-nfse"]');
+  await abrirSecao(pg, 2);
   await pg.locator(`#s-tomador option[value="${DOC}"]`).waitFor({ state: "attached" });
   await pg.selectOption("#s-tomador", DOC);
   assert.equal(await pg.inputValue("#s-email"), "novo@instituto.org");

@@ -74,7 +74,7 @@ export function previaIbsCbs(entrada = {}) {
       classificacao.admitidaPeloNbs = lista.includes(cClassTrib);
       if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: `A tabela oficial não lista o cClassTrib ${cClassTrib} para o NBS ${nbs} (lista: ${lista.join(", ")}). Confira com o contador; nada foi trocado.` });
     }
-  } else if (cClassTrib.length === 6) incerto("nbs", "Sem NBS na nota: não dá para conferir se o cClassTrib combina com o serviço.");
+  } else if (cClassTrib.length === 6) incerto("nbs", nbs ? `NBS ${nbs} inválido (precisa de 9 dígitos): não dá para conferir se o cClassTrib combina com o serviço.` : "Sem NBS na nota: não dá para conferir se o cClassTrib combina com o serviço.");
 
   // ---------- competência e vigência ----------
   const comp = String(entrada.competencia || "");
@@ -125,12 +125,24 @@ export function previaIbsCbs(entrada = {}) {
 
   if (entrada.tpAmb === 2 && ano === 2026) avisos.push({ campo: "ambiente", tipo: "informativo", texto: "Ambiente de teste: a Produção Restrita tem calculado com parâmetros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em competência de 2026. Diferença lá não é erro do EmiteJá." });
 
-  const situacao = !calcula ? "sem-calculo" : pend.length || avisos.some((a) => a.tipo === "divergente") ? "incompleta" : "completa";
+  // "Completa" só quando a conta foi feita E cada ponto da classificação foi conferido na tabela oficial, sem nenhuma
+  // pendência (ausente, incerta ou do contador) nem divergência. Qualquer ponto não conferido rebaixa para "incompleta".
+  // O cIndOp não tem tabela no EmiteJá: só o formato é conferido, e isso aparece como ressalva informativa.
+  const conferencias = {
+    cstCombina: !!tab && tab.cst === cst,
+    usoEmNfse: !!tab && tab.nfse !== false,
+    nbsAdmite: classificacao.admitidaPeloNbs === true,
+    vigenciaDefinitiva: !!vig && !vig.cbsProvisoria,
+    cIndOp: cIndOp.length === 6 ? "formato" : "ausente",
+  };
+  if (calcula && cIndOp.length === 6) avisos.push({ campo: "cIndOp", tipo: "informativo", texto: `cIndOp ${cIndOp}: só o formato foi conferido (o EmiteJá não tem a tabela de indicadores). Ele define o local de incidência, não muda a conta.` });
+  const tudoConferido = conferencias.cstCombina && conferencias.usoEmNfse && conferencias.nbsAdmite && conferencias.vigenciaDefinitiva;
+  const situacao = !calcula ? "sem-calculo" : pend.length || avisos.some((a) => a.tipo === "divergente") || !tudoConferido ? "incompleta" : "completa";
   return {
     informativa: true,
     aviso: "Prévia informativa: não vai na DPS. O valor oficial é o que o Sistema Nacional calcular na NFS-e.",
     situacao, competencia: comp.slice(0, 7), vigencia: vig ? { fonte: vig.fonte, provisoria: !!vig.cbsProvisoria } : null,
-    classificacao, base, aliquotas, valores, pendencias: pend, avisos,
+    classificacao, conferencias, base, aliquotas, valores, pendencias: pend, avisos,
   };
 }
 
@@ -161,4 +173,48 @@ export function compararComNfse(previa, nfseXml, { tpAmb } = {}) {
   }
   const aliqDif = difs.some((d) => d.campo.startsWith("p"));
   return { ok: !difs.length, diferencas: difs, causaProvavel: aliqDif && tpAmb === 2 ? "ambiente" : difs.length ? "conferir" : null };
+}
+
+// ---------- conferência de uma nota autorizada (tela Notas, etapa 7) ----------
+const ROTULOS = { bc: "Base de cálculo", pIBSUF: "Alíquota IBS estadual", pIBSMun: "Alíquota IBS municipal", pCBS: "Alíquota CBS",
+  vIBSUF: "Valor IBS estadual", vIBSMun: "Valor IBS municipal", vCBS: "Valor CBS" };
+
+/** Dados que a prévia precisa, lidos da DPS que foi DENTRO da NFS-e autorizada (o que de fato foi enviado). Só leitura. */
+export function entradaDaNfse(nfseXml) {
+  const g = (xml, n) => { const m = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`)); return m ? m[1] : ""; };
+  const t = (xml, n) => g(xml, n).trim();
+  const dps = g(nfseXml, "infDPS"), ib = g(dps, "IBSCBS"), trib = g(g(ib, "valores"), "trib"), reg = g(g(dps, "prest"), "regTrib");
+  const op = t(reg, "opSimpNac");
+  const regime = op === "1" ? "normal" : op === "2" ? "mei" : op === "3" ? Number(t(reg, "regApIBSCBSSN") || 1) : null;
+  return {
+    competencia: t(dps, "dCompet"), valor: t(g(dps, "vServPrest"), "vServ"), descIncond: t(g(dps, "vDescCondIncond"), "vDescIncond"),
+    classificacao: { cst: t(trib, "CST"), cClassTrib: t(trib, "cClassTrib"), cIndOp: t(ib, "cIndOp"), origem: "dps" },
+    nbs: t(g(dps, "cServ"), "cNBS"), regime, simples: op === "2" || op === "3", tpAmb: Number(t(dps, "tpAmb")) || undefined,
+  };
+}
+
+/**
+ * Prévia refeita com o que foi enviado na DPS e posta lado a lado com o que o Sistema Nacional calculou na nota.
+ * Não grava nada. Devolve { previa, comparacao, campos: [{campo, rotulo, previsto, nota, igual}] } ou { previa, semIbsCbs: true }.
+ */
+export function conferirNotaAutorizada(nfseXml) {
+  const e = entradaDaNfse(nfseXml);
+  const previa = previaIbsCbs(e);
+  const comparacao = compararComNfse(previa, nfseXml, { tpAmb: e.tpAmb });
+  if (!comparacao) return { previa, comparacao: null, campos: [], semIbsCbs: !/<(?:\w+:)?totCIBS[\s>]/.test(String(nfseXml).replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "")) };
+  const prev = { bc: previa.base.bc, pIBSUF: previa.aliquotas.ibsUf.cheia, pIBSMun: previa.aliquotas.ibsMun.cheia, pCBS: previa.aliquotas.cbs.cheia,
+    vIBSUF: previa.valores.ibsUf, vIBSMun: previa.valores.ibsMun, vCBS: previa.valores.cbs };
+  const lidos = lerIbsCbsDaNota(nfseXml);
+  const campos = Object.keys(prev).map((k) => ({ campo: k, rotulo: ROTULOS[k], previsto: prev[k], nota: lidos[k],
+    igual: lidos[k] == null ? null : !comparacao.diferencas.some((d) => d.campo === k) }));
+  return { previa, comparacao, campos };
+}
+
+function lerIbsCbsDaNota(nfseXml) {
+  const g = (xml, n) => { const m = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`)); return m ? m[1] : ""; };
+  const t = (xml, n) => g(xml, n).trim();
+  const inf = g(nfseXml, "infNFSe").replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "");
+  const ib = g(inf, "IBSCBS"), val = g(ib, "valores"), tot = g(ib, "totCIBS");
+  return { bc: num(t(val, "vBC")), pIBSUF: num(t(g(val, "uf"), "pIBSUF")), pIBSMun: num(t(g(val, "mun"), "pIBSMun")), pCBS: num(t(g(val, "fed"), "pCBS")),
+    vIBSUF: num(t(g(tot, "gIBSUFTot"), "vIBSUF")), vIBSMun: num(t(g(tot, "gIBSMunTot"), "vIBSMun")), vCBS: num(t(g(tot, "gCBS"), "vCBS")) };
 }

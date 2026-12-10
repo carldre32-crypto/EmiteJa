@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
@@ -52,6 +52,7 @@ test("Tela de emissão: caixa da prévia com valores, origem da classificação 
   await pg.click('nav.menu button[data-p="p-nfse"]');
   await pg.fill("#s-valor", "1.621,00");
   await pg.fill("#s-comp-data", "2026-12-01");
+  await abrirSecao(pg, 4);
   const box = pg.locator("#s-rtc");
   await box.locator('[data-rtc="cbs"]').waitFor();
   let t = (await box.innerText()).replace(/\s+/g, " ");

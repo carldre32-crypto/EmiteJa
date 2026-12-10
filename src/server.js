@@ -24,7 +24,7 @@ import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
 import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
-import { previaIbsCbs, classificacaoDaNota } from "./ibscbs-previa.js";
+import { previaIbsCbs, classificacaoDaNota, conferirNotaAutorizada } from "./ibscbs-previa.js";
 import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
@@ -874,6 +874,15 @@ const server = http.createServer(async (req, res) => {
       // NFS-e: desde 03/08/2026 (NT 008/2026) o governo não gera mais o PDF; o EmiteJá monta o DANFSe v2.0 a partir do XML autorizado.
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
+    }
+    // Conferência IBS/CBS de uma NFS-e autorizada (tela Notas): prévia refeita com o que foi enviado na DPS, lado a lado
+    // com o que o Sistema Nacional calculou. Só lê o XML guardado; não grava nada na nota.
+    if (req.method === "GET" && url.pathname === "/api/nfse/conferir-ibscbs") {
+      const loja = lojaPedida(url);
+      const reg = loja.nota(String(url.searchParams.get("chave") || ""));
+      const xml = reg && reg.tipo === "nfse" && loja.lerXml(reg, "nfse");
+      if (!xml) return json(res, 404, { erro: "Esta nota não tem XML autorizado de NFS-e." });
+      return json(res, 200, { numero: reg.nNFSe || reg.numero, tpAmb: reg.tpAmb, ...conferirNotaAutorizada(xml) });
     }
     if (req.method === "GET" && /^\/(pdf|zip)\//.test(url.pathname)) {
       const [, tipo, chave] = url.pathname.split("/");

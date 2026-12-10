@@ -43,7 +43,32 @@ test("Válido, 2027 com parâmetros provisórios: confere com a nota 9 (0,57 + 0
   const p = previaIbsCbs(base({ competencia: "2027-01", regime: 3 }));
   assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.ibs, p.valores.cbs], [0.57, 0.57, 1.14, 127.09]);
   assert.equal(p.situacao, "incompleta");
-  assert.deepEqual(tipos(p), ["incerto:aliquotaCbs"]);
+  assert.deepEqual(tipos(p), ["incerto:aliquotaCbs", "informativo:cIndOp"]);
+});
+
+test("Critério de \"Completa\": só com classificação e NBS conferidos e sem ressalva; os valores não mudam", () => {
+  const ok = previaIbsCbs(base());
+  assert.equal(ok.situacao, "completa");
+  assert.deepEqual(ok.conferencias, { cstCombina: true, usoEmNfse: true, nbsAdmite: true, vigenciaDefinitiva: true, cIndOp: "formato" });
+  const valores = JSON.stringify(ok.valores);
+  // cada ponto não conferido rebaixa para "incompleta", sem mexer na conta
+  const casos = {
+    "sem NBS": base({ nbs: "" }),
+    "NBS fora da tabela": base({ nbs: "999999999" }),
+    "NBS com dígitos a menos": base({ nbs: "11302210" }),
+    "cClassTrib não listado para o NBS": base({ classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }),
+    "sem cIndOp": base({ classificacao: { ...CL, cIndOp: "" } }),
+    "CBS provisória (2027)": base({ competencia: "2027-01", regime: 3 }),
+    "empresa fora do Simples (base sem ISS)": base({ regime: "normal", simples: false }),
+  };
+  for (const [nome, e] of Object.entries(casos)) {
+    const p = previaIbsCbs(e);
+    assert.equal(p.situacao, "incompleta", nome);
+    if (nome === "sem NBS" || nome === "NBS fora da tabela" || nome === "NBS com dígitos a menos" || nome === "sem cIndOp" || nome === "empresa fora do Simples (base sem ISS)") assert.equal(JSON.stringify(p.valores), valores, nome);
+  }
+  // ressalva do contador: sem conta, nunca "completa"
+  assert.equal(previaIbsCbs(base({ regime: "mei" })).situacao, "sem-calculo");
+  assert.equal(previaIbsCbs(base({ classificacao: { cst: "410", cClassTrib: "410001", cIndOp: "100301" } })).situacao, "sem-calculo");
 });
 
 test("Comparação com a NFS-e autorizada: nota 9 (teste) difere da prévia de 12/2026 por causa do ambiente, não do EmiteJá", () => {
