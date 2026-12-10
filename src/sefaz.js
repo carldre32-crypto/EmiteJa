@@ -30,12 +30,15 @@ const NS = "http://www.portalfiscal.inf.br/nfe";
 
 // ---------- certificado ----------
 export function abrirCertificado(pfxBuffer, senha) {
-  let p12;
-  try {
-    const der = forge.util.createBuffer(pfxBuffer.toString("binary"));
-    p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(der), senha);
-  } catch {
-    throw Object.assign(new Error("Não consegui abrir o certificado. Confira a senha e se o arquivo é o .pfx do A1."), { usuario: true });
+  // Três erros diferentes: arquivo que não é .pfx (ou está danificado), senha errada e outra falha de leitura.
+  // Certificado vencido não é erro de abertura: abre, e a emissão é que fica bloqueada (problemaValidade).
+  let asn1, p12;
+  try { asn1 = forge.asn1.fromDer(forge.util.createBuffer(pfxBuffer.toString("binary"))); }
+  catch { throw Object.assign(new Error("Este arquivo não é um certificado .pfx válido ou está danificado. Escolha o arquivo .pfx (ou .p12) do certificado A1."), { usuario: true, erroCert: "arquivo" }); }
+  try { p12 = forge.pkcs12.pkcs12FromAsn1(asn1, senha); }
+  catch (e) {
+    if (/password|MAC/i.test(String(e && e.message))) throw Object.assign(new Error("Senha do certificado incorreta. Confira a senha e tente de novo."), { usuario: true, erroCert: "senha" });
+    throw Object.assign(new Error("Não consegui ler o certificado. Confira se o arquivo é o .pfx do A1."), { usuario: true, erroCert: "leitura" });
   }
   const keyBag = (p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[forge.pki.oids.pkcs8ShroudedKeyBag] || [])[0]
     || (p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag] || [])[0];
@@ -59,7 +62,23 @@ export function abrirCertificado(pfxBuffer, senha) {
     cnpj,
     cpf: cnpj ? "" : (cn.match(/:(\d{11})$/) || [])[1] || "",
     validade: cert.validity.notAfter,
+    validoDesde: cert.validity.notBefore,
   };
+}
+
+const dataCert = (d) => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Belem" });
+/**
+ * Prazo de validade do certificado (já aberto, senha certa). Devolve null quando vale agora, ou a mensagem para o
+ * usuário quando venceu ou ainda não começou a valer. Senha errada e arquivo ilegível são outros erros, da abertura.
+ */
+export function problemaValidade(c, agora = new Date()) {
+  if (!c || !c.validade) return null;
+  const quem = c.titular ? ` (${c.titular})` : "";
+  if (agora.getTime() > new Date(c.validade).getTime())
+    return `O certificado digital${quem} venceu em ${dataCert(c.validade)}. Emissão e cancelamento estão bloqueados: renove o certificado e abra o novo em Configuração.`;
+  if (c.validoDesde && agora.getTime() < new Date(c.validoDesde).getTime())
+    return `O certificado digital${quem} só começa a valer em ${dataCert(c.validoDesde)}. Emissão e cancelamento estão bloqueados até lá.`;
+  return null;
 }
 
 // ---------- assinatura ----------

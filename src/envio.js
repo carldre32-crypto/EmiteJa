@@ -76,7 +76,8 @@ export async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, envi
       r = await enviar(dps.xml);
     } catch (e) {
       t.arquivo = e.assinado ? guardar(n, e.assinado) : undefined;
-      t.resultado = e.naoEnviado ? "nao_enviada" : "sem_resposta";
+      t.resultado = e.naoEnviado ? "nao_enviada" : e.indeterminado ? "indeterminado" : "sem_resposta";
+      if (e.http) t.http = e.http;
       t.erro = String(e.message || e).slice(0, 500);
       return { opc, tentativas, erro: e, dps };
     }

@@ -617,6 +617,7 @@ a{color:var(--accent)}
         <label><b>Série (teste)</b><input id="y-s2" class="num"></label>
         <label><b>Próximo nº de DPS (teste)</b><input id="y-p2" class="num"></label>
       </div>
+      <div id="y-troca" class="result wait" hidden></div>
     </fieldset>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-todoMes"> Esta empresa emite todo mês (o Painel avisa se a competência ficar sem nota)</label>
     <span class="hint" id="e-conferido"></span>
@@ -745,6 +746,7 @@ a{color:var(--accent)}
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
     $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
+    mostrarTrocaVersao();
     if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); agendarPreviaRtc(); mostrarPrev("n");
     { // Dados do prestador que saem na NFS-e e ficam em branco se a Configuração não tiver (o EmiteJá não inventa).
       const f = [!emp.fone && "telefone", !emp.email && "e-mail", !emp.cTribMun && "código de tributação municipal"].filter(Boolean);
@@ -756,17 +758,32 @@ a{color:var(--accent)}
     $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;
     $("c-esquecer").hidden = !c.lembrada;
     if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva…"); $("c-status").textContent = "Abrindo…"; setTimeout(carregar, 800); return; }
-    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
+    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · ${c.problema ? "VENCIDO OU FORA DA VALIDADE: " + c.problema : "válido até " + new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
     const pr = estado.procurador, porProc = estado.nfse.certificado === "procurador";
     $("pr-modo").value = porProc ? "procurador" : "proprio";
     $("pr-lembrar-box").hidden = !c.podeLembrar; $("pr-lembrar").checked = !!pr.lembrada; $("pr-esquecer").hidden = !pr.lembrada;
-    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escritório aberto: ${pr.titular} · válido até ${new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escritório salvo. Digite a senha para abrir." : "Nenhum certificado do escritório ainda.");
+    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escritório aberto: ${pr.titular} · ${pr.problema ? "VENCIDO OU FORA DA VALIDADE: " + pr.problema : "válido até " + new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escritório salvo. Digite a senha para abrir." : "Nenhum certificado do escritório ainda.");
     if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configuração.", porProc ? "Preencha os dados da empresa uma vez." : "Envie o certificado A1 e preencha os dados da empresa uma vez.");
     else if(porProc && !pr.aberto) aviso("warn","Abra o certificado do escritório para emitir a NFS-e desta empresa.","Em Configuração, no quadro NFS-e com procuração.");
     else if(porProc && !c.aberto) aviso("info","Pronto para emitir NFS-e com procuração (certificado do escritório).","A NF-e de produto desta empresa ainda precisa do certificado dela.");
     else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configuração, clique em Abrir certificado.");
+    else if(!porProc && c.problema) aviso("bad","Certificado fora da validade: emissão bloqueada.", c.problema);
+    else if(porProc && pr.problema) aviso("bad","Certificado do escritório fora da validade: emissão de NFS-e bloqueada.", pr.problema);
     else if(estado.pendentes.length) aviso("warn","Há nota com situação incerta.","Abra Notas emitidas e clique em Consultar.");
     else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologação para testar."); }
+  }
+
+  // Troca de versão/leiaute que o Emissor Nacional de produção aceitou numa nota: só vale depois de confirmada aqui.
+  function mostrarTrocaVersao(){
+    const box = $("y-troca"), t = estado.nfse.trocaSugerida && estado.nfse.trocaSugerida[1];
+    box.hidden = !t; if(!t) { box.replaceChildren(); return; }
+    const ok = el("input",{type:"checkbox",id:"y-troca-ok"});
+    const decidir = async (acao) => { try { estado = await api("/api/nfse/versao", { acao, confirmar: ok.checked }); mostrarTrocaVersao(); } catch(e){ box.append(el("div",{class:"hint"}, e.message)); } };
+    box.replaceChildren(
+      el("strong",{}, "Produção: troca de versão sugerida (a configuração não foi mudada)."),
+      el("div",{}, `Na DPS nº ${t.numero || "?"} (${new Date(t.em).toLocaleString("pt-BR")}) o Emissor Nacional recusou versão ${t.de.versao} / leiaute ${t.de.leiaute} e aceitou versão ${t.versao} / leiaute ${t.leiaute}.`),
+      el("label",{style:"display:flex;gap:8px;align-items:center"}, ok, "Confirmo que a produção deve passar a usar a versão e o leiaute aceitos."),
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn primary","data-troca":"aceitar",onclick:()=>decidir("aceitar")},"Confirmar troca"), el("button",{type:"button",class:"btn","data-troca":"recusar",onclick:()=>decidir("recusar")},"Manter a atual")));
   }
 
   // ---------- configuração ----------
@@ -777,7 +794,7 @@ a{color:var(--accent)}
       const f = $("c-file").files[0];
       if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
       const r = await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";
-      $("c-msg").textContent = r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();
+      $("c-msg").textContent = r.certificado?.problema || r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();
     } catch(e){ $("c-msg").textContent = e.message; }
   };
   $("pr-abrir").onclick = async () => {
@@ -787,7 +804,7 @@ a{color:var(--accent)}
       const f = $("pr-file").files[0];
       if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
       const r = await api("/api/procurador", body); $("pr-senha").value=""; $("pr-file").value="";
-      $("pr-msg").textContent = r.avisoSenha || "Certificado do escritório aberto."; carregar();
+      $("pr-msg").textContent = r.procurador?.problema || r.avisoSenha || "Certificado do escritório aberto."; carregar();
     } catch(e){ $("pr-msg").textContent = e.message; }
   };
   $("pr-esquecer").onclick = async () => {
@@ -1620,7 +1637,9 @@ a{color:var(--accent)}
   }
   function mostrarBackup(r){
     if(!r){ $("b-msg").textContent = "Nenhum backup feito ainda."; return; }
-    $("b-msg").textContent = `Último backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.");
+    $("b-msg").textContent = `Último backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.")
+      + (r.preservados ? ` ${r.preservados} versões anteriores guardadas no backup com o final ".anterior-".` : "")
+      + (r.totalRecusados ? ` ATENÇÃO: ${r.totalRecusados} arquivo(s) NÃO copiados porque estão diferentes do registro original (a cópia boa do backup foi mantida): ${r.recusados.join("; ")}` : "");
   }
   $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };
   $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup…"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };

@@ -90,6 +90,10 @@ Cada tentativa de envio fica registrada na nota, com o XML enviado (dps-1.xml, d
 - **Homologação (teste):** se o governo recusar o código de tributação municipal (E0314), o EmiteJá reenvia sem ele, avisa e registra.
 - **Produção:** o EmiteJá **para** e mostra um cartão. Só reenvia sem o código se você confirmar aquela emissão específica. A confirmação vale uma vez, só para aquela DPS, aquela empresa e aquela pasta de dados, e vence se não for usada.
 
+**Resposta sem resultado confirmado (proteção contra nota em duplicidade).** Se o governo não responde, ou responde com erro 502/503, uma página HTML ou qualquer coisa que não seja a NFS-e ou a lista de erros dele, o EmiteJá **não** trata a nota como recusada: ela fica **pendente** ("resultado indeterminado"), o XML enviado fica guardado e **nada é reenviado**. Enquanto houver nota pendente, nenhuma NFS-e nova daquela empresa e ambiente sai: ao clicar em Emitir, o EmiteJá primeiro consulta o Emissor Nacional, mostra o que aconteceu com a nota anterior (autorizada ou não recebida) e para, para você decidir. Você também pode clicar em **Consultar** na nota. Se o governo disser que o número já existe (E0014) e o próprio EmiteJá já tinha enviado aquele número, o EmiteJá não pula para o seguinte: a nota fica pendente até a consulta.
+
+**Certificado fora da validade.** Certificado vencido (ou que ainda não começou a valer) abre, mas a emissão e o cancelamento ficam bloqueados, com aviso vermelho no topo e a data na Configuração. A validade é conferida ao clicar em Emitir e de novo logo antes de transmitir. Senha errada e arquivo que não é .pfx têm mensagens próprias.
+
 ## Notas emitidas (aba Notas)
 
 Para cada nota: **DANFSe** (abre o documento), **XML**, **PDF**, **ZIP** (XML + PDF), **Validar** (confere a nota com as regras e a LC 214) e **Conferir IBS/CBS** (refaz a prévia com o que foi enviado e mostra, lado a lado com a nota, o que é igual e o que é diferente). Nenhum desses botões muda a nota ou o XML, e nenhum transmite nada.
@@ -108,7 +112,7 @@ Nenhuma dessas notas tem valor fiscal. Só mude para **Produção** depois que a
 
 Atenção: o ambiente de teste (Produção Restrita) tem calculado IBS/CBS com os parâmetros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em competência de 2026. Na produção, 2026 usa IBS 0,1% e CBS 0,9%. Essa diferença é do governo, não do EmiteJá; a conferência IBS/CBS marca como "ambiente".
 
-Versões da nota: no teste o EmiteJá usa a DPS 1.02; em produção, a 1.01 (leiaute de 20/10/2026). Se o governo recusar a versão ou o leiaute (E1235), o EmiteJá tenta a outra, registra a tentativa e guarda a que funcionou.
+Versões da nota: no teste o EmiteJá usa a DPS 1.02; em produção, a 1.01 (leiaute de 20/10/2026). Se o governo recusar a versão ou o leiaute (E1235), o EmiteJá tenta a outra na mesma nota e registra a tentativa (a recusa E1235 não gera nota). No teste, passa a usar a que funcionou e avisa. **Na produção a configuração não muda sozinha:** a nota mostra o aviso e a Configuração mostra a troca sugerida, que alguém precisa confirmar (marcar "Confirmo" e clicar em Confirmar troca) ou recusar. As duas coisas ficam no registro de operações.
 
 ## Lote do mês (repetir as notas do mês passado)
 
@@ -126,7 +130,7 @@ A tabela de cClassTrib vem do IT 2025.002 v1.60 e da Calculadora da Receita. Par
 
 ## Backup e recuperação dos XMLs
 
-**A lei pede que os XMLs sejam guardados por 5 anos.** Em **Configuração > Backup**, escolha uma pasta de destino (outro disco, pendrive, servidor ou pasta sincronizada com OneDrive/Google Drive) e clique em **Fazer backup agora** (ou deixe marcado "Fazer sozinho uma vez por dia, ao abrir o EmiteJá"). O backup copia só o que é novo ou mudou, **nunca apaga nada no destino** e, no fim, confere cada XML copiado pelo SHA-256 guardado no manifesto da nota. Senhas lembradas não vão para o backup (só funcionam no login de quem salvou).
+**A lei pede que os XMLs sejam guardados por 5 anos.** Em **Configuração > Backup**, escolha uma pasta de destino (outro disco, pendrive, servidor ou pasta sincronizada com OneDrive/Google Drive) e clique em **Fazer backup agora** (ou deixe marcado "Fazer sozinho uma vez por dia, ao abrir o EmiteJá"). O backup copia só o que é novo ou mudou, **nunca apaga nada no destino** e, no fim, confere cada XML copiado pelo SHA-256 guardado no manifesto da nota. **Uma cópia íntegra nunca é trocada por um XML danificado:** antes de copiar um documento da nota, o backup confere o SHA-256 dele na pasta de dados; se não bater com o manifesto, o arquivo não vai e a cópia boa do backup fica (aparece um aviso). Se o backup tiver outra versão de um documento, ela é guardada com o final `.anterior-<data>` antes de receber a nova. Um manifesto que perdeu registros também não substitui o do backup. Senhas lembradas não vão para o backup (só funcionam no login de quem salvou).
 
 Para recuperar: feche o EmiteJá, copie a pasta `dados` do backup para o lugar da pasta `dados` (ao lado do EmiteJa.bat) e abra de novo. Cada nota tem um `manifesto.json` com o SHA-256 de cada arquivo: o backup usa isso para conferir se nada foi corrompido.
 
@@ -155,7 +159,8 @@ Todos os testes automáticos (`npm run testar`) rodam sem internet: o Emissor Na
 
 ## Se algo der errado
 
-- **"Situação incerta":** o governo não respondeu a tempo. Abra **Notas emitidas** e clique em **Consultar** nessa nota antes de emitir outra.
+- **"Situação incerta" ou "Resultado indeterminado":** o governo não respondeu, ou respondeu algo que não confirma o resultado. A NFS-e pode ter sido gerada. Abra **Notas emitidas** e clique em **Consultar** nessa nota (ou clique em Emitir: o EmiteJá consulta antes e para). Não emita a mesma operação de novo antes disso.
+- **"O certificado digital venceu":** renove o certificado e abra o novo em Configuração. As notas antigas continuam lá.
 - **"Recusou a nota":** aparece o código e o motivo. Corrija e emita de novo. O número não se perde.
 - **Erro sobre "certificado do site":** me avise.
 - **Recusa E0314 em produção:** veja o cartão na tela; só confirme o reenvio sem o código municipal se o contador concordar.

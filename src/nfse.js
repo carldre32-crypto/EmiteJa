@@ -186,7 +186,22 @@ export async function emitir(tpAmb, dpsXml, cert) {
   if ((r.status === 200 || r.status === 201) && r.json && r.json.chaveAcesso) {
     return { autorizada: true, chave: r.json.chaveAcesso, nfseXml: r.json.nfseXmlGZipB64 ? ungz64(r.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r.json.alertas || [] }), assinado };
   }
+  // Só é recusa quando o Emissor Nacional responde 4xx com a lista de erros dele. Qualquer outra resposta (502/503,
+  // página HTML de proxy, JSON sem chave nem erros, 2xx sem a nota) não diz se a NFS-e foi gerada: resultado
+  // indeterminado. Quem chama trata como "sem resposta": a nota fica pendente e precisa ser consultada.
+  if (!recusaConfirmada(r)) {
+    throw Object.assign(new Error(`O Emissor Nacional respondeu sem resultado confirmado (HTTP ${r.status}${r.json ? "" : ", conteúdo não reconhecido"}). A NFS-e pode ter sido gerada.`),
+      { code: "INDETERMINADO", indeterminado: true, http: r.status, assinado });
+  }
   return { autorizada: false, status: r.status, erros: errosSefin(r.json, r.texto), assinado };
+}
+
+/** Recusa que o Emissor Nacional confirmou: HTTP 4xx com JSON e a lista de erros (erros/Erros/erro) preenchida. */
+export function recusaConfirmada(r) {
+  if (!r || !(r.status >= 400 && r.status < 500) || !r.json || typeof r.json !== "object") return false;
+  const l = r.json.erros || r.json.Erros || r.json.erro;
+  const arr = Array.isArray(l) ? l : l ? [l] : [];
+  return arr.some((e) => e && (e.Codigo || e.codigo || e.Descricao || e.descricao));
 }
 
 /** Procura a NFS-e gerada a partir de uma DPS (para casos sem resposta). */

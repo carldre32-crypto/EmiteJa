@@ -113,9 +113,9 @@ test("Falha local antes de transmitir não gasta a confirmação", { skip: !chro
   l.unshift({ chave: "DPS-INCERTA", tipo: "nfse", tpAmb: 1, serie: 1, numero: 999, status: "pendente", competencia: "2026-12", dhEmi: new Date().toISOString() });
   fs.writeFileSync(notasArq(), JSON.stringify(l));
   const r = await api("/api/nfse/confirmacao", { acao: "usar", id, empresa: ativa, tpAmb: 1, confirmarProducao: true });
-  assert.equal(r.ok, false); assert.match(r.erro, /situação incerta/);
+  assert.equal(r.ok, false); assert.match(r.erro, /Nenhuma nota nova foi enviada/);
   const v = await api("/api/nfse/confirmacao?id=" + id);
-  assert.equal(v.confirmacao.estado, "pendente"); assert.match(v.confirmacao.ultimaFalhaLocal.motivo, /situação incerta/);
+  assert.equal(v.confirmacao.estado, "pendente"); assert.match(v.confirmacao.ultimaFalhaLocal.motivo, /Nenhuma nota nova foi enviada/);
   assert.equal(gov.recebidos.length, 1);
   // resolvida a pendência, a mesma confirmação ainda vale
   fs.writeFileSync(notasArq(), JSON.stringify(JSON.parse(fs.readFileSync(notasArq(), "utf8")).filter((n) => n.chave !== "DPS-INCERTA")));
