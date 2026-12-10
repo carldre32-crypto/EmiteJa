@@ -39,7 +39,12 @@ export function emissorFalso() {
         }
         const n = gov.recebidos.length;
         const chave = ("1501402" + "2" + CNPJ + String(n).padStart(13, "0") + "261200001TESTE").slice(0, 50).padEnd(50, "0");
-        const nfse = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><nNFSe>${n}</nNFSe><dhProc>${gov.dhProc || new Date().toISOString()}</dhProc><cStat>100</cStat>${gov.emit ? emitFalso(gov.emit) : ""}</infNFSe></NFSe>`;
+        // gov.completa: NFS-e no formato do Emissor real, com a DPS assinada recebida dentro (para o DANFSe ter o que mostrar).
+        // Só repete o que veio na DPS; não calcula tributo nenhum.
+        const dps = xml.replace(/^<\?xml[^>]*\?>/, ""), vServ = (dps.match(/<vServ>([^<]+)</) || [])[1] || "";
+        const nfse = gov.completa
+          ? `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><xLocEmi>Belém</xLocEmi><xLocPrestacao>Belém</xLocPrestacao><nNFSe>${n}</nNFSe><cLocIncid>1501402</cLocIncid><xLocIncid>Belém</xLocIncid><xTribNac>Contabilidade, inclusive serviços técnicos e auxiliares.</xTribNac><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>${gov.dhProc || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 19) + "-03:00"}</dhProc>${gov.emit ? emitFalso(gov.emit) : ""}<valores><vLiq>${vServ}</vLiq></valores>${dps}</infNFSe></NFSe>`
+          : `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><nNFSe>${n}</nNFSe><dhProc>${gov.dhProc || new Date().toISOString()}</dhProc><cStat>100</cStat>${gov.emit ? emitFalso(gov.emit) : ""}</infNFSe></NFSe>`;
         res.writeHead(201, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ chaveAcesso: chave, nfseXmlGZipB64: zlib.gzipSync(nfse).toString("base64"), alertas: [] }));
       }

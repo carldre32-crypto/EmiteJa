@@ -39,6 +39,7 @@ const TP_BM = { 1: "Isenção", 2: "Redução da Base de Cálculo", 3: "Reduçã
 const TP_RET_ISSQN = { 1: "Não Retido", 2: "Retido pelo Tomador", 3: "Retido pelo Intermediário" };
 const TP_RET_PISCOFINS = { 0: "PIS/COFINS/CSLL Não Retidos", 1: "PIS/COFINS Retido", 2: "PIS/COFINS Não Retido", 3: "PIS/COFINS/CSLL Retidos", 4: "PIS/COFINS Retidos, CSLL Não Retido", 5: "PIS Retido, COFINS/CSLL Não Retido", 6: "COFINS Retido, PIS/CSLL Não Retido", 7: "PIS Não Retido, COFINS/CSLL Retidos", 8: "PIS/COFINS Não Retidos, CSLL Retido", 9: "COFINS Não Retido, PIS/CSLL Retidos" };
 const desc = (tab, cod) => (cod === "" ? "" : tab[cod] ?? cod);
+const comCod = (tab, cod) => (cod === "" ? "" : tab[cod] ? `${cod} - ${tab[cod]}` : cod);
 
 export const TXT = {
   semValidade: "NFS-e SEM VALIDADE JURÍDICA",
@@ -56,7 +57,9 @@ const TRACO = "-";
 const reticencias = (s, max) => (s.length > max ? s.slice(0, max) + "..." : s);
 const n2 = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const brl = (v) => (v === "" || v == null || isNaN(Number(v)) ? TRACO : "R$ " + n2(v));
-const pct = (v) => (v === "" || v == null || isNaN(Number(v)) ? TRACO : n2(v) + "%");
+const pct = (v) => (v === "" || v == null || isNaN(Number(v)) ? TRACO : n2(v) + " %");
+/** Código IBGE do município com a máscara do DANFSe oficial (99.99999). */
+const ibge = (c) => (/^\d{7}$/.test(c) ? `${c.slice(0, 2)}.${c.slice(2)}` : c);
 const fmtDoc = (d) => !d ? "" : d.length === 14 ? d.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : d;
 const fmtDh = (iso) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 19)}` : iso);
 const fmtD = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split("-").reverse().join("/") : iso);
@@ -78,12 +81,12 @@ function pessoa(g, extra = {}) {
   return {
     doc: fmtDoc(tag(g, "CNPJ") || tag(g, "CPF")) || tag(g, "NIF") || fmtDoc(extra.doc || ""),
     im: tag(g, "IM") || extra.im || "",
-    fone: fone(tag(g, "fone") || extra.fone || ""),
+    fone: fone(tag(g, "fone") || (extra.fone ?? "")),
     nome: reticencias(tag(g, "xNome") || extra.nome || "", 77),
     municipio: ext ? tag(ext, "xCidade") : junta([nome, uf]),
-    ibgeCep: ext ? junta([tag(ext, "cPais"), tag(ext, "cEndPost")]) : junta([cMun, cep(tag(nac, "CEP"))]),
+    ibgeCep: ext ? junta([tag(ext, "cPais"), tag(ext, "cEndPost")]) : junta([ibge(cMun), cep(tag(nac, "CEP"))]),
     endereco: reticencias([tag(end, "xLgr"), tag(end, "nro"), tag(end, "xCpl"), tag(end, "xBairro")].filter(Boolean).join(", "), 77),
-    email: tag(g, "email") || extra.email || "",
+    email: tag(g, "email") || (extra.email ?? ""),
   };
 }
 
@@ -108,10 +111,12 @@ export function danfseDados(nfseXml, { cancelada = false, substituida = false } 
   const tpAmb = tag(dps, "tpAmb"), cTribNac = tag(cServ, "cTribNac");
   const dCompet = tag(dps, "dCompet");
 
-  const P = pessoa(prest, { doc: tag(emit, "CNPJ") || tag(emit, "CPF"), im: tag(emit, "IM"), fone: tag(emit, "fone"), nome: tag(emit, "xNome"), email: tag(emit, "email"), end: endE, endNac: endE, nomeMun: tag(nf, "xLocEmi") });
+  // Telefone e e-mail do prestador: só os informados na DPS (grupo prest), como no DANFSe oficial do ADN.
+  // O emit (dados do Cadastro Nacional) não completa esses dois campos; sem a tag, sai traço.
+  const P = pessoa(prest, { doc: tag(emit, "CNPJ") || tag(emit, "CPF"), im: tag(emit, "IM"), nome: tag(emit, "xNome"), end: endE, endNac: endE, nomeMun: tag(nf, "xLocEmi") });
   // Município do cabeçalho: xLocEmi + UF do emitente; não exibir se o item do cód. de tributação nacional for 99.
   const ufEmit = tag(endE, "UF") || ufDe(tag(dps, "cLocEmi"));
-  const munCab = cTribNac.startsWith("99") ? "" : `Município: ${junta([tag(nf, "xLocEmi"), ufEmit])}`;
+  const munCab = cTribNac.startsWith("99") ? "" : `Município: ${junta([tag(nf, "xLocEmi"), ufEmit], " - ")}`;
 
   const indDest = tag(dps, "indDest") || tag(dpsIbs, "indDest");
   const vISSQN = tag(nfVal, "vISSQN");
@@ -135,8 +140,9 @@ export function danfseDados(nfseXml, { cancelada = false, substituida = false } 
   add("Inf. A. T. Mun.:", tag(nf, "xOutInf"));
   const vT = grupo(totTrib, "vTotTrib"), pT = grupo(totTrib, "pTotTrib");
   const aprox = (v, p) => (v !== "" ? brl(v) : p !== "" ? pct(p) : TRACO);
-  let totais = `Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Federais: ${aprox(tag(vT, "vTotTribFed"), tag(pT, "pTotTribFed"))} ; Estaduais: ${aprox(tag(vT, "vTotTribEst"), tag(pT, "pTotTribEst"))} ; Municipais: ${aprox(tag(vT, "vTotTribMun"), tag(pT, "pTotTribMun"))}`;
-  if (tag(totTrib, "pTotTribSN") !== "") totais += ` ; Simples Nacional: ${pct(tag(totTrib, "pTotTribSN"))}`;
+  let totais = `Totais aproximados dos Tributos cfe. Lei n° 12.741/2012: Federais: ${aprox(tag(vT, "vTotTribFed"), tag(pT, "pTotTribFed"))}; Estaduais: ${aprox(tag(vT, "vTotTribEst"), tag(pT, "pTotTribEst"))}; Municipais: ${aprox(tag(vT, "vTotTribMun"), tag(pT, "pTotTribMun"))};`;
+  // pTotTribSN está no XML autorizado; o DANFSe do ADN não o imprime, mas o dado é da nota e fica visível aqui.
+  if (tag(totTrib, "pTotTribSN") !== "") totais += ` Simples Nacional: ${pct(tag(totTrib, "pTotTribSN"))};`;
   const outras = reticencias(seg.join(" | "), 1997);
 
   return {
@@ -156,7 +162,7 @@ export function danfseDados(nfseXml, { cancelada = false, substituida = false } 
     destEhToma: !dest && !!toma && indDest !== "1",
     interm: interm ? pessoa(interm) : null,
     serv: {
-      codTrib: junta([ctn(cTribNac), tag(cServ, "cTribMun")].filter((x, i) => i === 0 || x)),
+      codTrib: junta([ctn(cTribNac), tag(cServ, "cTribMun")]), // sem cTribMun: "17.19.01 / -", como o oficial
       nbs: nbs(tag(cServ, "cNBS")),
       local: junta([tag(nf, "xLocPrestacao"), ufDe(tag(locPrest, "cLocPrestacao")), tag(locPrest, "cPaisPrestacao")]),
       descTrib: reticencias(tag(nf, "xTribMun") || tag(nf, "xTribNac"), 167),
@@ -165,7 +171,7 @@ export function danfseDados(nfseXml, { cancelada = false, substituida = false } 
     issqn: tribMun ? {
       tipo: desc(TRIB_ISSQN, tag(tribMun, "tribISSQN")),
       incid: junta([tag(nf, "xLocIncid"), ufDe(tag(nf, "cLocIncid")), tag(tribMun, "cPaisResult")]),
-      regEsp: desc(REG_ESP, tag(reg, "regEspTrib")),
+      regEsp: desc(REG_ESP, tag(reg, "regEspTrib")), regEspCod: tag(reg, "regEspTrib"),
       imunidade: reticencias(desc(TP_IMUNIDADE, tag(tribMun, "tpImunidade")), 37),
       suspensao: reticencias(desc(TP_SUSP, tag(grupo(tribMun, "exigSusp"), "tpSusp")), 37),
       processo: tag(grupo(tribMun, "exigSusp"), "nProcesso"),
@@ -180,7 +186,7 @@ export function danfseDados(nfseXml, { cancelada = false, substituida = false } 
     fed: {
       irrf: tag(tribFed, "vRetIRRF"), cp: tag(tribFed, "vRetCP"), csll: tag(tribFed, "vRetCSLL"),
       pis: tag(piscofins, "vPis"), cofins: tag(piscofins, "vCofins"),
-      descRet: desc(TP_RET_PISCOFINS, tag(piscofins, "tpRetPisCofins")),
+      descRet: comCod(TP_RET_PISCOFINS, tag(piscofins, "tpRetPisCofins")), // "0 - PIS/COFINS/CSLL Não Retidos", como o oficial
       linhaPis: !dCompet || dCompet <= "2026-12-31", // nota 6
     },
     ibs: {
@@ -305,7 +311,7 @@ ${d.interm ? blocoPessoa("INTERMEDIÁRIO DA OPERAÇÃO", d.interm) : aviso(TXT.i
 </section>
 ${I ? `<section>
   ${linha("h63", t("TRIBUTAÇÃO MUNICIPAL (ISSQN)"), c("Tipo de Tributação do ISSQN", I.tipo), c("Município / Sigla UF / País de Incidência do ISSQN", I.incid, 2))}
-  ${vazio(I.regEsp, I.imunidade, I.suspensao, I.processo) ? "" : linha("h63", c("Regime Especial de Tributação do ISSQN", I.regEsp), c("Tipo de Imunidade do ISSQN", I.imunidade), c("Suspensão da Exigibilidade do ISSQN", I.suspensao), c("Número Processo Suspensão", I.processo))}
+  ${vazio(I.regEspCod === "0" ? "" : I.regEsp, I.imunidade, I.suspensao, I.processo) ? "" : linha("h63", c("Regime Especial de Tributação do ISSQN", I.regEsp), c("Tipo de Imunidade do ISSQN", I.imunidade), c("Suspensão da Exigibilidade do ISSQN", I.suspensao), c("Número Processo Suspensão", I.processo))}
   ${vazio(I.bm, I.calcBm, I.dedRed, I.descIncond) ? "" : linha("h63", c("Benefício Municipal", I.bm), c("Cálculo do BM", brl(I.calcBm)), c("Total Deduções/Reduções", brl(I.dedRed)), c("Desconto Incondicionado", brl(I.descIncond)))}
   ${linha("h63", c("BC ISSQN", brl(I.bc)), c("Alíquota Aplicada", pct(I.aliq)), c("Retenção do ISSQN", I.retencao), c("ISSQN Apurado", brl(I.apurado)))}
 </section>` : aviso(TXT.semIssqn)}
@@ -314,18 +320,18 @@ ${I ? `<section>
   ${F.linhaPis ? linha("h63", c("PIS - Débito Apuração Própria", brl(F.pis)), c("COFINS - Débito Apuração Própria", brl(F.cofins)), c("Descrição Contrib. Sociais - Retidas", F.descRet, 2)) : ""}
 </section>
 <section>
-  ${linha("h63", t("TRIBUTAÇÃO IBS / CBS"), c("CST / cClassTrib", B.cst), c("Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF", B.indicador, 2))}
+  ${linha("h63", t("TRIBUTAÇÃO IBS/CBS"), c("CST / cClassTrib", B.cst), c("Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF", B.indicador, 2))}
   ${linha("h63", c("Exclusões e Reduções da Base de Cálculo", brl(B.exclusoes)), c("Base de Cálculo Após Exclusões e Reduções", brl(B.bc)), c("Red. Alíquota IBS / Red. Alíquota CBS", B.redAliq), c("Alíquota - IBS UF / IBS Mun", B.aliqIbs))}
   ${linha("h63", c("Alíq. Efetiva Municipal - IBS", pct(B.efetMun)), c("Valor Apurado Municipal - IBS", brl(B.vMun)), c("Alíq. Efetiva Estadual - IBS", pct(B.efetUf)), c("Valor Apurado Estadual - IBS", brl(B.vUf)))}
   ${linha("h63", c("Valor Total Apurado - IBS", brl(B.vIbs)), c("Alíquota - CBS", pct(B.pCbs)), c("Alíquota Efetiva - CBS", pct(B.efetCbs)), c("Valor Total Apurado - CBS", brl(B.vCbs)))}
 </section>
 <section>
-  ${linha("h67", t("VALOR TOTAL DA NFS-e"), c("Valor da Operação / Serviço", brl(T.vServ)), c("Desconto Incondicionado", brl(T.descIncond)), c("Desconto Condicionado", brl(T.descCond)))}
-  ${linha("h67", c("Total das Retenções (ISSQN / Federais)", brl(T.ret)), c("Valor Líquido da NFS-e", brl(T.liq)), c("Total do IBS/CBS", brl(T.ibsCbs)), c("Valor Líquido da NFS-e + IBS/CBS", brl(T.liqIbsCbs), 1, "sombra"))}
+  ${linha("h67", t("VALOR TOTAL DA NFS-e"), c("VALOR DA OPERAÇÃO / SERVIÇO", brl(T.vServ)), c("Desconto Incondicionado", brl(T.descIncond)), c("Desconto Condicionado", brl(T.descCond)))}
+  ${linha("h67", c("Total das Retenções (ISSQN / Federais)", brl(T.ret)), c("VALOR LÍQUIDO DA NFS-e", brl(T.liq)), c("Total do IBS/CBS", brl(T.ibsCbs)), c("VALOR LÍQUIDO DA NFS-e + IBS/CBS", brl(T.liqIbsCbs), 1, "sombra"))}
 </section>
 <div class="info"><div class="c tit"><b>INFORMAÇÕES COMPLEMENTARES</b></div>${d.info.outras ? `<div class="tx outras">${esc(d.info.outras)}</div>` : ""}<div class="tx">${esc(d.info.totais)}</div></div>
 <section class="canhoto">
-  ${linha("h67", '<div class="c s1"><b>Data Cientificação</b></div><div class="c s1"><b>Identificação e Assinatura</b></div>', c("Nº NFS-e / Chave NFS-e", d.canhoto, 2))}
+  ${linha("h67", '<div class="c s1"><b>DATA CIENTIFICAÇÃO:</b></div><div class="c s1"><b>IDENTIFICAÇÃO E ASSINATURA</b></div>', c("N° NFS-e / CHAVE NFS-e", d.canhoto, 2))}
 </section>
 </div>
 ${d.cancelada ? '<div class="marca">CANCELADA</div>' : d.substituida ? '<div class="marca">SUBSTITUÍDA</div>' : ""}

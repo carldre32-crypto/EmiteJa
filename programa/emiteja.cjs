@@ -87761,6 +87761,7 @@ var TP_BM = { 1: "Isen\xE7\xE3o", 2: "Redu\xE7\xE3o da Base de C\xE1lculo", 3: "
 var TP_RET_ISSQN = { 1: "N\xE3o Retido", 2: "Retido pelo Tomador", 3: "Retido pelo Intermedi\xE1rio" };
 var TP_RET_PISCOFINS = { 0: "PIS/COFINS/CSLL N\xE3o Retidos", 1: "PIS/COFINS Retido", 2: "PIS/COFINS N\xE3o Retido", 3: "PIS/COFINS/CSLL Retidos", 4: "PIS/COFINS Retidos, CSLL N\xE3o Retido", 5: "PIS Retido, COFINS/CSLL N\xE3o Retido", 6: "COFINS Retido, PIS/CSLL N\xE3o Retido", 7: "PIS N\xE3o Retido, COFINS/CSLL Retidos", 8: "PIS/COFINS N\xE3o Retidos, CSLL Retido", 9: "COFINS N\xE3o Retido, PIS/CSLL Retidos" };
 var desc = (tab, cod) => cod === "" ? "" : tab[cod] ?? cod;
+var comCod = (tab, cod) => cod === "" ? "" : tab[cod] ? `${cod} - ${tab[cod]}` : cod;
 var TXT = {
   semValidade: "NFS-e SEM VALIDADE JUR\xCDDICA",
   qr: "A autenticidade desta NFS-e pode ser verificada pela leitura deste c\xF3digo QR ou pela consulta da chave de acesso no portal nacional da NFS-e",
@@ -87775,7 +87776,8 @@ var TRACO = "-";
 var reticencias = (s2, max) => s2.length > max ? s2.slice(0, max) + "..." : s2;
 var n23 = (v3) => Number(v3).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 var brl2 = (v3) => v3 === "" || v3 == null || isNaN(Number(v3)) ? TRACO : "R$ " + n23(v3);
-var pct = (v3) => v3 === "" || v3 == null || isNaN(Number(v3)) ? TRACO : n23(v3) + "%";
+var pct = (v3) => v3 === "" || v3 == null || isNaN(Number(v3)) ? TRACO : n23(v3) + " %";
+var ibge = (c2) => /^\d{7}$/.test(c2) ? `${c2.slice(0, 2)}.${c2.slice(2)}` : c2;
 var fmtDoc2 = (d2) => !d2 ? "" : d2.length === 14 ? d2.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d2.length === 11 ? d2.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : d2;
 var fmtDh = (iso) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 19)}` : iso;
 var fmtD = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split("-").reverse().join("/") : iso;
@@ -87798,12 +87800,12 @@ function pessoa(g2, extra = {}) {
   return {
     doc: fmtDoc2(tag3(g2, "CNPJ") || tag3(g2, "CPF")) || tag3(g2, "NIF") || fmtDoc2(extra.doc || ""),
     im: tag3(g2, "IM") || extra.im || "",
-    fone: fone(tag3(g2, "fone") || extra.fone || ""),
+    fone: fone(tag3(g2, "fone") || (extra.fone ?? "")),
     nome: reticencias(tag3(g2, "xNome") || extra.nome || "", 77),
     municipio: ext ? tag3(ext, "xCidade") : junta([nome, uf]),
-    ibgeCep: ext ? junta([tag3(ext, "cPais"), tag3(ext, "cEndPost")]) : junta([cMun, cep(tag3(nac, "CEP"))]),
+    ibgeCep: ext ? junta([tag3(ext, "cPais"), tag3(ext, "cEndPost")]) : junta([ibge(cMun), cep(tag3(nac, "CEP"))]),
     endereco: reticencias([tag3(end, "xLgr"), tag3(end, "nro"), tag3(end, "xCpl"), tag3(end, "xBairro")].filter(Boolean).join(", "), 77),
-    email: tag3(g2, "email") || extra.email || ""
+    email: tag3(g2, "email") || (extra.email ?? "")
   };
 }
 function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
@@ -87822,9 +87824,9 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
   const chave = (xml.match(/Id="NFS([0-9A-Z]{50})"/) || [])[1] || "";
   const tpAmb = tag3(dps, "tpAmb"), cTribNac = tag3(cServ, "cTribNac");
   const dCompet = tag3(dps, "dCompet");
-  const P2 = pessoa(prest, { doc: tag3(emit, "CNPJ") || tag3(emit, "CPF"), im: tag3(emit, "IM"), fone: tag3(emit, "fone"), nome: tag3(emit, "xNome"), email: tag3(emit, "email"), end: endE, endNac: endE, nomeMun: tag3(nf, "xLocEmi") });
+  const P2 = pessoa(prest, { doc: tag3(emit, "CNPJ") || tag3(emit, "CPF"), im: tag3(emit, "IM"), nome: tag3(emit, "xNome"), end: endE, endNac: endE, nomeMun: tag3(nf, "xLocEmi") });
   const ufEmit = tag3(endE, "UF") || ufDe(tag3(dps, "cLocEmi"));
-  const munCab = cTribNac.startsWith("99") ? "" : `Munic\xEDpio: ${junta([tag3(nf, "xLocEmi"), ufEmit])}`;
+  const munCab = cTribNac.startsWith("99") ? "" : `Munic\xEDpio: ${junta([tag3(nf, "xLocEmi"), ufEmit], " - ")}`;
   const indDest = tag3(dps, "indDest") || tag3(dpsIbs, "indDest");
   const vISSQN = tag3(nfVal, "vISSQN");
   const vDescIncond = tag3(descCI, "vDescIncond"), vDescCond = tag3(descCI, "vDescCond");
@@ -87847,8 +87849,8 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
   add("Inf. A. T. Mun.:", tag3(nf, "xOutInf"));
   const vT = grupo(totTrib, "vTotTrib"), pT = grupo(totTrib, "pTotTrib");
   const aprox = (v3, p2) => v3 !== "" ? brl2(v3) : p2 !== "" ? pct(p2) : TRACO;
-  let totais = `Totais Aproximados dos Tributos cfe. Lei n\xBA 12.741/2012: Federais: ${aprox(tag3(vT, "vTotTribFed"), tag3(pT, "pTotTribFed"))} ; Estaduais: ${aprox(tag3(vT, "vTotTribEst"), tag3(pT, "pTotTribEst"))} ; Municipais: ${aprox(tag3(vT, "vTotTribMun"), tag3(pT, "pTotTribMun"))}`;
-  if (tag3(totTrib, "pTotTribSN") !== "") totais += ` ; Simples Nacional: ${pct(tag3(totTrib, "pTotTribSN"))}`;
+  let totais = `Totais aproximados dos Tributos cfe. Lei n\xB0 12.741/2012: Federais: ${aprox(tag3(vT, "vTotTribFed"), tag3(pT, "pTotTribFed"))}; Estaduais: ${aprox(tag3(vT, "vTotTribEst"), tag3(pT, "pTotTribEst"))}; Municipais: ${aprox(tag3(vT, "vTotTribMun"), tag3(pT, "pTotTribMun"))};`;
+  if (tag3(totTrib, "pTotTribSN") !== "") totais += ` Simples Nacional: ${pct(tag3(totTrib, "pTotTribSN"))};`;
   const outras = reticencias(seg.join(" | "), 1997);
   return {
     tpAmb,
@@ -87874,7 +87876,8 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
     destEhToma: !dest && !!toma && indDest !== "1",
     interm: interm ? pessoa(interm) : null,
     serv: {
-      codTrib: junta([ctn(cTribNac), tag3(cServ, "cTribMun")].filter((x2, i2) => i2 === 0 || x2)),
+      codTrib: junta([ctn(cTribNac), tag3(cServ, "cTribMun")]),
+      // sem cTribMun: "17.19.01 / -", como o oficial
       nbs: nbs(tag3(cServ, "cNBS")),
       local: junta([tag3(nf, "xLocPrestacao"), ufDe(tag3(locPrest, "cLocPrestacao")), tag3(locPrest, "cPaisPrestacao")]),
       descTrib: reticencias(tag3(nf, "xTribMun") || tag3(nf, "xTribNac"), 167),
@@ -87884,6 +87887,7 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
       tipo: desc(TRIB_ISSQN, tag3(tribMun, "tribISSQN")),
       incid: junta([tag3(nf, "xLocIncid"), ufDe(tag3(nf, "cLocIncid")), tag3(tribMun, "cPaisResult")]),
       regEsp: desc(REG_ESP, tag3(reg, "regEspTrib")),
+      regEspCod: tag3(reg, "regEspTrib"),
       imunidade: reticencias(desc(TP_IMUNIDADE, tag3(tribMun, "tpImunidade")), 37),
       suspensao: reticencias(desc(TP_SUSP, tag3(grupo(tribMun, "exigSusp"), "tpSusp")), 37),
       processo: tag3(grupo(tribMun, "exigSusp"), "nProcesso"),
@@ -87902,7 +87906,8 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
       csll: tag3(tribFed, "vRetCSLL"),
       pis: tag3(piscofins, "vPis"),
       cofins: tag3(piscofins, "vCofins"),
-      descRet: desc(TP_RET_PISCOFINS, tag3(piscofins, "tpRetPisCofins")),
+      descRet: comCod(TP_RET_PISCOFINS, tag3(piscofins, "tpRetPisCofins")),
+      // "0 - PIS/COFINS/CSLL Não Retidos", como o oficial
       linhaPis: !dCompet || dCompet <= "2026-12-31"
       // nota 6
     },
@@ -88033,7 +88038,7 @@ ${d2.interm ? blocoPessoa("INTERMEDI\xC1RIO DA OPERA\xC7\xC3O", d2.interm) : avi
 </section>
 ${I2 ? `<section>
   ${linha("h63", t2("TRIBUTA\xC7\xC3O MUNICIPAL (ISSQN)"), c2("Tipo de Tributa\xE7\xE3o do ISSQN", I2.tipo), c2("Munic\xEDpio / Sigla UF / Pa\xEDs de Incid\xEAncia do ISSQN", I2.incid, 2))}
-  ${vazio4(I2.regEsp, I2.imunidade, I2.suspensao, I2.processo) ? "" : linha("h63", c2("Regime Especial de Tributa\xE7\xE3o do ISSQN", I2.regEsp), c2("Tipo de Imunidade do ISSQN", I2.imunidade), c2("Suspens\xE3o da Exigibilidade do ISSQN", I2.suspensao), c2("N\xFAmero Processo Suspens\xE3o", I2.processo))}
+  ${vazio4(I2.regEspCod === "0" ? "" : I2.regEsp, I2.imunidade, I2.suspensao, I2.processo) ? "" : linha("h63", c2("Regime Especial de Tributa\xE7\xE3o do ISSQN", I2.regEsp), c2("Tipo de Imunidade do ISSQN", I2.imunidade), c2("Suspens\xE3o da Exigibilidade do ISSQN", I2.suspensao), c2("N\xFAmero Processo Suspens\xE3o", I2.processo))}
   ${vazio4(I2.bm, I2.calcBm, I2.dedRed, I2.descIncond) ? "" : linha("h63", c2("Benef\xEDcio Municipal", I2.bm), c2("C\xE1lculo do BM", brl2(I2.calcBm)), c2("Total Dedu\xE7\xF5es/Redu\xE7\xF5es", brl2(I2.dedRed)), c2("Desconto Incondicionado", brl2(I2.descIncond)))}
   ${linha("h63", c2("BC ISSQN", brl2(I2.bc)), c2("Al\xEDquota Aplicada", pct(I2.aliq)), c2("Reten\xE7\xE3o do ISSQN", I2.retencao), c2("ISSQN Apurado", brl2(I2.apurado)))}
 </section>` : aviso(TXT.semIssqn)}
@@ -88042,18 +88047,18 @@ ${I2 ? `<section>
   ${F2.linhaPis ? linha("h63", c2("PIS - D\xE9bito Apura\xE7\xE3o Pr\xF3pria", brl2(F2.pis)), c2("COFINS - D\xE9bito Apura\xE7\xE3o Pr\xF3pria", brl2(F2.cofins)), c2("Descri\xE7\xE3o Contrib. Sociais - Retidas", F2.descRet, 2)) : ""}
 </section>
 <section>
-  ${linha("h63", t2("TRIBUTA\xC7\xC3O IBS / CBS"), c2("CST / cClassTrib", B2.cst), c2("Indicador de Opera\xE7\xE3o / C\xF3digo IBGE Incid\xEAncia / Munic\xEDpio Incid\xEAncia / Sigla UF", B2.indicador, 2))}
+  ${linha("h63", t2("TRIBUTA\xC7\xC3O IBS/CBS"), c2("CST / cClassTrib", B2.cst), c2("Indicador de Opera\xE7\xE3o / C\xF3digo IBGE Incid\xEAncia / Munic\xEDpio Incid\xEAncia / Sigla UF", B2.indicador, 2))}
   ${linha("h63", c2("Exclus\xF5es e Redu\xE7\xF5es da Base de C\xE1lculo", brl2(B2.exclusoes)), c2("Base de C\xE1lculo Ap\xF3s Exclus\xF5es e Redu\xE7\xF5es", brl2(B2.bc)), c2("Red. Al\xEDquota IBS / Red. Al\xEDquota CBS", B2.redAliq), c2("Al\xEDquota - IBS UF / IBS Mun", B2.aliqIbs))}
   ${linha("h63", c2("Al\xEDq. Efetiva Municipal - IBS", pct(B2.efetMun)), c2("Valor Apurado Municipal - IBS", brl2(B2.vMun)), c2("Al\xEDq. Efetiva Estadual - IBS", pct(B2.efetUf)), c2("Valor Apurado Estadual - IBS", brl2(B2.vUf)))}
   ${linha("h63", c2("Valor Total Apurado - IBS", brl2(B2.vIbs)), c2("Al\xEDquota - CBS", pct(B2.pCbs)), c2("Al\xEDquota Efetiva - CBS", pct(B2.efetCbs)), c2("Valor Total Apurado - CBS", brl2(B2.vCbs)))}
 </section>
 <section>
-  ${linha("h67", t2("VALOR TOTAL DA NFS-e"), c2("Valor da Opera\xE7\xE3o / Servi\xE7o", brl2(T2.vServ)), c2("Desconto Incondicionado", brl2(T2.descIncond)), c2("Desconto Condicionado", brl2(T2.descCond)))}
-  ${linha("h67", c2("Total das Reten\xE7\xF5es (ISSQN / Federais)", brl2(T2.ret)), c2("Valor L\xEDquido da NFS-e", brl2(T2.liq)), c2("Total do IBS/CBS", brl2(T2.ibsCbs)), c2("Valor L\xEDquido da NFS-e + IBS/CBS", brl2(T2.liqIbsCbs), 1, "sombra"))}
+  ${linha("h67", t2("VALOR TOTAL DA NFS-e"), c2("VALOR DA OPERA\xC7\xC3O / SERVI\xC7O", brl2(T2.vServ)), c2("Desconto Incondicionado", brl2(T2.descIncond)), c2("Desconto Condicionado", brl2(T2.descCond)))}
+  ${linha("h67", c2("Total das Reten\xE7\xF5es (ISSQN / Federais)", brl2(T2.ret)), c2("VALOR L\xCDQUIDO DA NFS-e", brl2(T2.liq)), c2("Total do IBS/CBS", brl2(T2.ibsCbs)), c2("VALOR L\xCDQUIDO DA NFS-e + IBS/CBS", brl2(T2.liqIbsCbs), 1, "sombra"))}
 </section>
 <div class="info"><div class="c tit"><b>INFORMA\xC7\xD5ES COMPLEMENTARES</b></div>${d2.info.outras ? `<div class="tx outras">${esc2(d2.info.outras)}</div>` : ""}<div class="tx">${esc2(d2.info.totais)}</div></div>
 <section class="canhoto">
-  ${linha("h67", '<div class="c s1"><b>Data Cientifica\xE7\xE3o</b></div><div class="c s1"><b>Identifica\xE7\xE3o e Assinatura</b></div>', c2("N\xBA NFS-e / Chave NFS-e", d2.canhoto, 2))}
+  ${linha("h67", '<div class="c s1"><b>DATA CIENTIFICA\xC7\xC3O:</b></div><div class="c s1"><b>IDENTIFICA\xC7\xC3O E ASSINATURA</b></div>', c2("N\xB0 NFS-e / CHAVE NFS-e", d2.canhoto, 2))}
 </section>
 </div>
 ${d2.cancelada ? '<div class="marca">CANCELADA</div>' : d2.substituida ? '<div class="marca">SUBSTITU\xCDDA</div>' : ""}
@@ -89247,7 +89252,7 @@ function lerDanfse(itens) {
   const chave = itens.map((i2) => i2.s.replace(/\s/g, "")).find((s2) => /^[0-9A-Z]{50}$/.test(s2)) || "";
   const tpAmb = Number((itens.find((i2) => /^TIPO DE AMBIENTE:/.test(i2.k)) || { s: "" }).s.replace(/\D/g, "")) || void 0;
   const docT = docId(valor("CNPJ / CPF / NIF", ySecTom));
-  const [ibge, cep2] = valor("C\xF3digo IBGE / CEP", ySecTom).split("/").map((s2) => dig3(s2));
+  const [ibge2, cep2] = valor("C\xF3digo IBGE / CEP", ySecTom).split("/").map((s2) => dig3(s2));
   const partes = valor("Endere\xE7o", ySecTom).split(",").map((s2) => s2.trim()).filter(Boolean);
   const toma = vazio(docT) ? {} : {
     doc: docT,
@@ -89255,7 +89260,7 @@ function lerDanfse(itens) {
     fone: vazio(valor("Telefone", ySecTom)) ? "" : dig3(valor("Telefone", ySecTom)),
     email: vazio(valor("E-mail", ySecTom)) ? "" : valor("E-mail", ySecTom),
     cep: cep2 || "",
-    cMun: ibge && ibge.length === 7 ? ibge : "",
+    cMun: ibge2 && ibge2.length === 7 ? ibge2 : "",
     logradouro: partes[0] || "",
     numero: partes.length > 2 ? partes[1] : "",
     complemento: partes.length > 3 ? partes.slice(2, -1).join(", ") : "",
