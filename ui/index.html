@@ -142,6 +142,9 @@ textarea{min-height:64px;resize:vertical}
 .prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}
 .prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}
 .hint.aviso{color:var(--warn)}
+.rtc .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;margin-right:6px}
+.rtc .tag.ausente{background:#fde2e1;color:#8a1c14}.rtc .tag.incerto{background:#fff1c2;color:#6b4e00}.rtc .tag.contabil{background:#e3e8ff;color:#1f3a93}.rtc .tag.divergente{background:#fde2e1;color:#8a1c14}.rtc .tag.informativo{background:#e8eef3;color:#33414d}
+.rtc li{font-size:13px}.rtc .sit{font-weight:600}.rtc ul{margin:0;padding-left:0;list-style:none;display:grid;gap:4px}
 .prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
@@ -373,6 +376,7 @@ a{color:var(--accent)}
       <span class="hint">O código de tributação e a alíquota vêm da Configuração. Confirme com o contador.</span>
       <span class="hint aviso" id="s-cad-hint"></span>
       <div class="prev" id="s-prev"></div>
+      <div class="prev rtc" id="s-rtc" data-previa-ibscbs></div>
     </fieldset>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
@@ -641,6 +645,7 @@ a{color:var(--accent)}
     $("n-go").className = "btn primary" + (t===1 ? " prod" : "");
     $("s-go").className = "btn primary" + (t===1 ? " prod" : "");
     $("n-confirm").replaceChildren(); $("s-confirm").replaceChildren();
+    if(estado) agendarPreviaRtc();
     if(lote.length) renderLote();
   }
   $("env-h").onclick = () => setAmb(2);
@@ -701,7 +706,7 @@ a{color:var(--accent)}
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
     $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
-    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); mostrarPrev("n");
+    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); agendarPreviaRtc(); mostrarPrev("n");
     { // Dados do prestador que saem na NFS-e e ficam em branco se a Configuração não tiver (o EmiteJá não inventa).
       const f = [!emp.fone && "telefone", !emp.email && "e-mail", !emp.cTribMun && "código de tributação municipal"].filter(Boolean);
       const nSug = (estado.cadastro?.sugestoes || []).length;
@@ -1011,6 +1016,38 @@ a{color:var(--accent)}
   }
   ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });
 
+  // ---------- prévia IBS/CBS (etapa 6) ----------
+  // Informativa: o servidor calcula com a mesma classificação que a DPS levaria, mas nada daqui entra na DPS.
+  // Dado ausente, incerto ou que depende do contador aparece marcado; nada é escolhido ou trocado sozinho.
+  let rtcTimer = null, rtcSeq = 0;
+  const ROT_PEND = { ausente: "Falta", incerto: "Incerto", contabil: "Contador", divergente: "Divergente", informativo: "Informação" };
+  const ORIGEM_CL = { empresa: "da configuração da empresa", nota: "da nota copiada" };
+  const pctR = (v) => Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}) + "%";
+  function agendarPreviaRtc(){ clearTimeout(rtcTimer); rtcTimer = setTimeout(mostrarPreviaRtc, 350); }
+  async function mostrarPreviaRtc(){
+    const box = $("s-rtc"); if(!box || !estado || !estado.ativa) return;
+    const seq = ++rtcSeq; let p;
+    try { p = await api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: dadosNfse() }); } catch(e){ box.replaceChildren(el("b",{},"Prévia IBS/CBS"), el("span",{class:"hint"}, e.message)); return; }
+    if(seq !== rtcSeq) return;
+    const c = p.classificacao, SIT = { completa: "Completa", incompleta: "Com pendências", "sem-calculo": "Sem cálculo" };
+    const cab = el("div",{}, el("b",{},"Prévia IBS/CBS "), el("span",{class:"hint"},"(informativa, não vai na DPS) · "), el("span",{class:"sit","data-situacao":p.situacao}, SIT[p.situacao] || p.situacao));
+    const linhaCl = c.cst || c.cClassTrib
+      ? el("div",{class:"hint"}, `Classificação ${ORIGEM_CL[c.origem] || ""}: CST ${c.cst || "—"}${c.cstDescricao ? " (" + c.cstDescricao + ")" : ""} · cClassTrib ${c.cClassTrib || "—"}${c.descricao ? " (" + c.descricao + ")" : ""} · cIndOp ${c.cIndOp || "não informado"}`,
+          c.url ? el("span",{}, " · ", el("a",{href:linkLei({url:c.url}), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, c.artigo)) : c.artigo ? " · " + c.artigo : "")
+      : null;
+    const tb = el("table",{});
+    if(p.valores){
+      const A = p.aliquotas;
+      tb.append(el("tr",{}, el("td",{}, "Base de cálculo", el("div",{class:"hint"}, p.base.exclusoes.length ? "Valor menos " + p.base.exclusoes.map(x=>x.nome.toLowerCase()).join(", ") : "Valor do serviço (" + p.base.fonte + ")")), el("td",{class:"v"}, brl(p.base.bc))));
+      for(const [k,n] of [["ibsUf","IBS estadual"],["ibsMun","IBS municipal"],["cbs","CBS"]])
+        tb.append(el("tr",{"data-rtc":k}, el("td",{}, `${n} ${pctR(A[k].cheia)}` + (A[k].reducao ? ` − ${A[k].reducao}% = ${pctR(A[k].efetiva)}` : "")), el("td",{class:"v"}, brl(p.valores[k]))));
+      tb.append(el("tr",{class:"tot"}, el("td",{}, "Total IBS/CBS previsto", el("div",{class:"hint"}, A.fonte)), el("td",{class:"v"}, brl(p.valores.total))));
+    }
+    const itens = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo,"data-campo":x.campo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));
+    box.replaceChildren(cab, linhaCl, p.valores ? tb : el("span",{class:"hint"}, "Sem valores: faltam dados ou o tratamento não é calculado pela prévia (veja abaixo)."), itens.length ? el("ul",{}, ...itens) : null, el("span",{class:"hint"}, p.aviso));
+  }
+  ["s-valor","s-comp-data","s-ctn"].forEach(i => { $(i).addEventListener("input", agendarPreviaRtc); $(i).addEventListener("change", agendarPreviaRtc); });
+
   // ---------- calculadora de preço (reforma tributária) ----------
   // Parte do preço sem impostos sobre consumo (P). Regular: IS sobre P; IBS/CBS por fora sobre P+IS (ICMS, ISS e PIS/COFINS
   // ficam fora da base até 2032, art. 12, § 2º); ICMS/ISS por dentro, com ou sem a CBS/IBS na base (tema em discussão).
@@ -1304,7 +1341,7 @@ a{color:var(--accent)}
       for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";
       docDosCampos = udoc(t.doc || "");
       if(d.retencao) $("s-ret").value = String(d.retencao);
-      mostrarPrev("s");
+      mostrarPrev("s"); agendarPreviaRtc();
     }
     substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };
     if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);
@@ -1352,7 +1389,7 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
+  $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); agendarPreviaRtc(); };
 
   // ---------- painel ----------
   const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
@@ -1778,7 +1815,7 @@ a{color:var(--accent)}
       ja.length ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chkNova, "Quero emitir outra cópia desta nota.") : null,
       el("div",{class:"row"}, el("button",{type:"button",class:"btn small",onclick:()=>{ pararCopia(); $("s-clear").click(); }},"Desfazer cópia"))));
     document.querySelector('nav.menu button[data-p="p-nfse"]').click();
-    mostrarPrev("s");
+    mostrarPrev("s"); agendarPreviaRtc();
   }
 
   // ---------- lote do mês ----------

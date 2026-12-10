@@ -24,6 +24,7 @@ import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
 import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
+import { previaIbsCbs, classificacaoDaNota } from "./ibscbs-previa.js";
 import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
@@ -615,6 +616,22 @@ function loteOrigem(mes) {
 }
 // Cópia personalizada de NFS-e: monta o formulário da nova nota com os grupos escolhidos. Lê a nota antiga sem alterá-la.
 // Itens: { chave } de uma nota desta empresa, ou { dados } de um XML/PDF importado no lote.
+// Prévia informativa do IBS/CBS (etapa 6): só leitura. Usa a mesma classificação que a DPS levaria (da nota ou da
+// empresa), mas não grava nada, não monta DPS e não transmite. O resultado nunca entra na DPS.
+function previaNfse(b) {
+  const loja = b.empresa ? store.lojaDe(String(b.empresa)) : store.atual;
+  const emp = loja.config().empresa || {};
+  const d = b.dados || {};
+  const crt = Number(emp.crt || 1);
+  const comp = String(d.competencia || "");
+  const regime = crt === 4 ? "mei" : crt === 3 ? "normal" : (/^\d{4}-\d{2}/.test(comp) ? regimeIbsCbs(emp, comp) : null);
+  const p = previaIbsCbs({ competencia: comp, valor: d.valor, classificacao: classificacaoDaNota(emp, d), nbs: d.cNBS || emp.cNBS,
+    regime, simples: crt !== 3, tpAmb: Number(b.tpAmb) || undefined });
+  const f = p.classificacao.naTabela ? lc214.fundamento(p.classificacao.cClassTrib, { nbs: d.cNBS || emp.cNBS, token: TOKEN }) : null;
+  if (f) p.classificacao.url = f.url;
+  return p;
+}
+
 function copiarNfse(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
   const grupos = Array.isArray(b.grupos) ? b.grupos.map(String) : [];
@@ -1106,6 +1123,7 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, store.tomadores());
         }
         case "/api/nfse/copiar": return json(res, 200, { grupos: copia.GRUPOS_COPIA, itens: copiarNfse(b) });
+        case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
         case "/api/tomadores/sugestao": {
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
           const campo = String(b.campo || ""), valor = String(b.valor ?? "");
