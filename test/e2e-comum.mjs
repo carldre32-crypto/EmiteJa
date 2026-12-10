@@ -55,14 +55,14 @@ export function emissorFalso() {
 }
 
 // ---------- certificado de teste (autoassinado, só para assinar o XML localmente) ----------
-export function pfxDeTeste() {
+export function pfxDeTeste(senha = "teste") {
   const k = forge.pki.rsa.generateKeyPair(2048);
   const c = forge.pki.createCertificate();
   c.publicKey = k.publicKey; c.serialNumber = "01";
   c.validity.notBefore = new Date(); c.validity.notAfter = new Date(Date.now() + 86400000);
   const nome = [{ name: "commonName", value: `EMPRESA DE TESTE:${CNPJ}` }];
   c.setSubject(nome); c.setIssuer(nome); c.sign(k.privateKey, forge.md.sha256.create());
-  const p12 = forge.pkcs12.toPkcs12Asn1(k.privateKey, [c], "teste", { algorithm: "3des" });
+  const p12 = forge.pkcs12.toPkcs12Asn1(k.privateKey, [c], senha, { algorithm: "3des" });
   return Buffer.from(forge.asn1.toDer(p12).getBytes(), "binary").toString("base64");
 }
 
