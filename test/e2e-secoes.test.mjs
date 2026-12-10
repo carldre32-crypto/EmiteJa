@@ -76,7 +76,7 @@ test("Resumos e campos só para conferência vêm do formulário e da Configura�
   assert.equal(await pg.locator("#s-ver-ctm").innerText(), "001 (da Configuração)");
   assert.equal(await pg.locator("#s-ver-nbs").innerText(), "113022100 (da Configuração)");
   assert.match(await pg.locator("#s-ver-piscofins").innerText(), /0 - PIS\/COFINS\/CSLL Não Retidos/);
-  assert.match(await pg.locator("#s-ver-local").innerText(), /1501402 \(município do prestador\)/);
+  assert.match(await pg.locator("#s-ver-local").innerText(), /1501402 \(município do prestador, da Configuração\)/);
   await pg.selectOption("#s-ret", "2");
   assert.match(await pg.locator("#s-res-3").innerText(), /ISS retido pelo cliente/);
   assert.match(await pg.locator("#s-ver-ret").innerText(), /ISS retido pelo cliente/);
@@ -158,4 +158,54 @@ test("Conferência IBS/CBS de nota sem IBS/CBS calculado: diz que não há o que
   const c = await api(`/api/nfse/conferir-ibscbs?chave=${nota.chave}&e=${encodeURIComponent(ativa)}`);
   assert.equal(c.comparacao, null); assert.equal(c.semIbsCbs, true);
   gov.ibsNota = IBS_NOTA_TESTE;
+});
+
+test("Local da prestação sem município cadastrado: 'Não informado'; trocar de empresa não mexe nas seções nem nos campos", pular, async () => {
+  // empresa B, com o município apagado na Configuração (empresa nova vem com 1501402 de fábrica) e sem classificação IBS/CBS
+  const idA = ativa;
+  await api("/api/empresas/nova", {});
+  const est = await api("/api/empresa", { empresa: { cnpj: "11222333000181", razao: "EMPRESA B SEM MUNICIPIO", crt: 1, cTribNac: "171901", cMun: "" } });
+  assert.ok(est.ok, est.erro);
+  const idB = est.ativa;                                              // a pasta é renomeada pelo CNPJ ao salvar
+  assert.notEqual(idB, idA);
+  await api("/api/empresas/usar", { id: idA });
+
+  const { pg, erros, ctx } = await telaNfse();
+  await pg.fill("#s-comp-data", "2026-12-01"); await pg.fill("#s-valor", "1.621,00"); await pg.fill("#s-desc", "SERVICO DIGITADO");
+  await abrirSecao(pg, 2); await pg.fill("#s-nome", "CLIENTE DIGITADO");
+  await abrirSecao(pg, 5);
+  assert.match(await pg.locator("#s-ver-local").innerText(), /^1501402 \(município do prestador, da Configuração\)$/);
+  // conferência aberta em Notas (de outra tela) some na troca
+  await pg.evaluate(() => { document.getElementById("h-ibscbs").textContent = "painel da empresa A"; });
+  const abertasAntes = await pg.locator("#p-nfse details.secao").evaluateAll((ds) => ds.map((d) => d.open));
+
+  await pg.selectOption("#emp-sel", idB);
+  await pg.locator("#s-ver-local", { hasText: "Não informado" }).waitFor();
+  const local = await pg.locator("#s-ver-local").innerText();
+  assert.match(local, /^Não informado\. O município da empresa não está cadastrado/);
+  assert.doesNotMatch(local, /Belém|município do prestador/);
+  assert.match(await pg.locator("#s-res-5").innerText(), /local não informado/);
+  assert.equal(await pg.locator("#s-ver-ctm").innerText(), "não informado");          // dados da empresa B, não da A
+  await pg.waitForFunction(() => document.querySelector("#s-rtc [data-situacao]")?.textContent === "Sem cálculo"); // prévia refeita com B (sem classificação)
+  assert.match(await pg.locator("#s-res-4").innerText(), /^Sem cálculo/);
+  assert.equal(await pg.locator("#h-ibscbs").innerText(), "");
+  // seções: mesma preferência do computador; campos digitados continuam como estavam
+  assert.deepEqual(await pg.locator("#p-nfse details.secao").evaluateAll((ds) => ds.map((d) => d.open)), abertasAntes);
+  assert.equal(await pg.inputValue("#s-valor"), "1.621,00");
+  assert.equal(await pg.inputValue("#s-desc"), "SERVICO DIGITADO");
+  assert.equal(await pg.inputValue("#s-nome"), "CLIENTE DIGITADO");
+  assert.equal(await pg.inputValue("#s-comp-data"), "2026-12-01");
+  await print(pg.locator('#p-nfse details.secao[data-secao="5"]'), "etapa7c-local-nao-informado.png");
+
+  // a DPS da empresa B continua como sempre foi (padrão antigo 1501402), sem município inventado pela tela
+  const cfgB = await api("/api/estado");
+  assert.equal(cfgB.empresa.cMun || "", "");
+
+  // volta para A: local confirmado de novo, seções iguais
+  await pg.selectOption("#emp-sel", idA);
+  await pg.locator("#s-ver-local", { hasText: "1501402 (município do prestador" }).waitFor();
+  assert.deepEqual(await pg.locator("#p-nfse details.secao").evaluateAll((ds) => ds.map((d) => d.open)), abertasAntes);
+  assert.equal(await pg.inputValue("#s-valor"), "1.621,00");
+  assert.deepEqual(erros, []);
+  await ctx.close();
 });

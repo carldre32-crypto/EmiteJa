@@ -707,7 +707,8 @@ a{color:var(--accent)}
   function fmtCnpj(c){ c = udoc(c); return c.length===14 ? c.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; }
   function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "—") + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""); }
   function limparTelas(){
-    ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];
+    ["n-confirm","n-result","s-confirm","s-result","h-cancel","h-ibscbs","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];
+    resumoRtc = ""; // a prévia é refeita com a empresa nova; as seções abertas/fechadas são preferência do computador e não mudam
     $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";
   }
   async function trocarEmpresa(rota, body){
@@ -1116,9 +1117,12 @@ a{color:var(--accent)}
     const ex = (copiandoDe ? copiaExtra : {}) || {};
     const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada)` : emp[ek || k] ? `${emp[ek || k]} (da Configuração)` : "não informado";
     $("s-ver-ctm").textContent = origem("cTribMun"); $("s-ver-nbs").textContent = origem("cNBS");
-    const local = ex.cLocPrestacao || emp.cMun || "1501402";
-    $("s-ver-local").textContent = local + (local === (emp.cMun || "1501402") ? " (município do prestador)" : ex.cLocPrestacao ? " (da nota copiada)" : "");
-    $("s-res-5").textContent = "destinatário: o tomador · local " + local;
+    // Local da prestação: só mostra como confirmado o que vem da nota copiada ou do município cadastrado na Configuração.
+    // Sem cadastro, diz "Não informado" (a DPS continua como sempre foi; nada é trocado aqui).
+    const cMunEmp = dig(emp.cMun), local = dig(ex.cLocPrestacao) || cMunEmp;
+    $("s-ver-local").textContent = !local ? "Não informado. O município da empresa não está cadastrado na Configuração. Sem ele, a DPS segue usando o padrão antigo do programa (1501402); cadastre o município para confirmar o local."
+      : local + (ex.cLocPrestacao ? " (da nota copiada)" : " (município do prestador, da Configuração)");
+    $("s-res-5").textContent = "destinatário: o tomador · local " + (local || "não informado");
     $("s-ver-piscofins").textContent = crt === 3 ? "Nada informado na nota (empresa fora do Simples)." : "0 - PIS/COFINS/CSLL Não Retidos (padrão para optante do Simples, aceito pelo governo).";
     $("s-ver-ret").textContent = ret ? "ISS retido pelo cliente (valor apurado pelo Sistema Nacional); nenhuma retenção federal informada." : "Nenhuma retenção informada.";
   }
