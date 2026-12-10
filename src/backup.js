@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const IGNORA = /(^|[\\/])(\.trava|[^\\/]*\.tmp|senha-[^\\/]*\.dpapi)$/;
+const IGNORA = /(^|[\\/])(\.trava[^\\/]*|[^\\/]*\.tmp|senha-[^\\/]*\.dpapi)$/;
 const sha256 = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 const ler = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
 

@@ -433,9 +433,35 @@ function decidirTrocaVersao(b) {
   return estado();
 }
 
-async function resolverPendente(tpAmb) {
+// Trava da emissão de NFS-e (empresa + ambiente), entre abas e entre computadores (arquivo na pasta da empresa):
+// a consulta da nota pendente, a reserva do número e o início do envio são uma operação só. Quem chega depois
+// espera. A trava é solta logo depois da reserva: daí em diante a nota "enviando agora" segura as outras.
+const TRAVA_EMISSAO_VELHA_MS = 2 * 60 * 1000, TRAVA_EMISSAO_ESPERA_MS = 3 * 60 * 1000;
+async function travarEmissao(tpAmb) {
+  const f = path.join(store.atual.pasta, `.trava-emissao-nfse-${tpAmb}`);
+  const ate = Date.now() + TRAVA_EMISSAO_ESPERA_MS;
+  for (;;) {
+    try { fs.writeFileSync(f, JSON.stringify({ quem: `${quem().usuario} em ${quem().computador}`, desde: new Date().toISOString() }), { flag: "wx" }); break; }
+    catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      try { if (Date.now() - fs.statSync(f).mtimeMs > TRAVA_EMISSAO_VELHA_MS) { fs.rmSync(f, { force: true }); continue; } } catch { continue; }
+      if (Date.now() > ate) throw usuario("Outra emissão de NFS-e desta empresa está em andamento (consulta ou envio). Tente de novo em instantes.");
+      await new Promise((ok) => setTimeout(ok, 200 + Math.random() * 200));
+    }
+  }
+  let solta = false;
+  return () => { if (!solta) { solta = true; fs.rmSync(f, { force: true }); } };
+}
+
+async function resolverPendente(tpAmb, pedidoEm) {
   const pend = store.notas().find((n) => n.tipo === "nfse" && n.tpAmb === tpAmb && n.status === "pendente" && !enviandoAgora(n));
-  if (!pend) return;
+  if (!pend) {
+    // Enquanto este pedido esperava a trava, outra emissão (ou um "Consultar") resolveu uma nota que estava pendente:
+    // este pedido também para, porque foi feito quando aquela nota ainda estava com resultado indeterminado.
+    const res = store.notas().find((n) => n.tipo === "nfse" && n.tpAmb === tpAmb && n.resolvidaEm && Date.parse(n.resolvidaEm) >= pedidoEm);
+    if (res) throw usuario(`Nenhuma nota nova foi enviada: enquanto este pedido esperava, a NFS-e anterior (DPS nº ${res.numero}) com resultado indeterminado foi consultada e ficou "${res.status}". Confira em Notas emitidas e clique em Emitir de novo se for outra operação.`);
+    return;
+  }
   const ref = `a NFS-e anterior (DPS nº ${pend.numero}${pend.cliente ? `, ${pend.cliente}` : ""})`;
   let r;
   try { r = await consultarNFSe(pend); registro.operacao("consultar antes de emitir", { ...resumo(r), resultado: r.status }); }
@@ -449,7 +475,14 @@ async function resolverPendente(tpAmb) {
 }
 
 async function emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confirmada }) {
-  await resolverPendente(tpAmb);
+  const pedidoEm = Date.now();
+  const soltar = await travarEmissao(tpAmb);
+  try { return await emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar }); }
+  finally { soltar(); }
+}
+
+async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar }) {
+  await resolverPendente(tpAmb, pedidoEm);
   // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
   let subst = null, original = null;
   if (b.substituir) {
@@ -474,7 +507,7 @@ async function emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confi
   // no portal ou em outro sistema), anota como usado, pula para o seguinte e reenvia sozinho.
   const pulados = [];
   for (let tent = 0; ; tent++) {
-    const fim = await emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada });
+    const fim = await emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada, aoReservar: soltar });
     if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); opc = fim.opc; continue; }
     const reg = fim.reg ?? fim;
     if (pulados.length) avisarPulados(reg, pulados);
@@ -492,7 +525,7 @@ function concluirConfirmacao(c, reg) {
 }
 const comPedidoParaTela = (reg) => (reg && reg.confirmacao ? { ...reg, confirmacao: envio.pedidoParaTela(reg.confirmacao) } : reg);
 
-async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada }) {
+async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada, aoReservar }) {
   let dps;
   const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
@@ -501,6 +534,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
       dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
       ...(SIMULADO ? { simulado: true } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
+  aoReservar?.(); // número reservado e nota "enviando agora": a trava da emissão já pode ser solta
   const { serie, numero } = reg;
   // Cada tentativa grava o XML assinado num arquivo novo (o nome leva a hora da reserva e o número da tentativa);
   // o store nunca regrava um arquivo já gravado.
@@ -637,10 +671,11 @@ function recuperadaPelaConsulta(reg, nfseXml) {
 
 async function consultarNFSe(reg) {
   const cert = exigirCertNfse();
+  const eraPendente = reg.status === "pendente";
   if (!reg.chaveNfse) {
     const c = await nfse.consultarDps(reg.tpAmb, reg.chave, cert);
     if (!c.encontrada) {
-      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional não recebeu esta DPS. O número fica livre.", indeterminado: undefined, verificarDps: undefined });
+      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional não recebeu esta DPS. O número fica livre.", indeterminado: undefined, verificarDps: undefined, resolvidaEm: new Date().toISOString() });
       store.salvarNota(reg); return reg;
     }
     reg.chaveNfse = c.chave;
@@ -651,6 +686,7 @@ async function consultarNFSe(reg) {
   conferirIbsCbsDaNota(reg, r.nfseXml);
   sugerirCadastroDaNota(reg, r.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
+  if (eraPendente) reg.resolvidaEm = new Date().toISOString();
   avancarDps(reg);
   store.salvarNota(reg);
   // A situação (cancelada, substituída) vem só dos eventos oficiais vinculados à nota.
@@ -682,13 +718,15 @@ async function cancelarNFSe(reg, b) {
   const cfgV = store.config().nfse?.versao?.[reg.tpAmb];
   const dadosCanc = { autor: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just,
     versao: nfse.VERSOES.includes(cfgV) ? cfgV : nfse.versaoPadrao(reg.tpAmb) };
-  let r = await nfse.cancelar(reg.tpAmb, dadosCanc, cert);
+  // A validade do certificado é conferida de novo logo antes de cada pedido de cancelamento sair.
+  const cancelar = (d) => { exigirValido(cert); return nfse.cancelar(reg.tpAmb, d, cert); };
+  let r = await cancelar(dadosCanc);
   // Mesma troca automática da emissão: se o ambiente recusar a versão do esquema, tenta a outra uma vez.
-  if (!r.cancelada && nfse.erroDeVersao(r.erros)) { dadosCanc.versao = nfse.outraVersao(dadosCanc.versao); r = await nfse.cancelar(reg.tpAmb, dadosCanc, cert); }
+  if (!r.cancelada && nfse.erroDeVersao(r.erros)) { dadosCanc.versao = nfse.outraVersao(dadosCanc.versao); r = await cancelar(dadosCanc); }
   // Com procuração, o autor do evento vai primeiro como a empresa. Se o Emissor Nacional recusar, tenta uma vez
   // com o CNPJ/CPF do escritório como autor (o manual não diz qual dos dois; um pedido recusado não registra nada).
   if (!r.cancelada && !nfse.erroDeVersao(r.erros || []) && usaProcurador() && docCert(cert)) {
-    const r2 = await nfse.cancelar(reg.tpAmb, { ...dadosCanc, autor: docCert(cert) }, cert);
+    const r2 = await cancelar({ ...dadosCanc, autor: docCert(cert) });
     if (r2.cancelada) r = r2; else r.erros = [...r.erros, ...r2.erros.map((m) => "(com o escritório como autor) " + m)];
   }
   if (!nfse.erroDeVersao(r.erros || [])) guardarVersaoAceita(reg.tpAmb, { versao: r.versao }, reg);

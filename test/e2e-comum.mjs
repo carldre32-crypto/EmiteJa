@@ -68,9 +68,10 @@ export function pfxDeTeste(senha = "teste") {
 
 
 // Abre o programa numa pasta temporária, em modo de teste, ligado ao Emissor Nacional falso.
-export async function abrirPrograma(srv) {
-  const BASE = fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-e2e-"));
-  const prog = spawn(process.execPath, [PROGRAMA], { env: { ...process.env, EMITEJA_BASE: BASE, EMITEJA_NAO_ABRIR: "1", EMITEJA_MODO_TESTE: "1", EMITEJA_PORTA: String(20000 + Math.floor(Math.random() * 20000)),
+// base: reabrir na mesma pasta (simula fechar e abrir o programa); env: variáveis a mais (ex.: senha falsa de teste).
+export async function abrirPrograma(srv, { base, env = {} } = {}) {
+  const BASE = base || fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-e2e-"));
+  const prog = spawn(process.execPath, [PROGRAMA], { env: { ...process.env, ...env, EMITEJA_BASE: BASE, EMITEJA_NAO_ABRIR: "1", EMITEJA_MODO_TESTE: "1", EMITEJA_PORTA: String(20000 + Math.floor(Math.random() * 20000)),
     EMITEJA_SEFIN_SIMULADO: `http://127.0.0.1:${srv.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
   const url = await new Promise((ok, falha) => {
     let s = ""; prog.stdout.on("data", (d) => { s += d; const m = s.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]+/); if (m) ok(m[0]); });

@@ -89006,7 +89006,7 @@ function resumo(itens) {
 var import_node_fs5 = __toESM(require("node:fs"), 1);
 var import_node_path4 = __toESM(require("node:path"), 1);
 var import_node_crypto4 = __toESM(require("node:crypto"), 1);
-var IGNORA = /(^|[\\/])(\.trava|[^\\/]*\.tmp|senha-[^\\/]*\.dpapi)$/;
+var IGNORA = /(^|[\\/])(\.trava[^\\/]*|[^\\/]*\.tmp|senha-[^\\/]*\.dpapi)$/;
 var sha2563 = (f2) => import_node_crypto4.default.createHash("sha256").update(import_node_fs5.default.readFileSync(f2)).digest("hex");
 var ler3 = (f2, d2) => {
   try {
@@ -90534,9 +90534,44 @@ function decidirTrocaVersao(b2) {
   operacao(aceitar ? "troca de vers\xE3o confirmada (produ\xE7\xE3o)" : "troca de vers\xE3o recusada (produ\xE7\xE3o)", { empresa: store.ativa, tpAmb: 1, de: sug.de, para: { versao: sug.versao, leiaute: sug.leiaute }, por: `${quem().usuario} em ${quem().computador}` });
   return estado();
 }
-async function resolverPendente(tpAmb) {
+var TRAVA_EMISSAO_VELHA_MS = 2 * 60 * 1e3;
+var TRAVA_EMISSAO_ESPERA_MS = 3 * 60 * 1e3;
+async function travarEmissao(tpAmb) {
+  const f2 = import_node_path7.default.join(store.atual.pasta, `.trava-emissao-nfse-${tpAmb}`);
+  const ate = Date.now() + TRAVA_EMISSAO_ESPERA_MS;
+  for (; ; ) {
+    try {
+      import_node_fs7.default.writeFileSync(f2, JSON.stringify({ quem: `${quem().usuario} em ${quem().computador}`, desde: (/* @__PURE__ */ new Date()).toISOString() }), { flag: "wx" });
+      break;
+    } catch (e2) {
+      if (e2.code !== "EEXIST") throw e2;
+      try {
+        if (Date.now() - import_node_fs7.default.statSync(f2).mtimeMs > TRAVA_EMISSAO_VELHA_MS) {
+          import_node_fs7.default.rmSync(f2, { force: true });
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      if (Date.now() > ate) throw usuario("Outra emiss\xE3o de NFS-e desta empresa est\xE1 em andamento (consulta ou envio). Tente de novo em instantes.");
+      await new Promise((ok) => setTimeout(ok, 200 + Math.random() * 200));
+    }
+  }
+  let solta = false;
+  return () => {
+    if (!solta) {
+      solta = true;
+      import_node_fs7.default.rmSync(f2, { force: true });
+    }
+  };
+}
+async function resolverPendente(tpAmb, pedidoEm) {
   const pend = store.notas().find((n3) => n3.tipo === "nfse" && n3.tpAmb === tpAmb && n3.status === "pendente" && !enviandoAgora(n3));
-  if (!pend) return;
+  if (!pend) {
+    const res = store.notas().find((n3) => n3.tipo === "nfse" && n3.tpAmb === tpAmb && n3.resolvidaEm && Date.parse(n3.resolvidaEm) >= pedidoEm);
+    if (res) throw usuario(`Nenhuma nota nova foi enviada: enquanto este pedido esperava, a NFS-e anterior (DPS n\xBA ${res.numero}) com resultado indeterminado foi consultada e ficou "${res.status}". Confira em Notas emitidas e clique em Emitir de novo se for outra opera\xE7\xE3o.`);
+    return;
+  }
   const ref = `a NFS-e anterior (DPS n\xBA ${pend.numero}${pend.cliente ? `, ${pend.cliente}` : ""})`;
   let r3;
   try {
@@ -90551,7 +90586,16 @@ async function resolverPendente(tpAmb) {
   throw usuario(`Nenhuma nota nova foi enviada. Consultei ${ref}: o Emissor Nacional n\xE3o a recebeu (${r3.status}). Confira os dados e clique em Emitir de novo.`);
 }
 async function emitirNFSeComOpcoes(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada }) {
-  await resolverPendente(tpAmb);
+  const pedidoEm = Date.now();
+  const soltar = await travarEmissao(tpAmb);
+  try {
+    return await emitirNFSeTravado(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar });
+  } finally {
+    soltar();
+  }
+}
+async function emitirNFSeTravado(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar }) {
+  await resolverPendente(tpAmb, pedidoEm);
   let subst = null, original = null;
   if (b2.substituir) {
     original = store.nota(String(b2.substituir.chave || ""));
@@ -90575,7 +90619,7 @@ async function emitirNFSeComOpcoes(b2, { cert: cert2, procuracao, tpAmb, cfg, em
   montarDps(emp, b2.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc });
   const pulados = [];
   for (let tent = 0; ; tent++) {
-    const fim = await emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc, confirmada });
+    const fim = await emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc, confirmada, aoReservar: soltar });
     if (fim.pular && tent < MAX_PULOS) {
       pulados.push(fim.reg.numero);
       opc = fim.opc;
@@ -90596,7 +90640,7 @@ function concluirConfirmacao(c2, reg) {
   else if (reg.status === "nao_enviada") store.mudarConfirmacao(c2.id, () => ({ ...liberarConfirmacao(reg.motivo), transmissaoIniciadaEm: null }));
 }
 var comPedidoParaTela = (reg) => reg && reg.confirmacao ? { ...reg, confirmacao: pedidoParaTela(reg.confirmacao) } : reg;
-async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc, confirmada }) {
+async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc, confirmada, aoReservar }) {
   let dps;
   const reg = await reservarNumero("nfse", tpAmb, (numero2, serie2) => {
     dps = montarDps(emp, b2.dados, { tpAmb, serie: serie2, nDPS: numero2, ...opc });
@@ -90620,6 +90664,7 @@ async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst
       ...confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}
     };
   });
+  aoReservar?.();
   const { serie, numero } = reg;
   const marca = (/* @__PURE__ */ new Date()).toISOString().replace(/\D/g, "").slice(0, 14);
   const guardar = (n3, xml) => import_node_path7.default.basename(store.salvarXml(reg, `dps-tentativa-${marca}-${n3}`, xml));
@@ -90772,10 +90817,11 @@ function recuperadaPelaConsulta(reg, nfseXml) {
 }
 async function consultarNFSe(reg) {
   const cert2 = exigirCertNfse();
+  const eraPendente = reg.status === "pendente";
   if (!reg.chaveNfse) {
     const c2 = await consultarDps(reg.tpAmb, reg.chave, cert2);
     if (!c2.encontrada) {
-      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional n\xE3o recebeu esta DPS. O n\xFAmero fica livre.", indeterminado: void 0, verificarDps: void 0 });
+      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional n\xE3o recebeu esta DPS. O n\xFAmero fica livre.", indeterminado: void 0, verificarDps: void 0, resolvidaEm: (/* @__PURE__ */ new Date()).toISOString() });
       store.salvarNota(reg);
       return reg;
     }
@@ -90787,6 +90833,7 @@ async function consultarNFSe(reg) {
   conferirIbsCbsDaNota(reg, r3.nfseXml);
   sugerirCadastroDaNota(reg, r3.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: void 0, nNFSe: campo(r3.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
+  if (eraPendente) reg.resolvidaEm = (/* @__PURE__ */ new Date()).toISOString();
   avancarDps(reg);
   store.salvarNota(reg);
   try {
@@ -90823,13 +90870,17 @@ async function cancelarNFSe(reg, b2) {
     xMotivo: just,
     versao: VERSOES.includes(cfgV) ? cfgV : versaoPadrao(reg.tpAmb)
   };
-  let r3 = await cancelar2(reg.tpAmb, dadosCanc, cert2);
+  const cancelar3 = (d2) => {
+    exigirValido(cert2);
+    return cancelar2(reg.tpAmb, d2, cert2);
+  };
+  let r3 = await cancelar3(dadosCanc);
   if (!r3.cancelada && erroDeVersao(r3.erros)) {
     dadosCanc.versao = outraVersao(dadosCanc.versao);
-    r3 = await cancelar2(reg.tpAmb, dadosCanc, cert2);
+    r3 = await cancelar3(dadosCanc);
   }
   if (!r3.cancelada && !erroDeVersao(r3.erros || []) && usaProcurador() && docCert(cert2)) {
-    const r23 = await cancelar2(reg.tpAmb, { ...dadosCanc, autor: docCert(cert2) }, cert2);
+    const r23 = await cancelar3({ ...dadosCanc, autor: docCert(cert2) });
     if (r23.cancelada) r3 = r23;
     else r3.erros = [...r3.erros, ...r23.erros.map((m2) => "(com o escrit\xF3rio como autor) " + m2)];
   }
