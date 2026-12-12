@@ -4,7 +4,13 @@ import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import os from "node:os";
 
-export const disponivel = process.platform === "win32" || !!process.env.EMITEJA_DPAPI_FALSO;
+// EMITEJA_DPAPI_FALSO (senha só em base64, sem cifrar) é para os testes automáticos fora do Windows. Só vale com
+// EMITEJA_MODO_TESTE=1 e nunca no Windows: lá a senha é sempre cifrada pelo DPAPI de verdade.
+export function dpapiFalso(env = process.env, plataforma = process.platform) {
+  return !!env.EMITEJA_DPAPI_FALSO && env.EMITEJA_MODO_TESTE === "1" && plataforma !== "win32";
+}
+const FALSO = dpapiFalso();
+export const disponivel = process.platform === "win32" || FALSO;
 
 // Um arquivo por usuário do Windows, porque a pasta pode estar num servidor usado por várias pessoas.
 export function nomeArquivo() {
@@ -30,7 +36,7 @@ $saida = foreach ($x in $itens) {
 // Cifra ou decifra várias de uma vez (abrir o PowerShell leva cerca de um segundo).
 function dpapi(op, lista) {
   if (!lista.length) return Promise.resolve([]);
-  if (process.env.EMITEJA_DPAPI_FALSO) { // só para testes fora do Windows
+  if (FALSO) { // só para testes fora do Windows
     return Promise.resolve(lista.map((b) => Buffer.from(b, "base64").toString("base64")));
   }
   const cmd = Buffer.from(SCRIPT, "utf16le").toString("base64");

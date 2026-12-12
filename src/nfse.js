@@ -2,6 +2,7 @@
 // leiaute da NT SE/CGNFS-e 009 (XSD de 20/10/2026): finNFSe obrigatório e xDescServ no fim de cServ.
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
+import http from "node:http";
 import zlib from "node:zlib";
 import { esc, agoraBelem, docId, cnpjValido, docValido, regimeIbsCbs } from "./nfe.js";
 import { assinar, caList } from "./sefaz.js";
@@ -136,12 +137,20 @@ export const comDeclaracao = (xml) => DECL + String(xml).replace(/^\uFEFF?<\?xml
 export const gz64 = (xml) => zlib.gzipSync(Buffer.from(comDeclaracao(xml), "utf8")).toString("base64");
 export const ungz64 = (b64) => zlib.gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
 
+// Emissor Nacional simulado (só testes): ligado pelo servidor na abertura, depois de configSimulado (simulado.js)
+// conferir modo de teste, endereço local e pasta temporária. Sem isso, as variáveis de ambiente não fazem nada aqui.
+let SIM = null;
+export function usarSimulado(cfg) { SIM = cfg && /^http:\/\/127\.0\.0\.1:\d+$/.test(cfg.origin) ? new URL(cfg.origin) : null; }
+export const simuladoAtivo = () => !!SIM;
+const simulado = () => SIM;
 function req(tpAmb, metodo, caminho, corpo, cert) {
-  const u = new URL(SEFIN[tpAmb] + caminho);
+  const sim = simulado();
+  const u = new URL(sim ? `${sim.origin}/${tpAmb}${caminho}` : SEFIN[tpAmb] + caminho);
+  const mod = sim ? http : https;
   const dados = corpo === undefined ? undefined : JSON.stringify(corpo);
   return new Promise((resolve, reject) => {
-    const r = https.request({
-      hostname: u.hostname, path: u.pathname + u.search, method: metodo,
+    const r = mod.request({
+      hostname: u.hostname, ...(sim ? { port: u.port } : {}), path: u.pathname + u.search, method: metodo,
       key: cert.keyPem, cert: cert.chainPem || cert.certPem, ca: caList() || undefined,
       headers: { Accept: "application/json", ...(dados ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(dados) } : {}) },
       timeout: 40000,
@@ -171,11 +180,28 @@ export function errosSefin(j, texto) {
 
 export async function emitir(tpAmb, dpsXml, cert) {
   const assinado = comDeclaracao(assinar(dpsXml, "infDPS", cert, "sha256"));
-  const r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert);
+  let r;
+  try { r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert); }
+  catch (e) { e.assinado = assinado; throw e; } // quem chama guarda o XML da tentativa mesmo sem resposta
   if ((r.status === 200 || r.status === 201) && r.json && r.json.chaveAcesso) {
     return { autorizada: true, chave: r.json.chaveAcesso, nfseXml: r.json.nfseXmlGZipB64 ? ungz64(r.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r.json.alertas || [] }), assinado };
   }
+  // Só é recusa quando o Emissor Nacional responde 4xx com a lista de erros dele. Qualquer outra resposta (502/503,
+  // página HTML de proxy, JSON sem chave nem erros, 2xx sem a nota) não diz se a NFS-e foi gerada: resultado
+  // indeterminado. Quem chama trata como "sem resposta": a nota fica pendente e precisa ser consultada.
+  if (!recusaConfirmada(r)) {
+    throw Object.assign(new Error(`O Emissor Nacional respondeu sem resultado confirmado (HTTP ${r.status}${r.json ? "" : ", conteúdo não reconhecido"}). A NFS-e pode ter sido gerada.`),
+      { code: "INDETERMINADO", indeterminado: true, http: r.status, assinado });
+  }
   return { autorizada: false, status: r.status, erros: errosSefin(r.json, r.texto), assinado };
+}
+
+/** Recusa que o Emissor Nacional confirmou: HTTP 4xx com JSON e a lista de erros (erros/Erros/erro) preenchida. */
+export function recusaConfirmada(r) {
+  if (!r || !(r.status >= 400 && r.status < 500) || !r.json || typeof r.json !== "object") return false;
+  const l = r.json.erros || r.json.Erros || r.json.erro;
+  const arr = Array.isArray(l) ? l : l ? [l] : [];
+  return arr.some((e) => e && (e.Codigo || e.codigo || e.Descricao || e.descricao));
 }
 
 /** Procura a NFS-e gerada a partir de uma DPS (para casos sem resposta). */
@@ -195,6 +221,7 @@ export async function consultarNfse(tpAmb, chave, cert) {
 // PDF oficial do DANFSe, gerado pelo Ambiente de Dados Nacional (ADN). Pode estar fora do ar: quem chama tem plano B.
 export const ADN = { 1: "https://adn.nfse.gov.br", 2: "https://adn.producaorestrita.nfse.gov.br" };
 export function baixarDanfse(tpAmb, chave, cert) {
+  if (SIM) return Promise.reject(new Error("ADN desligado no modo de teste"));
   const u = new URL(`${ADN[tpAmb]}/danfse/${chave}`);
   return new Promise((resolve, reject) => {
     const r = https.request({ hostname: u.hostname, path: u.pathname, method: "GET", key: cert.keyPem, cert: cert.chainPem || cert.certPem,

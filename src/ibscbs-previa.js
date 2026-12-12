@@ -1,0 +1,220 @@
+// Prévia INFORMATIVA do IBS/CBS de uma NFS-e (etapa 6). Só para a tela e para a conferência da nota autorizada.
+//
+// O que esta prévia NÃO faz (de propósito):
+// - não entra na DPS: o EmiteJá continua mandando só CST, cClassTrib e cIndOp; quem calcula é o Sistema Nacional;
+// - não escolhe nem troca a classificação (CST/cClassTrib/cIndOp): usa a que a nota vai levar (da cópia ou da empresa);
+// - não deduz classificação pelo CNPJ nem pelo NBS; a tabela lc214-dados.json só serve para conferir e avisar;
+// - não calcula retenções (IRRF, CP, CSLL, PIS/COFINS) nem mexe nelas.
+// Quando falta um dado, ou ele é incerto, ou depende do contador, a prévia diz isso em "pendencias" e não chuta valor.
+//
+// Fontes:
+// - Base: LC 214/2025, art. 12 (valor da operação; § 2º, III descontos incondicionais; § 2º, V ISS e PIS/COFINS fora da
+//   base de 2026 a 2032).
+// - Alíquotas: vigência pela competência (ver ibscbs.js: art. 343 em 2026; arts. 344 e 347 em 2027/2028).
+// - Redução: percentuais pRedIBSUF / pRedIBSMun / pRedCBS do cClassTrib na tabela oficial (IT 2025.002), em lc214-dados.json.
+import DADOS from "./lc214-dados.json";
+import { aliquotasNaCompetencia } from "./ibscbs.js";
+
+const dig = (s) => String(s ?? "").replace(/\D/g, "");
+const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+const r4 = (x) => Math.round((x + Number.EPSILON) * 10000) / 10000;
+const num = (x) => (x === "" || x == null || !isFinite(Number(x)) ? null : Number(x));
+
+// CSTs em que a conta é "alíquota da vigência menos a redução do cClassTrib". Nos outros (isenção, imunidade,
+// suspensão, diferimento, monofásica, alíquota fixa, redução de base, ajustes...) a prévia não calcula.
+const CST_CALCULA = new Set(["000", "010", "011", "200"]);
+
+/** Classificação que a DPS vai levar: a da nota (cópia/substituição) ou a padrão da empresa. Mesma regra de montarDps. */
+export function classificacaoDaNota(emp = {}, dados = {}) {
+  if (dados.ibsCbs) return { cst: dig(dados.ibsCbs.cst), cClassTrib: dig(dados.ibsCbs.cClassTrib), cIndOp: dig(dados.ibsCbs.cIndOp), origem: "nota" };
+  if (emp.cstIbsCbs && emp.cClassTrib) return { cst: dig(emp.cstIbsCbs), cClassTrib: dig(emp.cClassTrib), cIndOp: dig(emp.cIndOp), origem: "empresa" };
+  return { cst: "", cClassTrib: "", cIndOp: "", origem: null };
+}
+
+/**
+ * Prévia do IBS/CBS.
+ * entrada: { competencia (AAAA-MM ou AAAA-MM-DD), valor, descIncond?, classificacao {cst, cClassTrib, cIndOp, origem},
+ *            nbs?, regime (1 Simples puro, 2 híbrido, 3 regular no Simples, "normal", "mei"), simples (true se optante ME/EPP/MEI), tpAmb }
+ * Devolve { informativa: true, situacao: "completa"|"incompleta"|"sem-calculo", ... } — nada daqui vai para a DPS.
+ */
+export function previaIbsCbs(entrada = {}) {
+  const pend = [], avisos = [];
+  const falta = (campo, texto) => pend.push({ campo, tipo: "ausente", texto });
+  const incerto = (campo, texto) => pend.push({ campo, tipo: "incerto", texto });
+  const contador = (campo, texto) => pend.push({ campo, tipo: "contabil", texto });
+
+  // ---------- classificação (só lida e conferida) ----------
+  const cl = entrada.classificacao || {};
+  const cst = dig(cl.cst), cClassTrib = dig(cl.cClassTrib), cIndOp = dig(cl.cIndOp);
+  const tab = cClassTrib.length === 6 ? DADOS.classTrib[cClassTrib] : null;
+  const classificacao = {
+    cst, cClassTrib, cIndOp, origem: cl.origem || null,
+    cstDescricao: DADOS.cst[cst] || "", descricao: tab?.nome || "", artigo: tab ? (tab.lc214 && tab.lc214 !== "LC 214/2025" ? `LC 214/2025, ${tab.lc214}` : "LC 214/2025") : "",
+    naTabela: !!tab, cstDaTabela: tab?.cst || "", admitidaPeloNbs: null,
+    reducao: tab ? { ibsUf: tab.pRedIBSUF || 0, ibsMun: tab.pRedIBSMun || 0, cbs: tab.pRedCBS || 0 } : null,
+  };
+  if (cst.length !== 3 || cClassTrib.length !== 6) {
+    falta("classificacao", "CST e cClassTrib não definidos (nem na nota, nem na configuração da empresa). A DPS vai sem o grupo IBS/CBS; a classificação é do contador.");
+  } else {
+    if (!tab) incerto("cClassTrib", `O cClassTrib ${cClassTrib} não está na tabela oficial carregada no EmiteJá. Sem a tabela não dá para saber a redução.`);
+    else {
+      if (tab.cst !== cst) avisos.push({ campo: "cst", tipo: "divergente", texto: `A tabela oficial liga o cClassTrib ${cClassTrib} ao CST ${tab.cst} (${DADOS.cst[tab.cst] || ""}), mas a nota vai com CST ${cst}. Confira com o contador.` });
+      if (tab.nfse === false) avisos.push({ campo: "cClassTrib", tipo: "divergente", texto: `Pela tabela oficial o cClassTrib ${cClassTrib} não é usado em NFS-e.` });
+    }
+    if (!DADOS.cst[cst]) incerto("cst", `CST ${cst} não está na tabela oficial carregada no EmiteJá.`);
+  }
+  if (cIndOp.length !== 6) falta("cIndOp", "Indicador da operação (cIndOp) não definido. Ele ajuda o governo a achar o local de incidência; a DPS vai sem ele.");
+
+  // NBS: só conferência (a tabela lista os cClassTrib admitidos para o serviço). Nunca escolhe pelo NBS.
+  const nbs = dig(entrada.nbs);
+  if (nbs.length === 9 && cClassTrib.length === 6) {
+    const lista = DADOS.nbs[nbs];
+    if (!lista) incerto("nbs", `O NBS ${nbs} não aparece na tabela oficial de cClassTrib por NBS; não dá para conferir a combinação.`);
+    else {
+      classificacao.admitidaPeloNbs = lista.includes(cClassTrib);
+      if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: `A tabela oficial não lista o cClassTrib ${cClassTrib} para o NBS ${nbs} (lista: ${lista.join(", ")}). Confira com o contador; nada foi trocado.` });
+    }
+  } else if (cClassTrib.length === 6) incerto("nbs", nbs ? `NBS ${nbs} inválido (precisa de 9 dígitos): não dá para conferir se o cClassTrib combina com o serviço.` : "Sem NBS na nota: não dá para conferir se o cClassTrib combina com o serviço.");
+
+  // ---------- competência e vigência ----------
+  const comp = String(entrada.competencia || "");
+  let vig = null;
+  if (!/^\d{4}-\d{2}/.test(comp)) falta("competencia", "Competência não informada: as alíquotas dependem dela.");
+  else {
+    vig = aliquotasNaCompetencia(comp);
+    if (!vig) incerto("competencia", `Não há alíquotas conhecidas para ${comp.slice(5, 7)}/${comp.slice(0, 4)} (dependem de resoluções que ainda não existem).`);
+    else if (vig.cbsProvisoria) incerto("aliquotaCbs", "CBS de 2027/2028 provisória (11,2%) até a resolução do Senado.");
+  }
+  const ano = Number(comp.slice(0, 4)) || null;
+
+  // ---------- regime ----------
+  const regime = entrada.regime ?? null;
+  if (regime === "mei") contador("regime", "MEI: a prévia não calcula IBS/CBS (recolhimento fixo no DAS-MEI).");
+  else if (regime == null) incerto("regime", "Regime do IBS/CBS da empresa não identificado.");
+  else if (vig && ano >= 2027 && regime === 1) incerto("regime", "Simples puro: a partir de 2027 o IBS/CBS está dentro do DAS. O destaque na NFS-e pode seguir outra conta; valor só para referência.");
+  else if (vig && ano >= 2027 && regime === 2) incerto("regime", "Simples híbrido: a partir de 2027 a CBS está dentro do DAS e o IBS vai por fora. O destaque da CBS na NFS-e pode seguir outra conta.");
+
+  // ---------- base ----------
+  const valor = num(entrada.valor);
+  const desc = num(entrada.descIncond) || 0;
+  const base = { valor, descIncond: desc, exclusoes: [], bc: null, fonte: "LC 214/2025, art. 12" };
+  if (!(valor > 0)) falta("valor", "Valor do serviço não informado.");
+  else {
+    base.bc = r2(valor - desc);
+    if (desc) base.exclusoes.push({ nome: "Desconto incondicionado", valor: desc, fonte: "LC 214/2025, art. 12, § 2º, III" });
+    if (!entrada.simples) {
+      // Fora do Simples o Sistema Nacional tira da base o ISS e o PIS/COFINS próprios (art. 12, § 2º, V). O ISS é apurado
+      // pelo governo com a alíquota do município; a prévia não presume esse valor.
+      incerto("base", "Empresa fora do Simples: o Sistema Nacional tira da base o ISS (e PIS/COFINS próprios, se houver), LC 214/2025, art. 12, § 2º, V. A prévia não desconta esses valores, então a base real deve ser menor.");
+    }
+  }
+
+  // ---------- alíquotas e valores ----------
+  const calcula = vig && valor > 0 && tab && CST_CALCULA.has(cst) && tab.cst === cst && regime !== "mei" && regime != null;
+  if (tab && cst.length === 3 && !CST_CALCULA.has(cst)) contador("cst", `CST ${cst} (${DADOS.cst[cst] || "?"}): a prévia não calcula esse tratamento. O valor é o que o Sistema Nacional devolver; confirme com o contador.`);
+  let aliquotas = null, valores = null;
+  if (calcula) {
+    const red = classificacao.reducao;
+    const linha = (cheia, pRed) => ({ cheia, reducao: pRed, efetiva: r4(cheia * (1 - pRed / 100)) });
+    aliquotas = { ibsUf: linha(vig.ibsUf, red.ibsUf), ibsMun: linha(vig.ibsMun, red.ibsMun), cbs: linha(vig.cbs, red.cbs), fonte: vig.fonte, provisoria: !!vig.cbsProvisoria };
+    const v = (a) => r2(base.bc * a.efetiva / 100);
+    valores = { ibsUf: v(aliquotas.ibsUf), ibsMun: v(aliquotas.ibsMun), cbs: v(aliquotas.cbs) };
+    valores.ibs = r2(valores.ibsUf + valores.ibsMun);
+    valores.total = r2(valores.ibs + valores.cbs);
+  }
+
+  if (entrada.tpAmb === 2 && ano === 2026) avisos.push({ campo: "ambiente", tipo: "informativo", texto: "Ambiente de teste: a Produção Restrita tem calculado com parâmetros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em competência de 2026. Diferença lá não é erro do EmiteJá." });
+
+  // "Completa" só quando a conta foi feita E cada ponto da classificação foi conferido na tabela oficial, sem nenhuma
+  // pendência (ausente, incerta ou do contador) nem divergência. Qualquer ponto não conferido rebaixa para "incompleta".
+  // O cIndOp não tem tabela no EmiteJá: só o formato é conferido, e isso aparece como ressalva informativa.
+  const conferencias = {
+    cstCombina: !!tab && tab.cst === cst,
+    usoEmNfse: !!tab && tab.nfse !== false,
+    nbsAdmite: classificacao.admitidaPeloNbs === true,
+    vigenciaDefinitiva: !!vig && !vig.cbsProvisoria,
+    cIndOp: cIndOp.length === 6 ? "formato" : "ausente",
+  };
+  if (calcula && cIndOp.length === 6) avisos.push({ campo: "cIndOp", tipo: "informativo", texto: `cIndOp ${cIndOp}: só o formato foi conferido (o EmiteJá não tem a tabela de indicadores). Ele define o local de incidência, não muda a conta.` });
+  const tudoConferido = conferencias.cstCombina && conferencias.usoEmNfse && conferencias.nbsAdmite && conferencias.vigenciaDefinitiva;
+  const situacao = !calcula ? "sem-calculo" : pend.length || avisos.some((a) => a.tipo === "divergente") || !tudoConferido ? "incompleta" : "completa";
+  return {
+    informativa: true,
+    aviso: "Prévia informativa: não vai na DPS. O valor oficial é o que o Sistema Nacional calcular na NFS-e.",
+    situacao, competencia: comp.slice(0, 7), vigencia: vig ? { fonte: vig.fonte, provisoria: !!vig.cbsProvisoria } : null,
+    classificacao, conferencias, base, aliquotas, valores, pendencias: pend, avisos,
+  };
+}
+
+/**
+ * Compara a prévia com o que o Sistema Nacional pôs na NFS-e autorizada. Só lista diferenças; não muda nada.
+ * Diferença de alíquota no ambiente de teste é marcada como "ambiente", não como erro.
+ */
+export function compararComNfse(previa, nfseXml, { tpAmb } = {}) {
+  const g = (xml, n) => { const m = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`)); return m ? m[1] : ""; };
+  const t = (xml, n) => g(xml, n).trim();
+  const inf = g(nfseXml, "infNFSe").replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "");
+  const ib = g(inf, "IBSCBS");
+  if (!ib || !previa?.valores) return null;
+  const val = g(ib, "valores"), tot = g(ib, "totCIBS");
+  const lido = {
+    bc: num(t(val, "vBC")),
+    pIBSUF: num(t(g(val, "uf"), "pIBSUF")), pIBSMun: num(t(g(val, "mun"), "pIBSMun")), pCBS: num(t(g(val, "fed"), "pCBS")),
+    vIBSUF: num(t(g(tot, "gIBSUFTot"), "vIBSUF")), vIBSMun: num(t(g(tot, "gIBSMunTot"), "vIBSMun")), vCBS: num(t(g(tot, "gCBS"), "vCBS")),
+  };
+  const P = previa, prev = {
+    bc: P.base.bc, pIBSUF: P.aliquotas.ibsUf.cheia, pIBSMun: P.aliquotas.ibsMun.cheia, pCBS: P.aliquotas.cbs.cheia,
+    vIBSUF: P.valores.ibsUf, vIBSMun: P.valores.ibsMun, vCBS: P.valores.cbs,
+  };
+  const difs = [];
+  for (const k of Object.keys(prev)) {
+    if (lido[k] == null) continue;
+    if (Math.abs(lido[k] - prev[k]) > (k.startsWith("v") ? 0.009 : 0.00001)) difs.push({ campo: k, previsto: prev[k], nota: lido[k] });
+  }
+  const aliqDif = difs.some((d) => d.campo.startsWith("p"));
+  return { ok: !difs.length, diferencas: difs, causaProvavel: aliqDif && tpAmb === 2 ? "ambiente" : difs.length ? "conferir" : null };
+}
+
+// ---------- conferência de uma nota autorizada (tela Notas, etapa 7) ----------
+const ROTULOS = { bc: "Base de cálculo", pIBSUF: "Alíquota IBS estadual", pIBSMun: "Alíquota IBS municipal", pCBS: "Alíquota CBS",
+  vIBSUF: "Valor IBS estadual", vIBSMun: "Valor IBS municipal", vCBS: "Valor CBS" };
+
+/** Dados que a prévia precisa, lidos da DPS que foi DENTRO da NFS-e autorizada (o que de fato foi enviado). Só leitura. */
+export function entradaDaNfse(nfseXml) {
+  const g = (xml, n) => { const m = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`)); return m ? m[1] : ""; };
+  const t = (xml, n) => g(xml, n).trim();
+  const dps = g(nfseXml, "infDPS"), ib = g(dps, "IBSCBS"), trib = g(g(ib, "valores"), "trib"), reg = g(g(dps, "prest"), "regTrib");
+  const op = t(reg, "opSimpNac");
+  const regime = op === "1" ? "normal" : op === "2" ? "mei" : op === "3" ? Number(t(reg, "regApIBSCBSSN") || 1) : null;
+  return {
+    competencia: t(dps, "dCompet"), valor: t(g(dps, "vServPrest"), "vServ"), descIncond: t(g(dps, "vDescCondIncond"), "vDescIncond"),
+    classificacao: { cst: t(trib, "CST"), cClassTrib: t(trib, "cClassTrib"), cIndOp: t(ib, "cIndOp"), origem: "dps" },
+    nbs: t(g(dps, "cServ"), "cNBS"), regime, simples: op === "2" || op === "3", tpAmb: Number(t(dps, "tpAmb")) || undefined,
+  };
+}
+
+/**
+ * Prévia refeita com o que foi enviado na DPS e posta lado a lado com o que o Sistema Nacional calculou na nota.
+ * Não grava nada. Devolve { previa, comparacao, campos: [{campo, rotulo, previsto, nota, igual}] } ou { previa, semIbsCbs: true }.
+ */
+export function conferirNotaAutorizada(nfseXml) {
+  const e = entradaDaNfse(nfseXml);
+  const previa = previaIbsCbs(e);
+  const comparacao = compararComNfse(previa, nfseXml, { tpAmb: e.tpAmb });
+  if (!comparacao) return { previa, comparacao: null, campos: [], semIbsCbs: !/<(?:\w+:)?totCIBS[\s>]/.test(String(nfseXml).replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "")) };
+  const prev = { bc: previa.base.bc, pIBSUF: previa.aliquotas.ibsUf.cheia, pIBSMun: previa.aliquotas.ibsMun.cheia, pCBS: previa.aliquotas.cbs.cheia,
+    vIBSUF: previa.valores.ibsUf, vIBSMun: previa.valores.ibsMun, vCBS: previa.valores.cbs };
+  const lidos = lerIbsCbsDaNota(nfseXml);
+  const campos = Object.keys(prev).map((k) => ({ campo: k, rotulo: ROTULOS[k], previsto: prev[k], nota: lidos[k],
+    igual: lidos[k] == null ? null : !comparacao.diferencas.some((d) => d.campo === k) }));
+  return { previa, comparacao, campos };
+}
+
+function lerIbsCbsDaNota(nfseXml) {
+  const g = (xml, n) => { const m = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`)); return m ? m[1] : ""; };
+  const t = (xml, n) => g(xml, n).trim();
+  const inf = g(nfseXml, "infNFSe").replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "");
+  const ib = g(inf, "IBSCBS"), val = g(ib, "valores"), tot = g(ib, "totCIBS");
+  return { bc: num(t(val, "vBC")), pIBSUF: num(t(g(val, "uf"), "pIBSUF")), pIBSMun: num(t(g(val, "mun"), "pIBSMun")), pCBS: num(t(g(val, "fed"), "pCBS")),
+    vIBSUF: num(t(g(tot, "gIBSUFTot"), "vIBSUF")), vIBSMun: num(t(g(tot, "gIBSMunTot"), "vIBSMun")), vCBS: num(t(g(tot, "gCBS"), "vCBS")) };
+}

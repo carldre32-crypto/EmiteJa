@@ -118,6 +118,16 @@ fieldset{border:1px solid var(--line);border-radius:var(--r);background:var(--su
 legend{font-weight:600;font-size:15px;padding:0 6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .grid .wide{grid-column:1/-1}
+.secao{border:1px solid var(--line,#d7dde4);border-radius:var(--r);margin:10px 0;background:var(--card,transparent)}
+.secao>summary{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 36px 10px 14px;list-style:none;flex-wrap:wrap;position:relative}
+.secao>summary::-webkit-details-marker{display:none}
+.secao>summary::after{content:"▸";position:absolute;right:14px;top:10px;transition:transform .15s}.secao[open]>summary::after{transform:rotate(90deg)}
+.secao .sn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
+.secao .resumo{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.secao>:not(summary){margin-left:14px;margin-right:14px}.secao>:last-child{margin-bottom:12px}
+.secao fieldset{margin-top:6px}
+.so-ver{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin-top:10px;font-size:13px}.so-ver dt{color:var(--muted)}.so-ver dd{margin:0}
+@media (max-width:560px){.secao .resumo{max-width:100%;flex-basis:100%;white-space:normal}.so-ver{grid-template-columns:1fr}.so-ver dd{margin-bottom:6px}}
 label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
 label b{color:var(--fg);font-weight:500}
 input,select,textarea{font:15px var(--font);color:var(--fg);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
@@ -125,6 +135,10 @@ textarea{min-height:64px;resize:vertical}
 .num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hint{font-size:12px;color:var(--muted)}
+.origem{display:block;font-size:11px;color:var(--muted)}
+.sugestoes{border:1px solid var(--line, #ccc);border-radius:8px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
+.sugestoes .linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sugestoes .linha > span:first-child{flex-basis:100%}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 14px var(--font);padding:9px 14px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
 .btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-size:15px;padding:12px 20px}
@@ -138,6 +152,9 @@ textarea{min-height:64px;resize:vertical}
 .prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}
 .prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}
 .hint.aviso{color:var(--warn)}
+.rtc .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;margin-right:6px}
+.rtc .tag.ausente{background:#fde2e1;color:#8a1c14}.rtc .tag.incerto{background:#fff1c2;color:#6b4e00}.rtc .tag.contabil{background:#e3e8ff;color:#1f3a93}.rtc .tag.divergente{background:#fde2e1;color:#8a1c14}.rtc .tag.informativo{background:#e8eef3;color:#33414d}
+.rtc li{font-size:13px}.rtc .tag.ok{background:#dff3e4;color:#1d5b2c}.rtc.conf th{text-align:left;font-size:12px;color:var(--muted)}.rtc.conf tr.dif td{color:#8a1c14;font-weight:600}.rtc.conf .row{justify-content:space-between}.rtc .sit{font-weight:600}.rtc ul{margin:0;padding-left:0;list-style:none;display:grid;gap:4px}
 .prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
@@ -255,7 +272,24 @@ a{color:var(--accent)}
     </fieldset>
     <fieldset><legend>Tomadores da empresa selecionada</legend>
       <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emissão, escolha em "Tomador cadastrado".</span>
-      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>Última nota</th><th>Conferir</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>
+    </fieldset>
+    <fieldset id="k-tom-det" hidden><legend>Tomador</legend>
+      <div id="t-sugestoes" hidden></div>
+      <div id="t-consulta-dif" hidden></div>
+      <div class="grid">
+        <label><b>CPF ou CNPJ</b><input id="t-doc" class="num" readonly></label>
+        <label class="wide"><b>Nome ou razão social</b><input id="t-nome"></label>
+        <label><b>E-mail</b><input id="t-email" type="email"></label>
+        <label><b>Telefone</b><input id="t-fone" class="num"></label>
+        <label><b>CEP</b><input id="t-cep" class="num"></label>
+        <label class="wide"><b>Logradouro</b><input id="t-logradouro"></label>
+        <label><b>Número</b><input id="t-numero"></label>
+        <label><b>Complemento</b><input id="t-complemento"></label>
+        <label><b>Bairro</b><input id="t-bairro"></label>
+        <label><b>Código IBGE</b><input id="t-cMun" class="num"></label>
+      </div>
+      <div class="row"><button type="button" class="btn primary" id="t-save">Salvar tomador</button><button type="button" class="btn" id="t-consultar">Consultar CNPJ</button><button type="button" class="btn" id="t-fechar">Fechar</button><span id="t-msg" class="hint"></span></div>
     </fieldset>
   </section>
 
@@ -320,37 +354,67 @@ a{color:var(--accent)}
 
   <section class="panel" id="p-nfse" hidden>
     <div id="s-subst"></div>
-    <fieldset>
-      <legend>Cliente (tomador)</legend>
+    <div id="s-copia"></div>
+    <!-- Emissão em cinco seções (etapa 7, plano v2). Os campos e ids são os mesmos de antes; só mudaram de lugar. -->
+    <p class="hint secoes-dica">A emissão está em cinco seções. Toque no título para abrir ou fechar; o resumo ao lado mostra o que já está preenchido.</p>
+    <details class="secao" data-secao="1" open>
+      <summary><span class="sn">1</span><b>Dados da operação</b><span class="resumo" id="s-res-1"></span></summary>
       <div class="grid">
-        <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
-        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome e endereço vêm sozinhos.</span></label>
-        <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
-        <label><b>E-mail</b><input id="s-email" type="email"></label>
-        <label><b>Telefone</b><input id="s-fone" class="num"></label>
-        <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endereço"></label>
-        <label class="wide"><b>Logradouro</b><input id="s-log"></label>
-        <label><b>Número</b><input id="s-num"></label>
-        <label><b>Complemento</b><input id="s-comp"></label>
-        <label><b>Bairro</b><input id="s-bairro"></label>
-        <label><b>Código IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Serviço</legend>
-      <div class="grid">
-        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descrição para letras maiúsculas">AA Tudo em maiúsculas</button></span></label>
-        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
-        <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
-        <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
-        <label><b>ISS</b><select id="s-ret"><option value="1">Não retido</option><option value="2">Retido pelo cliente</option></select></label>
         <label><b>Competência</b><input id="s-comp-data" type="date"></label>
+        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>
+        <label class="wide"><b>Descrição do serviço</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gestão financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descrição para letras maiúsculas">AA Tudo em maiúsculas</button></span></label>
         <label class="wide"><b>Informações complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>
       </div>
+      <dl class="so-ver"><dt>Data de emissão</dt><dd id="s-ver-emissao">Na hora do envio (horário de Belém).</dd></dl>
+    </details>
+    <details class="secao" data-secao="2">
+      <summary><span class="sn">2</span><b>Tomador e serviço</b><span class="resumo" id="s-res-2"></span></summary>
+      <fieldset>
+        <legend>Cliente (tomador)</legend>
+        <div class="grid">
+          <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>
+          <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, o que estiver vazio vem da consulta pública.</span></label>
+          <label class="wide"><b>Nome ou razão social</b><input id="s-nome"></label>
+          <label><b>E-mail</b><input id="s-email" type="email"></label>
+          <label><b>Telefone</b><input id="s-fone" class="num"></label>
+          <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endereço"></label>
+          <label class="wide"><b>Logradouro</b><input id="s-log"></label>
+          <label><b>Número</b><input id="s-num"></label>
+          <label><b>Complemento</b><input id="s-comp"></label>
+          <label><b>Bairro</b><input id="s-bairro"></label>
+          <label><b>Código IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>
+        </div>
+        <div id="s-toma-dif" hidden></div>
+      </fieldset>
+      <fieldset>
+        <legend>Serviço</legend>
+        <div class="grid">
+          <label><b>Cód. tributação nacional</b><input id="s-ctn" class="num" placeholder="6 dígitos"></label>
+        </div>
+        <dl class="so-ver"><dt>Cód. tributação municipal</dt><dd id="s-ver-ctm">—</dd><dt>Código NBS</dt><dd id="s-ver-nbs">—</dd></dl>
+        <span class="hint">O código municipal e o NBS vêm da Configuração (ou da nota copiada).</span>
+        <span class="hint aviso" id="s-cad-hint"></span>
+      </fieldset>
+    </details>
+    <details class="secao" data-secao="3">
+      <summary><span class="sn">3</span><b>Tributação municipal e federal</b><span class="resumo" id="s-res-3"></span></summary>
+      <div class="grid">
+        <label><b>Alíquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>
+        <label><b>ISS</b><select id="s-ret"><option value="1">Não retido</option><option value="2">Retido pelo cliente</option></select></label>
+      </div>
       <span class="hint">O código de tributação e a alíquota vêm da Configuração. Confirme com o contador.</span>
-      <span class="hint aviso" id="s-cad-hint"></span>
+      <dl class="so-ver"><dt>PIS, COFINS e CSLL</dt><dd id="s-ver-piscofins">—</dd><dt>IRRF, CP e CSLL retidos</dt><dd>Não informados nesta versão. As retenções federais são uma etapa separada, com aprovação do responsável contábil.</dd><dt>Total de retenções</dt><dd id="s-ver-ret">—</dd></dl>
+    </details>
+    <details class="secao" data-secao="4">
+      <summary><span class="sn">4</span><b>IBS/CBS</b><span class="resumo" id="s-res-4"></span></summary>
+      <span class="hint">CST, cClassTrib e indicador da operação vêm da Configuração da empresa (ou da nota copiada). Trocar só para esta nota é a etapa 4b, ainda não feita.</span>
       <div class="prev" id="s-prev"></div>
-    </fieldset>
+      <div class="prev rtc" id="s-rtc" data-previa-ibscbs></div>
+    </details>
+    <details class="secao" data-secao="5">
+      <summary><span class="sn">5</span><b>Destinatário e local</b><span class="resumo" id="s-res-5"></span></summary>
+      <dl class="so-ver"><dt>Destinatário</dt><dd id="s-ver-dest">O próprio tomador (indicador 0).</dd><dt>Local da prestação</dt><dd id="s-ver-local">—</dd><dt>Município de incidência</dt><dd>Definido pelo Sistema Nacional na nota autorizada.</dd><dt>Intermediário</dt><dd>Não incluído nesta versão (o grupo nunca foi testado no governo).</dd></dl>
+    </details>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
       <button type="button" class="btn" id="s-clear">Limpar</button>
@@ -412,15 +476,16 @@ a{color:var(--accent)}
       <div class="grid">
         <label><b>Notas emitidas em</b><input id="l-mes" type="month"></label>
         <label><b>Tipo</b><select id="l-tipo"><option value="">NFS-e e NF-e</option><option value="nfse">Só NFS-e</option><option value="nfe">Só NF-e</option></select></label>
-        <label><b>Competência das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Vazio: avança a da nota copiada (outubro vira novembro).</span></label>
+        <label><b>Competência das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Obrigatória: a da nova operação. Não é tirada da nota antiga.</span></label>
         <label class="marcar wide"><input type="checkbox" id="l-trocames" checked> Atualizar o mês escrito na descrição e nas observações (ex.: outubro/2026 vira novembro/2026)</label>
       </div>
+      <div id="l-grupos"></div>
       <div class="row">
         <button type="button" class="btn primary" id="l-buscar">Buscar notas do mês</button>
         <label class="btn" for="l-xml">Importar PDF ou XML…</label><input id="l-xml" type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple hidden>
         <span id="l-msg" class="hint"></span>
       </div>
-      <span class="hint">Copia cliente, serviço ou produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
+      <span class="hint">Nas NFS-e, copia só o que estiver marcado em "Escolher o que copiar". Nas NF-e, copia cliente, produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o próximo número, no ambiente escolhido lá em cima. Revise e desmarque o que não for emitir.</span>
     </fieldset>
     <div id="l-lista" style="display:grid;gap:10px"></div>
     <div id="l-rodape" style="display:grid;gap:10px"></div>
@@ -444,6 +509,7 @@ a{color:var(--accent)}
       <tbody id="h-body"></tbody>
     </table></div>
     <div id="h-cancel"></div>
+    <div id="h-ibscbs" data-conferencia-ibscbs></div>
   </section>
 
   <!-- Configuração -->
@@ -475,10 +541,12 @@ a{color:var(--accent)}
     </fieldset>
     <fieldset>
       <legend>Empresa (emitente)</legend>
+      <div id="e-sugestoes" hidden></div>
+      <div id="e-cnpj-dif" hidden></div>
       <div class="grid">
         <label class="wide"><b>Razão social</b><input id="e-razao"></label>
         <label><b>Nome fantasia</b><input id="e-fantasia"></label>
-        <label><b>CNPJ</b><input id="e-cnpj" class="num"><span class="hint">Digite e saia do campo: o resto é preenchido.</span></label>
+        <label><b>CNPJ</b><input id="e-cnpj" class="num"><span class="hint">Digite e saia do campo: o que estiver vazio é preenchido pela consulta pública.</span></label>
         <label><b>Inscrição estadual</b><input id="e-ie" class="num"></label>
         <label><b>Regime (CRT)</b><select id="e-crt"><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>
         <label><b>CEP</b><input id="e-cep" class="num"></label>
@@ -549,6 +617,7 @@ a{color:var(--accent)}
         <label><b>Série (teste)</b><input id="y-s2" class="num"></label>
         <label><b>Próximo nº de DPS (teste)</b><input id="y-p2" class="num"></label>
       </div>
+      <div id="y-troca" class="result wait" hidden></div>
     </fieldset>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-todoMes"> Esta empresa emite todo mês (o Painel avisa se a competência ficar sem nota)</label>
     <span class="hint" id="e-conferido"></span>
@@ -615,6 +684,7 @@ a{color:var(--accent)}
     $("n-go").className = "btn primary" + (t===1 ? " prod" : "");
     $("s-go").className = "btn primary" + (t===1 ? " prod" : "");
     $("n-confirm").replaceChildren(); $("s-confirm").replaceChildren();
+    if(estado) agendarPreviaRtc();
     if(lote.length) renderLote();
   }
   $("env-h").onclick = () => setAmb(2);
@@ -638,7 +708,8 @@ a{color:var(--accent)}
   function fmtCnpj(c){ c = udoc(c); return c.length===14 ? c.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; }
   function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "—") + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : ""); }
   function limparTelas(){
-    ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];
+    ["n-confirm","n-result","s-confirm","s-result","h-cancel","h-ibscbs","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];
+    resumoRtc = ""; // a prévia é refeita com a empresa nova; as seções abertas/fechadas são preferência do computador e não mudam
     $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";
   }
   async function trocarEmpresa(rota, body){
@@ -654,11 +725,15 @@ a{color:var(--accent)}
   $("emp-nova").onclick = () => trocarEmpresa("/api/empresas/nova", {});
   async function carregar(){
     try { estado = await api("/api/estado"); } catch(e){ aviso("bad","Não consegui falar com o EmiteJá.", e.message); return; }
+    if(estado.simulado && !$("faixa-simulado")) document.body.prepend(el("div",{id:"faixa-simulado",style:"background:#b00020;color:#fff;padding:8px 16px;font-weight:700;text-align:center"}, "MODO DE TESTE: Emissor Nacional SIMULADO (" + estado.simulado + "). Nenhuma nota vai ao governo."));
+    montarEscolhaLote();
     const emp = estado.empresa || {};
     const sel = $("emp-sel");
     sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " · " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : e.nfseProcurador ? " (NFS-e por procuração)" : " (certificado fechado)"))));
     sel.value = estado.ativa;
     CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });
+    cadCarregado = {}; CAD.forEach(k => cadCarregado[k] = $("e-"+k).value); origensTela = {};
+    mostrarCadastro(estado.cadastro || {}); $("e-cnpj-dif").hidden = true;
     $("e-todoMes").checked = emp.emiteTodoMes === true;
     if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";
     rtcVer();
@@ -671,26 +746,44 @@ a{color:var(--accent)}
     $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
     $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
-    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); mostrarPrev("n");
+    mostrarTrocaVersao();
+    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); agendarPreviaRtc(); mostrarPrev("n");
     { // Dados do prestador que saem na NFS-e e ficam em branco se a Configuração não tiver (o EmiteJá não inventa).
       const f = [!emp.fone && "telefone", !emp.email && "e-mail", !emp.cTribMun && "código de tributação municipal"].filter(Boolean);
-      $("s-cad-hint").textContent = f.length ? "Configuração sem " + f.join(", ") + ": " + (f.length > 1 ? "esses campos saem" : "esse campo sai") + " em branco na NFS-e." + (!emp.cTribMun ? " Sem o código municipal, a nota mostra a descrição nacional do serviço em vez da usada pela prefeitura." : "") : ""; }
+      const nSug = (estado.cadastro?.sugestoes || []).length;
+      $("s-cad-hint").textContent = (f.length ? "Configuração sem " + f.join(", ") + ": " + (f.length > 1 ? "esses campos saem" : "esse campo sai") + " em branco na NFS-e." + (!emp.cTribMun ? " Sem o código municipal, a nota mostra a descrição nacional do serviço em vez da usada pela prefeitura." : "") : "")
+        + (nSug ? (f.length ? " " : "") + `Há ${nSug} ${nSug>1?"dados":"dado"} do Cadastro Nacional para conferir em Configuração.` : ""); }
     $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
     const c = estado.certificado;
     $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;
     $("c-esquecer").hidden = !c.lembrada;
     if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva…"); $("c-status").textContent = "Abrindo…"; setTimeout(carregar, 800); return; }
-    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · válido até ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
+    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} · ${c.problema ? "VENCIDO OU FORA DA VALIDADE: " + c.problema : "válido até " + new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");
     const pr = estado.procurador, porProc = estado.nfse.certificado === "procurador";
     $("pr-modo").value = porProc ? "procurador" : "proprio";
     $("pr-lembrar-box").hidden = !c.podeLembrar; $("pr-lembrar").checked = !!pr.lembrada; $("pr-esquecer").hidden = !pr.lembrada;
-    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escritório aberto: ${pr.titular} · válido até ${new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escritório salvo. Digite a senha para abrir." : "Nenhum certificado do escritório ainda.");
+    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escritório aberto: ${pr.titular} · ${pr.problema ? "VENCIDO OU FORA DA VALIDADE: " + pr.problema : "válido até " + new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escritório salvo. Digite a senha para abrir." : "Nenhum certificado do escritório ainda.");
     if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configuração.", porProc ? "Preencha os dados da empresa uma vez." : "Envie o certificado A1 e preencha os dados da empresa uma vez.");
     else if(porProc && !pr.aberto) aviso("warn","Abra o certificado do escritório para emitir a NFS-e desta empresa.","Em Configuração, no quadro NFS-e com procuração.");
     else if(porProc && !c.aberto) aviso("info","Pronto para emitir NFS-e com procuração (certificado do escritório).","A NF-e de produto desta empresa ainda precisa do certificado dela.");
     else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configuração, clique em Abrir certificado.");
+    else if(!porProc && c.problema) aviso("bad","Certificado fora da validade: emissão bloqueada.", c.problema);
+    else if(porProc && pr.problema) aviso("bad","Certificado do escritório fora da validade: emissão de NFS-e bloqueada.", pr.problema);
     else if(estado.pendentes.length) aviso("warn","Há nota com situação incerta.","Abra Notas emitidas e clique em Consultar.");
     else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologação para testar."); }
+  }
+
+  // Troca de versão/leiaute que o Emissor Nacional de produção aceitou numa nota: só vale depois de confirmada aqui.
+  function mostrarTrocaVersao(){
+    const box = $("y-troca"), t = estado.nfse.trocaSugerida && estado.nfse.trocaSugerida[1];
+    box.hidden = !t; if(!t) { box.replaceChildren(); return; }
+    const ok = el("input",{type:"checkbox",id:"y-troca-ok"});
+    const decidir = async (acao) => { try { estado = await api("/api/nfse/versao", { acao, confirmar: ok.checked }); mostrarTrocaVersao(); } catch(e){ box.append(el("div",{class:"hint"}, e.message)); } };
+    box.replaceChildren(
+      el("strong",{}, "Produção: troca de versão sugerida (a configuração não foi mudada)."),
+      el("div",{}, `Na DPS nº ${t.numero || "?"} (${new Date(t.em).toLocaleString("pt-BR")}) o Emissor Nacional recusou versão ${t.de.versao} / leiaute ${t.de.leiaute} e aceitou versão ${t.versao} / leiaute ${t.leiaute}.`),
+      el("label",{style:"display:flex;gap:8px;align-items:center"}, ok, "Confirmo que a produção deve passar a usar a versão e o leiaute aceitos."),
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn primary","data-troca":"aceitar",onclick:()=>decidir("aceitar")},"Confirmar troca"), el("button",{type:"button",class:"btn","data-troca":"recusar",onclick:()=>decidir("recusar")},"Manter a atual")));
   }
 
   // ---------- configuração ----------
@@ -701,7 +794,7 @@ a{color:var(--accent)}
       const f = $("c-file").files[0];
       if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
       const r = await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";
-      $("c-msg").textContent = r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();
+      $("c-msg").textContent = r.certificado?.problema || r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();
     } catch(e){ $("c-msg").textContent = e.message; }
   };
   $("pr-abrir").onclick = async () => {
@@ -711,7 +804,7 @@ a{color:var(--accent)}
       const f = $("pr-file").files[0];
       if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }
       const r = await api("/api/procurador", body); $("pr-senha").value=""; $("pr-file").value="";
-      $("pr-msg").textContent = r.avisoSenha || "Certificado do escritório aberto."; carregar();
+      $("pr-msg").textContent = r.procurador?.problema || r.avisoSenha || "Certificado do escritório aberto."; carregar();
     } catch(e){ $("pr-msg").textContent = e.message; }
   };
   $("pr-esquecer").onclick = async () => {
@@ -746,18 +839,81 @@ a{color:var(--accent)}
     try { const r = await api("/api/sefaz/status", { tpAmb }); $("c-msg").textContent = `SEFAZ respondeu: ${r.cStat} ${r.xMotivo}`; }
     catch(e){ $("c-msg").textContent = e.message; }
   };
+  // ---------- cadastro do prestador: origem e data por campo, sugestões do Cadastro Nacional ----------
+  const CAD = ["razao","fantasia","ie","im","cep","logradouro","numero","complemento","bairro","fone","email"];
+  const NOME_CAD = {razao:"Razão social",fantasia:"Nome fantasia",ie:"Inscrição estadual",im:"Inscrição municipal",cep:"CEP",logradouro:"Logradouro",numero:"Número",complemento:"Complemento",bairro:"Bairro",fone:"Telefone",email:"E-mail"};
+  let cadCarregado = {}, origensTela = {};
+  const dataBr = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "";
+  function textoOrigem(o){
+    if(!o) return "";
+    if(o.legado) return "Digitado (sem data registrada)";
+    if(o.origem==="cadastro_nacional") return `Cadastro Nacional, NFS-e ${o.nota?.nNFSe ? "nº "+o.nota.nNFSe : ""}${o.nota?.tpAmb===2?" (teste)":""} de ${dataBr(o.em)}` + (o.aceitoEm ? `, aceito em ${dataBr(o.aceitoEm)}` : "");
+    if(o.origem==="importacao") return `${o.fonte ? o.fonte[0].toUpperCase()+o.fonte.slice(1) : "Consulta pública"} em ${dataBr(o.em)}`;
+    return `Digitado${o.por ? " por "+o.por.split(" em ")[0] : ""}${o.em ? " em "+dataBr(o.em) : ""}`;
+  }
+  function linhaOrigem(k, txt){
+    const lab = $("e-"+k).closest("label"); let s = lab.querySelector(".origem");
+    if(!s){ s = el("span",{class:"origem"}); lab.appendChild(s); }
+    s.textContent = txt ? "Origem: " + txt : "";
+  }
+  function mostrarCadastro(cad){
+    CAD.forEach(k => linhaOrigem(k, textoOrigem(cad.origens?.[k])));
+    const box = $("e-sugestoes"), l = cad.sugestoes || [];
+    box.hidden = !l.length; box.className = "sugestoes";
+    box.replaceChildren(el("b",{}, "Dados do Cadastro Nacional para conferir"),
+      el("span",{class:"hint"}, "Vieram de NFS-e autorizadas desta empresa. Nada foi trocado: escolha campo a campo."),
+      ...l.map(s => { const msg = el("span",{class:"hint"});
+        const enviar = async (acao) => { try { estado = await api("/api/empresa/sugestao", { acao, campo:s.campo, valor:s.valor, empresa: estado.ativa }); carregar(); } catch(e){ msg.textContent = e.message; } };
+        return el("div",{class:"linha","data-sugestao":s.campo},
+          el("span",{}, `${s.nome}: `, el("b",{}, s.valor), s.tipo==="vazio" ? " (hoje vazio)" : ` (hoje: ${s.atual})`),
+          el("span",{class:"hint"}, `NFS-e ${s.nota?.nNFSe ? "nº "+s.nota.nNFSe : ""}${s.nota?.tpAmb===2?" do ambiente de teste":""} de ${dataBr(s.em)}`),
+          el("button",{type:"button",class:"btn","data-acao":"aceitar",onclick:()=>enviar("aceitar")}, "Usar este"),
+          el("button",{type:"button",class:"btn","data-acao":"recusar",onclick:()=>enviar("recusar")}, "Manter o atual"), msg); }));
+  }
+  CAD.forEach(k => $("e-"+k).addEventListener("input", () => { delete origensTela[k]; }));
+  // Consulta pública (CNPJ ou CEP): só preenche campo VAZIO. O que já está preenchido e difere aparece numa caixa para
+  // escolher campo a campo ("Usar este"); nada é trocado sozinho. origens (opcional) anota o que veio da consulta.
+  function aplicarConsulta({ vindo, input, nomes, fonte, origens, caixa, titulo }){
+    const comparar = (k, v) => ["cep","fone","ie","cMun"].includes(k) ? dig(v) : String(v||"").trim().toUpperCase().replace(/\s+/g," ");
+    const difs = [];
+    for(const [k, v] of Object.entries(vindo)){
+      if(v==null || v==="") continue; const e = input(k); if(!e) continue;
+      if(!e.value.trim()){ e.value = v; if(origens) origens[k] = { origem:"importacao", fonte }; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }
+      else if(comparar(k, e.value) !== comparar(k, v)) difs.push([k, v]);
+    }
+    const box = $(caixa);
+    const antigas = [...box.querySelectorAll(".linha")].filter(l => !difs.some(([k]) => l.dataset.campo === k));
+    box.hidden = !difs.length && !antigas.length; box.className = "sugestoes";
+    box.replaceChildren(el("b",{}, titulo || "A consulta pública trouxe valores diferentes dos preenchidos"),
+      el("span",{class:"hint"}, "Os campos preenchidos não foram trocados. Use só o que estiver certo."), ...antigas,
+      ...difs.map(([k, v]) => el("div",{class:"linha","data-campo":k}, el("span",{}, `${nomes[k]}: `, el("b",{}, v), ` (hoje: ${input(k).value})`),
+        el("button",{type:"button",class:"btn","data-acao":"usar",onclick:(ev)=>{ input(k).value = v; if(origens) origens[k] = { origem:"importacao", fonte }; ev.target.closest(".linha").remove(); if(!box.querySelector(".linha")) box.hidden = true; }}, "Usar este"))));
+  }
+  async function cnpjEmpresa(){
+    const c = udoc($("e-cnpj").value); if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;
+    $("e-cnpj").classList.add("buscando");
+    try {
+      const r = await api("/api/cnpj/"+c);
+      aplicarConsulta({ vindo: { razao:r.razao, fantasia:r.fantasia, ie:r.ie, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, fone:r.fone, email:r.email },
+        input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta pública do CNPJ", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta pública do CNPJ trouxe valores diferentes dos preenchidos" });
+      if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo("e-cnpj", "Situação na Receita: "+r.situacao); else alertaCampo("e-cnpj", "");
+    } catch(e){ alertaCampo("e-cnpj", e.message); }
+    finally { $("e-cnpj").classList.remove("buscando"); }
+  }
   $("e-save").onclick = async () => {
     const empresa = {};
     CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
     empresa.emiteTodoMes = $("e-todoMes").checked;
     empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
-      await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
+      await api("/api/empresa", { empresa, carregado: cadCarregado, origensTela, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
         nfse: { serie: {1: $("y-s1").value, 2: $("y-s2").value}, proximo: {1: $("y-p1").value, 2: $("y-p2").value} } });
       $("e-msg").textContent = "Salvo."; carregar();
     } catch(e){ $("e-msg").textContent = e.message; }
   };
-  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || $("e-logradouro").value) return; try { const r = await api("/api/cep/"+dig($("e-cep").value)); $("e-logradouro").value=r.logradouro||""; $("e-bairro").value=r.bairro||""; } catch {} };
+  // CEP da empresa: consulta sempre que o CEP mudar; preenche só o vazio e mostra o que difere (antes, com logradouro preenchido, nem conferia).
+  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || dig($("e-cep").value)===dig(cadCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("e-cep").value));
+    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro }, input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta do CEP", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos" }); } catch {} };
 
   // ---------- CEP do cliente ----------
   $("n-cep").onblur = async () => {
@@ -915,6 +1071,104 @@ a{color:var(--accent)}
     return r;
   }
   ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });
+
+  // ---------- conferência IBS/CBS de nota autorizada (etapa 7) ----------
+  // Só mostra: refaz a prévia com o que foi enviado na DPS e põe ao lado do que o Sistema Nacional calculou.
+  // Não grava nada na nota. Diferença no ambiente de teste aparece como do ambiente, não como erro.
+  const ROT_CONF = { cstCombina: "CST combina com o cClassTrib", usoEmNfse: "cClassTrib de uso em NFS-e", nbsAdmite: "cClassTrib admitido para o NBS", vigenciaDefinitiva: "Alíquotas definitivas na competência" };
+  async function conferirIbsCbsNota(r){
+    const box = $("h-ibscbs"); box.replaceChildren(el("div",{class:"result"},"Conferindo IBS/CBS…"));
+    let c; try { c = await api("/api/nfse/conferir-ibscbs?chave=" + encodeURIComponent(r.chave) + "&e=" + encodeURIComponent(r.empresa)); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    const fmt = (k, v) => v==null ? "—" : k.startsWith("p") ? pctR(v) : brl(v);
+    const p = c.previa, cmp = c.comparacao;
+    const titulo = el("div",{}, el("b",{}, `Conferência IBS/CBS · NFS-e ${c.numero || ""}`), el("span",{class:"hint"}, c.tpAmb===2 ? " (ambiente de teste)" : " (produção)"));
+    const fechar = el("button",{type:"button",class:"btn small",onclick:()=>box.replaceChildren()},"Fechar");
+    let corpo;
+    if(!cmp){
+      corpo = el("span",{class:"hint"}, c.semIbsCbs ? "Esta nota não tem IBS/CBS calculado pelo Sistema Nacional: não há o que comparar." : "A prévia não calcula este caso (veja as pendências abaixo); os valores da nota estão no DANFSe.");
+    } else {
+      const tb = el("table",{}, el("tr",{}, el("th",{},"Campo"), el("th",{},"Prévia"), el("th",{},"Na nota"), el("th",{},"")));
+      for(const f of c.campos) tb.append(el("tr",{"data-campo":f.campo, class: f.igual===false ? "dif" : ""}, el("td",{}, f.rotulo), el("td",{class:"v"}, fmt(f.campo, f.previsto)), el("td",{class:"v"}, fmt(f.campo, f.nota)),
+        el("td",{}, f.igual===null ? el("span",{class:"tag informativo"},"Não veio") : f.igual ? el("span",{class:"tag ok"},"Igual") : el("span",{class:"tag divergente"},"Diferente"))));
+      const res = cmp.ok ? "Tudo igual ao previsto." : cmp.causaProvavel==="ambiente"
+        ? "Diferente nas alíquotas: o ambiente de teste tem usado parâmetros de 2027. Não é erro do EmiteJá e a nota não foi alterada."
+        : "Diferente do previsto: confira com o contador. A nota não foi alterada.";
+      corpo = el("div",{}, tb, el("div",{class: cmp.ok ? "hint" : "hint aviso","data-resultado": cmp.ok ? "igual" : cmp.causaProvavel}, res));
+    }
+    const conf = p.conferencias ? el("ul",{}, ...Object.entries(ROT_CONF).map(([k,n]) => el("li",{}, el("span",{class:"tag " + (p.conferencias[k] ? "ok" : "incerto")}, p.conferencias[k] ? "Conferido" : "Não conferido"), n))) : null;
+    const pend = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));
+    box.replaceChildren(el("div",{class:"prev rtc conf"}, el("div",{class:"row"}, titulo, fechar),
+      el("div",{class:"hint"}, `Classificação enviada na DPS: CST ${p.classificacao.cst || "—"} · cClassTrib ${p.classificacao.cClassTrib || "—"} · cIndOp ${p.classificacao.cIndOp || "—"} · competência ${p.competencia || "—"}`),
+      corpo, conf, pend.length ? el("ul",{}, ...pend) : null, el("span",{class:"hint"},"Só conferência: nada foi gravado na nota nem no XML.")));
+    box.scrollIntoView({block:"nearest"});
+  }
+
+  // ---------- prévia IBS/CBS (etapa 6) ----------
+  // Informativa: o servidor calcula com a mesma classificação que a DPS levaria, mas nada daqui entra na DPS.
+  // Dado ausente, incerto ou que depende do contador aparece marcado; nada é escolhido ou trocado sozinho.
+  let rtcTimer = null, rtcSeq = 0;
+  const ROT_PEND = { ausente: "Falta", incerto: "Incerto", contabil: "Contador", divergente: "Divergente", informativo: "Informação" };
+  const ORIGEM_CL = { empresa: "da configuração da empresa", nota: "da nota copiada" };
+  const pctR = (v) => Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}) + "%";
+  function agendarPreviaRtc(){ atualizarSecoes(); clearTimeout(rtcTimer); rtcTimer = setTimeout(mostrarPreviaRtc, 350); }
+
+  // ---------- emissão em cinco seções (etapa 7) ----------
+  // Só organização da tela: os campos, ids e regras são os mesmos. O resumo de cada seção e os campos "só para conferência"
+  // são lidos do formulário e da Configuração; nada aqui muda o que vai na DPS.
+  const SECOES_KEY = "emiteja-secoes-nfse";
+  const secoes = () => [...document.querySelectorAll('#p-nfse details.secao')];
+  try { const salvo = JSON.parse(localStorage.getItem(SECOES_KEY) || "null"); if(Array.isArray(salvo)) secoes().forEach((d,i) => { if(typeof salvo[i]==="boolean") d.open = salvo[i]; }); } catch {}
+  secoes().forEach(d => d.addEventListener("toggle", () => { try { localStorage.setItem(SECOES_KEY, JSON.stringify(secoes().map(x => x.open))); } catch {} }));
+  function abrirSecao(n){ const d = document.querySelector(`#p-nfse details.secao[data-secao="${n}"]`); if(d) d.open = true; }
+  let resumoRtc = "";
+  function atualizarSecoes(){
+    if(!$("s-res-1")) return;
+    const emp = (estado && estado.empresa) || {}, crt = Number(emp.crt||1);
+    const v = money($("s-valor").value), comp = $("s-comp-data").value, desc = $("s-desc").value.trim();
+    $("s-res-1").textContent = [comp ? comp.slice(5,7) + "/" + comp.slice(0,4) : "sem competência", v > 0 ? brl(v) : "sem valor", desc ? (desc.length > 40 ? desc.slice(0,40) + "…" : desc) : "sem descrição"].join(" · ");
+    const nome = $("s-nome").value.trim(), doc = $("s-doc").value.trim();
+    $("s-res-2").textContent = [nome || doc || "tomador não identificado", "serviço " + ($("s-ctn").value || "sem código")].join(" · ");
+    const ret = Number($("s-ret").value) === 2, aliq = money($("s-aliq").value);
+    $("s-res-3").textContent = (ret ? "ISS retido pelo cliente" : "ISS não retido") + (aliq > 0 ? ` · ${fmtP(aliq)}` : "");
+    $("s-res-4").textContent = resumoRtc || "prévia informativa";
+    const ex = (copiandoDe ? copiaExtra : {}) || {};
+    const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada)` : emp[ek || k] ? `${emp[ek || k]} (da Configuração)` : "não informado";
+    $("s-ver-ctm").textContent = origem("cTribMun"); $("s-ver-nbs").textContent = origem("cNBS");
+    // Local da prestação: só mostra como confirmado o que vem da nota copiada ou do município cadastrado na Configuração.
+    // Sem cadastro, diz "Não informado" (a DPS continua como sempre foi; nada é trocado aqui).
+    const cMunEmp = dig(emp.cMun), local = dig(ex.cLocPrestacao) || cMunEmp;
+    $("s-ver-local").textContent = !local ? "Não informado. O município da empresa não está cadastrado na Configuração. Sem ele, a DPS segue usando o padrão antigo do programa (1501402); cadastre o município para confirmar o local."
+      : local + (ex.cLocPrestacao ? " (da nota copiada)" : " (município do prestador, da Configuração)");
+    $("s-res-5").textContent = "destinatário: o tomador · local " + (local || "não informado");
+    $("s-ver-piscofins").textContent = crt === 3 ? "Nada informado na nota (empresa fora do Simples)." : "0 - PIS/COFINS/CSLL Não Retidos (padrão para optante do Simples, aceito pelo governo).";
+    $("s-ver-ret").textContent = ret ? "ISS retido pelo cliente (valor apurado pelo Sistema Nacional); nenhuma retenção federal informada." : "Nenhuma retenção informada.";
+  }
+  $("p-nfse").addEventListener("input", atualizarSecoes); $("p-nfse").addEventListener("change", atualizarSecoes);
+  $("s-go").addEventListener("click", () => { if(!(money($("s-valor").value) > 0) || !$("s-desc").value.trim() || !$("s-comp-data").value) abrirSecao(1); });
+  async function mostrarPreviaRtc(){
+    const box = $("s-rtc"); if(!box || !estado || !estado.ativa) return;
+    const seq = ++rtcSeq; let p;
+    try { p = await api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: dadosNfse() }); } catch(e){ box.replaceChildren(el("b",{},"Prévia IBS/CBS"), el("span",{class:"hint"}, e.message)); return; }
+    if(seq !== rtcSeq) return;
+    const c = p.classificacao, SIT = { completa: "Completa", incompleta: "Com pendências", "sem-calculo": "Sem cálculo" };
+    resumoRtc = (SIT[p.situacao] || p.situacao) + (p.valores ? " · " + brl(p.valores.total) + " previsto" : ""); atualizarSecoes();
+    const cab = el("div",{}, el("b",{},"Prévia IBS/CBS "), el("span",{class:"hint"},"(informativa, não vai na DPS) · "), el("span",{class:"sit","data-situacao":p.situacao}, SIT[p.situacao] || p.situacao));
+    const linhaCl = c.cst || c.cClassTrib
+      ? el("div",{class:"hint"}, `Classificação ${ORIGEM_CL[c.origem] || ""}: CST ${c.cst || "—"}${c.cstDescricao ? " (" + c.cstDescricao + ")" : ""} · cClassTrib ${c.cClassTrib || "—"}${c.descricao ? " (" + c.descricao + ")" : ""} · cIndOp ${c.cIndOp || "não informado"}`,
+          c.url ? el("span",{}, " · ", el("a",{href:linkLei({url:c.url}), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, c.artigo)) : c.artigo ? " · " + c.artigo : "")
+      : null;
+    const tb = el("table",{});
+    if(p.valores){
+      const A = p.aliquotas;
+      tb.append(el("tr",{}, el("td",{}, "Base de cálculo", el("div",{class:"hint"}, p.base.exclusoes.length ? "Valor menos " + p.base.exclusoes.map(x=>x.nome.toLowerCase()).join(", ") : "Valor do serviço (" + p.base.fonte + ")")), el("td",{class:"v"}, brl(p.base.bc))));
+      for(const [k,n] of [["ibsUf","IBS estadual"],["ibsMun","IBS municipal"],["cbs","CBS"]])
+        tb.append(el("tr",{"data-rtc":k}, el("td",{}, `${n} ${pctR(A[k].cheia)}` + (A[k].reducao ? ` − ${A[k].reducao}% = ${pctR(A[k].efetiva)}` : "")), el("td",{class:"v"}, brl(p.valores[k]))));
+      tb.append(el("tr",{class:"tot"}, el("td",{}, "Total IBS/CBS previsto", el("div",{class:"hint"}, A.fonte)), el("td",{class:"v"}, brl(p.valores.total))));
+    }
+    const itens = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo,"data-campo":x.campo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));
+    box.replaceChildren(cab, linhaCl, p.valores ? tb : el("span",{class:"hint"}, "Sem valores: faltam dados ou o tratamento não é calculado pela prévia (veja abaixo)."), itens.length ? el("ul",{}, ...itens) : null, el("span",{class:"hint"}, p.aviso));
+  }
+  ["s-valor","s-comp-data","s-ctn"].forEach(i => { $(i).addEventListener("input", agendarPreviaRtc); $(i).addEventListener("change", agendarPreviaRtc); });
 
   // ---------- calculadora de preço (reforma tributária) ----------
   // Parte do preço sem impostos sobre consumo (P). Regular: IS sobre P; IBS/CBS por fora sobre P+IS (ICMS, ISS e PIS/COFINS
@@ -1093,11 +1347,50 @@ a{color:var(--accent)}
       el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} · ${nome}`)),
       r.motivo ? el("span",{}, (r.cStat ? r.cStat+" · " : "") + r.motivo) : null,
       r.mensagem ? el("span",{}, r.mensagem) : null,
+      r.avisoEnvio ? el("span",{class:"hint aviso"}, r.avisoEnvio) : null,
+      (r.tentativas||[]).length > 1 ? el("span",{class:"hint"}, `${r.tentativas.length} tentativas de envio registradas: ` + r.tentativas.map(t => `${t.n}) ${t.resultado}${t.retirado ? " sem " + t.retirado : ""}${t.erros && t.erros[0] ? " · " + t.erros[0].slice(0,80) : ""}`).join("; ")) : null,
       r.tpAmb ? el("span",{class:"hint"}, "Enviada para: " + (r.tipo==="nfse"
         ? (r.tpAmb===1 ? "Emissor Nacional, PRODUÇÃO (nota real) · sefin.nfse.gov.br" : "Emissor Nacional, Produção Restrita (teste, sem valor fiscal) · sefin.producaorestrita.nfse.gov.br")
         : (r.tpAmb===1 ? "SEFAZ, PRODUÇÃO (nota real)" : "SEFAZ, homologação (teste, sem valor fiscal)"))) : null,
       el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),
       r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)"), botaoConsultaPublica(r)) : null));
+    const p = r.confirmacao;
+    if(r.tipo==="nfse" && r.status==="rejeitada" && p) alvo.append(cartaoE0314(alvo, r));
+  }
+  // E0314 em produção: o Emissor Nacional recusou o código municipal. A nota só é reenviada sem ele com esta
+  // confirmação, que vale uma vez, para esta nota e estes dados (o servidor confere tudo de novo).
+  const ESTADO_PEDIDO = { reservada:"Esta confirmação está sendo usada agora (outro clique ou outro computador). Aguarde e consulte a nota.",
+    transmissao_iniciada:"A nota já foi enviada com esta confirmação e o resultado não chegou. Não reenvie: use \"Consultar\" em Notas emitidas.",
+    consumida:"Esta confirmação já foi usada.", cancelada:"Esta emissão foi interrompida pelo usuário. A tentativa e a recusa continuam guardadas.",
+    expirada:"A confirmação venceu (30 minutos). Para enviar sem o código municipal, emita a nota de novo." };
+  function cartaoE0314(alvo, r){
+    const p = r.confirmacao;
+    const cab = el("strong",{}, `O Emissor Nacional recusou o código municipal ${p.cTribMun} (${p.codigo})`);
+    const ident = el("span",{class:"hint mono","data-pedido":p.id,"data-valido-ate":p.validoAte}, `Pedido ${p.id.slice(0,8)} · válido até ${new Date(p.validoAte).toLocaleString("pt-BR")}`);
+    if(p.estado && p.estado !== "pendente") return el("div",{class:"confirm","data-estado":p.estado}, cab, ident, el("span",{}, ESTADO_PEDIDO[p.estado] || p.estado));
+    const chk = el("input",{type:"checkbox"});
+    const ir = el("button",{type:"button",class:"btn primary prod",disabled:true}, `Reenviar SEM o código municipal ${p.cTribMun}`);
+    const parar = el("button",{type:"button",class:"btn"}, "Cancelar a emissão");
+    const msg = el("div",{});
+    chk.onchange = () => { ir.disabled = !chk.checked; };
+    const travar = () => { ir.disabled = true; parar.disabled = true; chk.disabled = true; };
+    ir.onclick = async () => {
+      travar(); ir.textContent = "Enviando ao Emissor Nacional…";
+      try { const novo = await api("/api/nfse/confirmacao", { acao:"usar", id:p.id, empresa: estado.ativa, tpAmb: r.tpAmb, confirmarProducao: r.tpAmb===1 }); mostrarEm(alvo, novo); carregar(); }
+      catch(e){ ir.textContent = "Não reenviada"; msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    parar.onclick = async () => {
+      travar();
+      try { const n = await api("/api/nfse/confirmacao", { acao:"cancelar", id:p.id, empresa: estado.ativa }); mostrarEm(alvo, n); carregar(); }
+      catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    return el("div",{class:"confirm isprod","data-estado":"pendente"}, cab, ident,
+      p.mensagem ? el("span",{class:"hint"}, p.mensagem) : null,
+      el("span",{}, "A nota não foi emitida. Se você confirmar, uma nova tentativa será feita sem o código de tributação municipal."),
+      el("span",{class:"hint"}, p.consequencias),
+      el("span",{class:"hint"}, "Esta confirmação vale uma vez, só para esta nota e com estes dados. Se mudar algo, emita de novo."),
+      el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Entendi as consequências e quero emitir sem o código municipal."),
+      el("div",{class:"row"}, ir, parar), msg);
   }
   $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
 
@@ -1120,15 +1413,39 @@ a{color:var(--accent)}
     finally { el0.classList.remove("buscando"); }
   }
   function alertaCampo(campo, msg){ const h = $(campo).parentElement.querySelector(".hint"); if(h){ h.dataset.orig = h.dataset.orig || h.textContent; h.textContent = msg || h.dataset.orig; } }
-  $("s-doc").addEventListener("blur", () => viaCnpj("s-doc", r => ({ "s-nome": r.razao, "s-email": r.email, "s-fone": r.fone, "s-cep": r.cep, "s-log": r.logradouro, "s-num": r.numero, "s-comp": r.complemento, "s-bairro": r.bairro, "s-cmun": r.cMun })));
+  // Tomador na emissão. Os campos pertencem a um documento (docDosCampos): trocou o CPF/CNPJ, os dados do cliente anterior
+  // saem antes de qualquer preenchimento (nunca se misturam dois clientes). Tomador cadastrado vem do cadastro; senão, da
+  // consulta pública, que só preenche campo vazio e mostra o que difere.
+  const S_TOMA = { nome:"s-nome", email:"s-email", fone:"s-fone", cep:"s-cep", logradouro:"s-log", numero:"s-num", complemento:"s-comp", bairro:"s-bairro", cMun:"s-cmun" };
+  const NOME_TOMA = { nome:"Nome ou razão social", email:"E-mail", fone:"Telefone", cep:"CEP", logradouro:"Logradouro", numero:"Número", complemento:"Complemento", bairro:"Bairro", cMun:"Código IBGE" };
+  let docDosCampos = "";
+  function limparTomadorEmissao(){ Object.values(S_TOMA).forEach(i => $(i).value = ""); $("s-toma-dif").replaceChildren(); $("s-toma-dif").hidden = true; }
+  function tomadorNaEmissao(t){ limparTomadorEmissao(); $("s-doc").value = t.doc; for(const [k,i] of Object.entries(S_TOMA)) $(i).value = t[k] || ""; docDosCampos = t.doc; }
+  $("s-doc").addEventListener("blur", async () => {
+    const c = udoc($("s-doc").value);
+    if(c && docDosCampos && c !== docDosCampos){ limparTomadorEmissao(); $("s-tomador").value = ""; }
+    if(c === docDosCampos) { if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return; }
+    const t = tomadores.find(x => x.doc === c);
+    if(t && c !== docDosCampos){ tomadorNaEmissao(t); $("s-tomador").value = t.doc; return; }
+    docDosCampos = c;
+    if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;
+    $("s-doc").classList.add("buscando");
+    try { const r = await api("/api/cnpj/"+c);
+      aplicarConsulta({ vindo: { nome:r.razao, email:r.email, fone:r.fone, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, cMun:r.cMun },
+        input: k => $(S_TOMA[k]), nomes: NOME_TOMA, caixa: "s-toma-dif", titulo: "A consulta pública do CNPJ trouxe valores diferentes dos preenchidos" });
+      if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo("s-doc", "Situação na Receita: "+r.situacao); else alertaCampo("s-doc", ""); }
+    catch(e){ alertaCampo("s-doc", e.message); }
+    finally { $("s-doc").classList.remove("buscando"); }
+  });
   $("n-doc").addEventListener("blur", () => viaCnpj("n-doc", r => ({ "n-nome": r.razao, "n-ie": r.ie, "n-email": r.email, "n-cep": r.cep, "n-log": r.logradouro, "n-num": r.numero, "n-comp": r.complemento, "n-bairro": r.bairro, "n-mun": r.municipio, "n-uf": r.uf, "n-cmun": r.cMun })));
-  $("e-cnpj").addEventListener("blur", () => viaCnpj("e-cnpj", r => ({ "e-razao": r.razao, "e-fantasia": r.fantasia, "e-ie": r.ie, "e-cep": r.cep, "e-logradouro": r.logradouro, "e-numero": r.numero, "e-complemento": r.complemento, "e-bairro": r.bairro, "e-fone": r.fone, "e-email": r.email })));
+  $("e-cnpj").addEventListener("blur", cnpjEmpresa);
 
   // ---------- NFS-e ----------
   $("s-cep").onblur = async () => {
     if(dig($("s-cep").value).length!==8) return;
     try { const r = await api("/api/cep/"+dig($("s-cep").value));
-      if(r.logradouro) $("s-log").value=r.logradouro; if(r.bairro) $("s-bairro").value=r.bairro; $("s-cmun").value=r.cMun||""; }
+      aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $(S_TOMA[k]), nomes: NOME_TOMA, caixa: "s-toma-dif",
+        titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos (confira o código IBGE: ele define o município da nota)" }); }
     catch(e){ $("s-cmun").placeholder = e.message; }
   };
   // ---------- substituição de NFS-e ----------
@@ -1136,6 +1453,7 @@ a{color:var(--accent)}
   let substituindo = null;
   const MOTIVOS_SUBST = { "01":"Desenquadramento do Simples Nacional", "02":"Enquadramento no Simples Nacional", "03":"Inclusão retroativa de imunidade/isenção", "04":"Exclusão retroativa de imunidade/isenção", "05":"Rejeição pelo tomador ou intermediário responsável pelo recolhimento", "99":"Outros" };
   async function iniciarSubst(r){
+    pararCopia();
     let reg; try { reg = (await api("/api/notas")).find(n => n.chave === r.chave); } catch {}
     const d = reg && reg.dados;
     if(d){
@@ -1143,8 +1461,9 @@ a{color:var(--accent)}
       const m = { "s-doc":t.doc, "s-nome":t.nome, "s-email":t.email, "s-fone":t.fone, "s-cep":t.cep, "s-log":t.logradouro, "s-num":t.numero, "s-comp":t.complemento, "s-bairro":t.bairro, "s-cmun":t.cMun,
         "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };
       for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";
+      docDosCampos = udoc(t.doc || "");
       if(d.retencao) $("s-ret").value = String(d.retencao);
-      mostrarPrev("s");
+      mostrarPrev("s"); agendarPreviaRtc();
     }
     substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };
     if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);
@@ -1166,7 +1485,7 @@ a{color:var(--accent)}
         bairro: $("s-bairro").value.trim(), cMun: dig($("s-cmun").value) },
       descricao: $("s-desc").value.trim(), valor: money($("s-valor").value), cTribNac: dig($("s-ctn").value),
       aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),
-      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim() };
+      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim(), ...(copiandoDe ? copiaExtra : {}) };
   }
   $("s-go").onclick = () => {
     const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
@@ -1178,13 +1497,13 @@ a{color:var(--accent)}
       substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };
     }
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [...(copiandoDe && !substituir ? [["Cópia da", `NFS-e nº ${copiandoDe.numero} (nota nova, número próprio)`]] : []),["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); carregar(); }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}) }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
       catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
@@ -1192,7 +1511,7 @@ a{color:var(--accent)}
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
-  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };
+  $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); agendarPreviaRtc(); };
 
   // ---------- painel ----------
   const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
@@ -1227,9 +1546,9 @@ a{color:var(--accent)}
     $("s-tomador").replaceChildren(el("option",{value:""},"Digitar um novo"), ...tomadores.map(t => el("option",{value:t.doc}, `${t.nome || "(sem nome)"} · ${fmtCnpj(t.doc)}`)));
   }
   $("s-tomador").onchange = () => {
-    const t = tomadores.find(x => x.doc === $("s-tomador").value); if(!t) return;
-    const m = { "s-doc": t.doc, "s-nome": t.nome, "s-email": t.email, "s-fone": t.fone, "s-cep": t.cep, "s-log": t.logradouro, "s-num": t.numero, "s-comp": t.complemento, "s-bairro": t.bairro, "s-cmun": t.cMun };
-    for(const [k,v] of Object.entries(m)) $(k).value = v || "";
+    const t = tomadores.find(x => x.doc === $("s-tomador").value);
+    if(!t){ $("s-doc").value = ""; limparTomadorEmissao(); docDosCampos = ""; return; }
+    tomadorNaEmissao(t);
   };
   async function renderClientes(){
     let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }
@@ -1238,10 +1557,63 @@ a{color:var(--accent)}
       el("td",{}, (x.aberto ? "aberto" : x.certificado ? "fechado" : "não enviado") + (x.nfseProcurador ? " · NFS-e por procuração" : "")), el("td",{}, x.emiteTodoMes ? "sim" : "não"),
       el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));
     await carregarTomadores();
-    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),
-      el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :
-      [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));
+    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{"data-doc":t.doc}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),
+      el("td",{}, (t.sugestoes||[]).length ? el("span",{class:"hint","data-sugestoes":String(t.sugestoes.length)}, `${t.sugestoes.length} ${t.sugestoes.length>1?"dados":"dado"} para conferir`) : ""),
+      el("td",{}, el("button",{type:"button",class:"btn small","data-abrir":t.doc,onclick:()=>abrirTomador(t.doc)},"Abrir"), " ",
+        el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :
+      [el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));
+    if(tomAberto && !$("k-tom-det").hidden) abrirTomador(tomAberto, true);
   }
+  // Ficha do tomador: origem e data de cada campo, sugestões (de NFS-e autorizadas) e consulta pública que só preenche o vazio.
+  const T_CAMPOS = ["nome","email","fone","cep","logradouro","numero","complemento","bairro","cMun"];
+  let tomAberto = null, tomCarregado = {}, tomOrigensTela = {};
+  function textoOrigemTomador(o){
+    if(!o) return "";
+    if(o.legado) return "Cadastro antigo, sem origem registrada";
+    const nota = o.nota ? `NFS-e ${o.nota.nNFSe ? "nº "+o.nota.nNFSe : ""}${o.nota.tpAmb===2?" (teste)":""} de ${dataBr(o.em)}` : "";
+    const aceito = o.aceitoEm ? `, aceito em ${dataBr(o.aceitoEm)}` : "";
+    if(o.origem==="nota") return nota + aceito;
+    if(o.origem==="importacao") return `${o.fonte ? o.fonte[0].toUpperCase()+o.fonte.slice(1) : "Consulta pública"} em ${dataBr(o.em)}` + aceito;
+    return `Digitado${o.por ? " por "+o.por.split(" em ")[0] : ""}${o.em ? " em "+dataBr(o.em) : ""}`;
+  }
+  function abrirTomador(doc, manterTela){
+    const t = tomadores.find(x => x.doc === doc); if(!t) { $("k-tom-det").hidden = true; tomAberto = null; return; }
+    tomAberto = doc; $("k-tom-det").hidden = false; $("t-msg").textContent = "";
+    if(!manterTela){ $("t-consulta-dif").hidden = true; $("t-consulta-dif").replaceChildren(); }
+    $("t-doc").value = fmtCnpj(t.doc);
+    T_CAMPOS.forEach(k => $("t-"+k).value = t[k] || "");
+    tomCarregado = {}; T_CAMPOS.forEach(k => tomCarregado[k] = $("t-"+k).value); tomOrigensTela = {};
+    T_CAMPOS.forEach(k => { const lab = $("t-"+k).closest("label"); let sp = lab.querySelector(".origem"); if(!sp){ sp = el("span",{class:"origem"}); lab.appendChild(sp); }
+      const o = t[k] ? ((t.origens||{})[k] || { legado:true }) : null; sp.textContent = o ? "Origem: " + textoOrigemTomador(o) : ""; });
+    const l = t.sugestoes || [], box = $("t-sugestoes");
+    box.hidden = !l.length; box.className = "sugestoes";
+    box.replaceChildren(el("b",{}, "Dados de NFS-e autorizadas para conferir"),
+      el("span",{class:"hint"}, "Vieram de notas emitidas para este tomador e diferem do cadastro. Nada foi trocado: escolha campo a campo."),
+      ...l.map(s => { const msg = el("span",{class:"hint"});
+        const enviar = async (acao) => { try { tomadores = await api("/api/tomadores/sugestao", { acao, doc: t.doc, campo:s.campo, valor:s.valor, empresa: estado.ativa }); renderClientes(); } catch(e){ msg.textContent = e.message; } };
+        return el("div",{class:"linha","data-sugestao":s.campo},
+          el("span",{}, `${NOME_TOMA[s.campo]}: `, el("b",{}, s.valor), ` (hoje: ${s.atual})`),
+          el("span",{class:"hint"}, `NFS-e ${s.nota?.nNFSe ? "nº "+s.nota.nNFSe : ""}${s.nota?.tpAmb===2?" do ambiente de teste":""} de ${dataBr(s.em)}`),
+          el("button",{type:"button",class:"btn","data-acao":"aceitar",onclick:()=>enviar("aceitar")}, "Usar este"),
+          el("button",{type:"button",class:"btn","data-acao":"recusar",onclick:()=>enviar("recusar")}, "Manter o atual"), msg); }));
+  }
+  T_CAMPOS.forEach(k => $("t-"+k).addEventListener("input", () => { delete tomOrigensTela[k]; }));
+  $("t-fechar").onclick = () => { $("k-tom-det").hidden = true; tomAberto = null; };
+  $("t-save").onclick = async () => {
+    const tomador = { doc: tomAberto }; T_CAMPOS.forEach(k => tomador[k] = $("t-"+k).value.trim());
+    try { await api("/api/tomadores/salvar", { tomador, carregado: tomCarregado, origensTela: tomOrigensTela, empresa: estado.ativa }); $("t-consulta-dif").hidden = true; await renderClientes(); $("t-msg").textContent = "Salvo."; }
+    catch(e){ $("t-msg").textContent = e.message; }
+  };
+  $("t-consultar").onclick = async () => {
+    if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(tomAberto||"")) { $("t-msg").textContent = "A consulta pública é só para CNPJ."; return; }
+    try { const r = await api("/api/cnpj/"+tomAberto);
+      aplicarConsulta({ vindo: { nome:r.razao, email:r.email, fone:r.fone, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, cMun:r.cMun },
+        input: k => $("t-"+k), nomes: NOME_TOMA, fonte: "consulta pública do CNPJ", origens: tomOrigensTela, caixa: "t-consulta-dif", titulo: "A consulta pública do CNPJ trouxe valores diferentes do cadastro" });
+      $("t-msg").textContent = "Consulta feita. Confira e clique em Salvar tomador."; }
+    catch(e){ $("t-msg").textContent = e.message; }
+  };
+  $("t-cep").onblur = async () => { if(dig($("t-cep").value).length!==8 || dig($("t-cep").value)===dig(tomCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("t-cep").value));
+    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $("t-"+k), nomes: NOME_TOMA, fonte: "consulta do CEP", origens: tomOrigensTela, caixa: "t-consulta-dif", titulo: "A consulta do CEP trouxe valores diferentes do cadastro" }); } catch {} };
 
   // ---------- relatórios ----------
   ["r-emp","r-comp","r-amb","r-sit"].forEach(i => $(i).onchange = renderRel);
@@ -1265,7 +1637,9 @@ a{color:var(--accent)}
   }
   function mostrarBackup(r){
     if(!r){ $("b-msg").textContent = "Nenhum backup feito ainda."; return; }
-    $("b-msg").textContent = `Último backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.");
+    $("b-msg").textContent = `Último backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.")
+      + (r.preservados ? ` ${r.preservados} versões anteriores guardadas no backup com o final ".anterior-".` : "")
+      + (r.totalRecusados ? ` ATENÇÃO: ${r.totalRecusados} arquivo(s) NÃO copiados porque estão diferentes do registro original (a cópia boa do backup foi mantida): ${r.recusados.join("; ")}` : "");
   }
   $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };
   $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup…"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };
@@ -1375,9 +1749,16 @@ a{color:var(--accent)}
       const cp = botaoConsultaPublica(r); if(cp) acoes.append(cp);
       if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));
       if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));
+      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small","data-conferir-ibscbs":r.chave,onclick:()=>conferirIbsCbsNota(r)},"Conferir IBS/CBS"));
       if(r.empresa === estado.ativa){
         acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));
         if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));
+        if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small","data-copiar":r.chave,onclick:()=>iniciarCopia(r)},"Copiar"));
+        if(r.tipo==="nfse" && r.status==="rejeitada" && r.confirmacao) acoes.append(el("button",{type:"button",class:"btn small","data-ver-pedido":r.confirmacao.id,onclick:async ()=>{
+          const box = $("h-cancel");
+          try { const n = await api("/api/nfse/confirmacao?id=" + encodeURIComponent(r.confirmacao.id)); mostrarEm(box, n); box.scrollIntoView({ block:"start" }); }
+          catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); }
+        }},"Envio sem código municipal"));
         if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>avisoCancel(r)},"Cancelar"));
       } else {
         acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));
@@ -1387,7 +1768,7 @@ a{color:var(--accent)}
         el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),
         el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " · " : "") + "por " + r.empresaNome)),
         el("td",{class:"val"}, brl(r.total)),
-        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
+        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "número já usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"Última validação: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.avisoEnvio ? el("div",{class:"hint aviso"}, r.avisoEnvio) : null, r.confirmacao && r.confirmacao.estado==="cancelada" ? el("div",{class:"hint"}, "Emissão interrompida pelo usuário após a recusa do código municipal.") : r.confirmacao && r.confirmacao.estado==="pendente" ? el("div",{class:"hint aviso"}, "Aguardando sua decisão sobre o envio sem o código municipal.") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),
         el("td",{}, acoes)));
     }
   }
@@ -1489,6 +1870,79 @@ a{color:var(--accent)}
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não cancelar"))));
   }
 
+  // ---------- cópia personalizada de NFS-e ----------
+  // A pessoa escolhe os grupos de campos. A escolha fica lembrada neste computador. Competência e classificação IBS/CBS
+  // nunca são copiadas; o tomador vem do cadastro atual. O servidor monta a cópia (/api/nfse/copiar) sem tocar na original.
+  const CHAVE_GRUPOS = "emiteja:copia:grupos";
+  function gruposSalvos(){ const todos = (estado?.copia?.grupos||[]).map(g => g.id); try { const v = JSON.parse(localStorage.getItem(CHAVE_GRUPOS)); if(Array.isArray(v)) return v.filter(x => todos.includes(x)); } catch {} return todos; }
+  function escolhaGrupos(onchange){
+    const marcados = new Set(gruposSalvos());
+    const resumo = el("span",{class:"hint","data-resumo-copia":""});
+    const caixas = (estado?.copia?.grupos||[]).map(g => { const c = el("input",{type:"checkbox","data-grupo":g.id}); c.checked = marcados.has(g.id);
+      c.onchange = () => { atual(); try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(ler())); } catch {} if(onchange) onchange(); }; return el("label",{class:"marcar"}, c, g.nome); });
+    const ler = () => caixas.map(l => l.querySelector("input")).filter(c => c.checked).map(c => c.dataset.grupo);
+    const atual = () => { const g = ler(), nomes = (estado?.copia?.grupos||[]).filter(x => g.includes(x.id)).map(x => x.nome);
+      resumo.textContent = "Será copiado: " + (nomes.length ? nomes.join(", ") : "nada") + ". Nunca copiado: " + (estado?.copia?.nunca||[]).join("; ") + "."; };
+    atual();
+    const box = el("div",{class:"sugestoes","data-escolha-copia":""}, el("b",{}, "Escolher o que copiar (NFS-e)"), el("div",{class:"row",style:"flex-wrap:wrap;gap:6px 18px"}, ...caixas), resumo);
+    return { box, ler };
+  }
+  let escolhaLote = null;
+  function montarEscolhaLote(){ if(escolhaLote || !estado?.copia) return; escolhaLote = escolhaGrupos(() => refazer()); $("l-grupos").replaceChildren(escolhaLote.box); }
+
+  // Cópia de uma NFS-e do histórico para a emissão avulsa.
+  let copiandoDe = null, copiaExtra = {};
+  function pararCopia(){ copiandoDe = null; copiaExtra = {}; $("s-copia").replaceChildren(); }
+  function iniciarCopia(r){
+    const esc = escolhaGrupos();
+    const comp = el("input",{type:"date",id:"h-copia-comp"});
+    const msg = el("div",{});
+    const go = el("button",{type:"button",class:"btn primary","data-preencher-copia":""}, "Preencher a emissão");
+    go.onclick = async () => {
+      if(!comp.value){ msg.replaceChildren(el("div",{class:"result err"}, "Informe a competência da nova nota (a da nova operação).")); comp.focus(); return; }
+      try {
+        const res = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: esc.ler(), competencia: comp.value, itens: [{ chave: r.chave }] });
+        const c = res.itens[0]; if(c.erro) throw new Error(c.erro);
+        preencherCopia(r, c); $("h-cancel").replaceChildren();
+      } catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    };
+    $("h-cancel").replaceChildren(el("div",{class:"confirm","data-copia":r.chave},
+      el("strong",{}, `Copiar a NFS-e nº ${r.nNFSe || r.numero} de ${r.cliente || "—"} para uma nota nova`),
+      el("span",{class:"hint"}, "A nota original e os XMLs dela não mudam. A nova nota terá número próprio e histórico próprio."),
+      esc.box, el("label",{}, el("b",{}, "Competência da nova nota"), comp), msg,
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"Não copiar"))));
+    $("h-cancel").scrollIntoView({ block:"start" });
+  }
+  function preencherCopia(r, c){
+    pararSubst(); pararCopia();
+    const d = c.dados, emp = estado.empresa || {}, tem = (g) => c.copiado.includes((estado.copia.grupos.find(x => x.id===g)||{}).nome);
+    // o que não foi escolhido fica vazio ou no padrão atual da empresa: nada da nota antiga entra sem ter sido marcado
+    $("s-tomador").value = ""; docDosCampos = ""; limparTomadorEmissao(); $("s-doc").value = "";
+    if(d.toma){ $("s-doc").value = d.toma.doc || ""; for(const [k,i] of Object.entries(S_TOMA)) $(i).value = d.toma[k] || ""; docDosCampos = d.toma.doc || "";
+      if(tomadores.some(t => t.doc === d.toma.doc)) $("s-tomador").value = d.toma.doc; }
+    $("s-desc").value = d.descricao || ""; $("s-valor").value = d.valor!=null ? String(d.valor).replace(".",",") : ""; $("s-obs").value = d.observacoes || "";
+    $("s-ret").value = String(tem("iss") && d.retencao ? d.retencao : 1);
+    $("s-aliq").value = tem("iss") && d.aliquota!=null ? String(d.aliquota).replace(".",",") : (emp.aliqIss || "");
+    $("s-ctn").value = tem("codigos") && d.cTribNac ? d.cTribNac : (emp.cTribNac || "");
+    $("s-comp-data").value = d.competencia;
+    copiaExtra = {}; for(const k of ["cTribMun","cNBS","cLocPrestacao"]) if(d[k]) copiaExtra[k] = d[k];
+    copiandoDe = { chave: r.chave, numero: r.nNFSe || r.numero, confirmarNovaCopia: false };
+    const ja = (c.jaCopiada || []).filter(x => x.tpAmb === tpAmb);
+    const chkNova = el("input",{type:"checkbox","data-confirmar-nova-copia":""}); chkNova.onchange = () => { copiandoDe.confirmarNovaCopia = chkNova.checked; };
+    const extras = Object.entries(copiaExtra).map(([k,v]) => ({cTribMun:"código municipal",cNBS:"NBS",cLocPrestacao:"local da prestação"})[k] + " " + v);
+    $("s-copia").replaceChildren(el("div",{class:"confirm","data-copia-ativa":r.chave},
+      el("strong",{}, `Cópia da NFS-e nº ${copiandoDe.numero}: nota nova, com número próprio`),
+      el("span",{}, "Copiado: " + (c.copiado.length ? c.copiado.join(", ") : "nada") + "."),
+      el("span",{class:"hint"}, "Não copiado: " + [...c.naoCopiado, ...c.nuncaCopiado].join("; ") + "."),
+      extras.length ? el("span",{class:"hint"}, "Também vão na nota: " + extras.join(", ") + ".") : null,
+      ...c.avisos.map(a => el("span",{class:"hint",style:"color:var(--warn)","data-aviso-copia":""}, a)),
+      ja.length ? el("span",{class:"hint",style:"color:var(--bad, #b00020)"}, "Esta nota já foi emitida de novo neste ambiente: " + ja.map(x => x.numero).join(", ") + ".") : null,
+      ja.length ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chkNova, "Quero emitir outra cópia desta nota.") : null,
+      el("div",{class:"row"}, el("button",{type:"button",class:"btn small",onclick:()=>{ pararCopia(); $("s-clear").click(); }},"Desfazer cópia"))));
+    document.querySelector('nav.menu button[data-p="p-nfse"]').click();
+    mostrarPrev("s"); agendarPreviaRtc();
+  }
+
   // ---------- lote do mês ----------
   const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
@@ -1517,18 +1971,42 @@ a{color:var(--accent)}
     const r = ym + "-" + String(Math.min(Number(data.slice(8,10)) || 1, fim)).padStart(2,"0"), hoje = hojeLocal();
     return r > hoje ? hoje : r;
   }
-  function prepararItem(o){
+  // NF-e: como antes (copia cliente, produtos e valores). NFS-e: o servidor monta só o que foi escolhido.
+  function prepararNfe(o){
     const d = JSON.parse(JSON.stringify(o.dados || {}));
-    // Quantos meses entre a nota copiada e hoje: a competência e o texto andam o mesmo tanto.
     const passo = o.dhEmi ? Math.max(0, nMes(hojeLocal().slice(0,7)) - nMes(o.dhEmi.slice(0,7))) : 0;
-    if(o.tipo==="nfse") d.competencia = $("l-comp").value || (d.competencia ? avancar(d.competencia, passo) : undefined);
     if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, passo); d.observacoes = trocaMes(d.observacoes, passo); }
     const jaAqui = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
     return { o, d, sel: !o.erro && !jaAqui.length, res: null };
   }
-  function carregarLote(lista, origem){
+  async function prepararLote(lista){
+    const comp = $("l-comp").value, nfse = lista.filter(o => !o.erro && o.tipo==="nfse");
+    let copias = [];
+    if(comp && nfse.length){
+      montarEscolhaLote();
+      const r = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: escolhaLote ? escolhaLote.ler() : [], competencia: comp,
+        itens: nfse.map(o => o.deArquivo ? { dados: o.dados } : { chave: o.chave }) });
+      copias = r.itens;
+    }
+    let k = 0;
+    return lista.map(o => {
+      if(o.erro || o.tipo!=="nfse") return prepararNfe(o);
+      if(!comp) return { o, d: null, sel: false, res: null, espera: "Informe a competência das novas NFS-e (acima) para preparar a cópia." };
+      const c = copias[k++] || { erro: "Sem resposta." };
+      if(c.erro) return { o, d: null, sel: false, res: null, espera: c.erro };
+      const d = c.dados;
+      const antes = (o.dados && o.dados.competencia) || o.dhEmi || "";
+      const passo = antes ? nMes(comp.slice(0,7)) - nMes(antes.slice(0,7)) : 0;
+      if($("l-trocames").checked && passo){ if(d.descricao) d.descricao = trocaMes(d.descricao, passo); if(d.observacoes) d.observacoes = trocaMes(d.observacoes, passo); }
+      const jaAqui = (o.copias||[]).filter(c2 => c2.tpAmb===tpAmb);
+      return { o, d, copia: c, sel: !jaAqui.length, res: null };
+    });
+  }
+  async function carregarLote(lista, origem){
     const tipo = $("l-tipo").value;
-    lote = lista.filter(o => !tipo || o.tipo===tipo || o.erro).map(prepararItem);
+    montarEscolhaLote();
+    try { lote = await prepararLote(lista.filter(o => !tipo || o.tipo===tipo || o.erro)); }
+    catch(e){ $("l-msg").textContent = e.message; return; }
     const ok = lote.filter(i => !i.o.erro).length;
     $("l-msg").textContent = ok ? `${ok} nota(s) ${origem}.` : `Nenhuma nota ${origem}.`;
     renderLote();
@@ -1536,7 +2014,7 @@ a{color:var(--accent)}
   $("l-buscar").onclick = async () => {
     if(loteRodando) return;
     $("l-msg").textContent = "Buscando…";
-    try { carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }
+    try { await carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }
     catch(e){ $("l-msg").textContent = e.message; }
   };
   $("l-xml").onchange = async () => {
@@ -1545,10 +2023,17 @@ a{color:var(--accent)}
     $("l-msg").textContent = "Lendo os arquivos…";
     const b64 = async (f) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for(let i=0;i<u.length;i+=32768) s += String.fromCharCode.apply(null, u.subarray(i, i+32768)); return btoa(s); };
     try { const arquivos = await Promise.all(fs_.map(async f => /\.pdf$/i.test(f.name) || f.type==="application/pdf" ? { nome: f.name, pdfBase64: await b64(f) } : { nome: f.name, xml: await f.text() }));
-      carregarLote(await api("/api/lote/importar", { arquivos }), "lidas dos arquivos"); }
+      await carregarLote((await api("/api/lote/importar", { arquivos })).map(o => ({ ...o, deArquivo: true })), "lidas dos arquivos"); }
     catch(e){ $("l-msg").textContent = e.message; }
   };
-  const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };
+  // Mudou competência, grupos ou o mês no texto: prepara de novo as que ainda não foram emitidas (a marcação fica).
+  async function refazer(){
+    if(loteRodando || !lote.length) return;
+    const pend = lote.filter(i => !i.res), feitos = lote.filter(i => i.res);
+    try { const novos = await prepararLote(pend.map(i => i.o)); novos.forEach((n, k) => { if(n.d && pend[k].d && !pend[k].sel) n.sel = false; }); lote = [...feitos, ...novos]; }
+    catch(e){ $("l-msg").textContent = e.message; return; }
+    renderLote();
+  }
   $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;
   const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);
   // Botão que passa o texto inteiro (inclusive o já digitado) para MAIÚSCULAS.
@@ -1569,7 +2054,7 @@ a{color:var(--accent)}
   // Bloco com o resto dos dados da nota, tudo editável. Abre sozinho quando a nota veio de PDF ou tem aviso.
   function maisCampos(o, titulo, ...campos){
     const det = el("details",{class:"wide"}, el("summary",{style:"cursor:pointer;font-weight:600;color:var(--accent)"}, "Editar " + titulo.toLowerCase()), el("div",{class:"grid", style:"margin-top:10px"}, ...campos));
-    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length)) det.open = true;
+    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length) || o.abrirDetalhes) det.open = true;
     return det;
   }
   function renderLote(){
@@ -1578,14 +2063,24 @@ a{color:var(--accent)}
       const o = i.o, card = el("div",{class:"item lote-item"+(i.sel || i.res ? "" : " off")});
       if(o.erro){ card.append(el("div",{class:"lote-topo"}, el("strong",{}, o.arquivo || o.numero || "Nota"), el("span",{class:"pill rejeitada"},"não dá para copiar")), el("span",{class:"hint"}, o.erro)); box.append(card); continue; }
       const chk = el("input",{type:"checkbox"}); chk.checked = i.sel; chk.disabled = !!i.res || loteRodando;
-      chk.onchange = () => { i.sel = chk.checked; card.classList.toggle("off", !i.sel); rodapeLote(); };
+      // Nota que já tem cópia neste ambiente: vem desmarcada; se a pessoa marcar, fica explícito que sai outra cópia.
+      const jaCopiada = (o.copias||[]).some(c => c.tpAmb===tpAmb);
+      const alertaNova = el("span",{class:"hint", style:"color:var(--bad, #b00020)","data-nova-copia":""});
+      const mostrarAlerta = () => { alertaNova.textContent = jaCopiada && i.sel ? "Atenção: você marcou uma nota que já foi emitida de novo. Ela será emitida outra vez." : ""; };
+      chk.onchange = () => { i.sel = chk.checked; i.novaCopia = jaCopiada && chk.checked; mostrarAlerta(); card.classList.toggle("off", !i.sel); rodapeLote(); };
+      mostrarAlerta();
       const copias = (o.copias||[]).filter(c => c.tpAmb===tpAmb);
       card.append(el("div",{class:"lote-topo"},
         el("label",{class:"marcar"}, chk, `${o.tipo==="nfse" ? "NFS-e" : "NF-e"} · ${o.cliente || "Cliente não identificado"}`),
         el("span",{class:"hint"}, `copiada da ${o.numero}${o.dhEmi ? " de " + o.dhEmi.slice(8,10)+"/"+o.dhEmi.slice(5,7)+"/"+o.dhEmi.slice(0,4) : ""}`),
         o.tpAmb ? el("span",{class:"pill "+(o.tpAmb===1?"p":"h")}, o.tpAmb===1?"real":"teste") : null));
-      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "Já emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."));
+      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "Já emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."), alertaNova);
       if(o.aviso) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, o.aviso));
+      if(o.tipo==="nfse" && !i.d){ chk.disabled = true; card.classList.add("off"); card.append(el("span",{class:"hint","data-espera":""}, i.espera || "")); box.append(card); continue; }
+      if(o.tipo==="nfse" && i.copia){
+        card.append(el("span",{class:"hint","data-copiado":""}, "Copiado: " + (i.copia.copiado.length ? i.copia.copiado.join(", ") : "nada") + ". Competência e classificação IBS/CBS: da nova operação e da empresa."));
+        i.copia.avisos.forEach(a => card.append(el("span",{class:"hint", style:"color:var(--warn)","data-aviso-copia":""}, a)));
+      }
       const g = el("div",{class:"grid"});
       if(o.tipo==="nfse"){
         const ret = el("select",{}, el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);
@@ -1593,11 +2088,11 @@ a{color:var(--accent)}
         g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),
           campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),
           el("label",{}, el("b",{},"ISS"), ret),
-          (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };
-            return el("label",{}, el("b",{},"Competência"), c); })(),
+          // competência: a escolhida para o lote, igual para todas (não se edita nota a nota)
+          el("label",{}, el("b",{},"Competência"), el("span",{"data-competencia-item":i.d.competencia}, i.d.competencia.split("-").reverse().join("/") + " (a do lote)")),
           campo("Informações complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));
         const t = i.d.toma = i.d.toma || {};
-        g.append(maisCampos(o, "Cliente, endereço e códigos do serviço",
+        g.append(maisCampos({ ...o, abrirDetalhes: i.copia && (i.copia.tomadorForaDoCadastro || !i.d.toma.doc || (i.copia.camposVazios||[]).length) }, "Cliente, endereço e códigos do serviço",
           campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou razão social", t.nome, v => t.nome = v, { cls:"wide" }),
           campo("E-mail", t.email, v => t.email = v), campo("Telefone", t.fone, v => t.fone = v),
           campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),
@@ -1631,7 +2126,7 @@ a{color:var(--accent)}
   function dadosLote(i){
     const d = JSON.parse(JSON.stringify(i.d));
     const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });
-    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; d.retencao = Number(d.retencao || 1); limpa(d.toma);
+    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = $("l-comp").value; delete d.ibsCbs; d.retencao = Number(d.retencao || 1); limpa(d.toma);
       d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }
     else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }
     return d;
@@ -1639,7 +2134,7 @@ a{color:var(--accent)}
   function rodapeLote(){
     const box = $("l-rodape"); box.replaceChildren();
     if(!lote.length) return;
-    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro);
+    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro && i.d);
     const total = sel.reduce((t,i) => t + (totalItem(i)||0), 0);
     const prod = tpAmb===1;
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, sel.length ? `Revisar e emitir ${sel.length} nota(s)` : "Nenhuma nota marcada");
@@ -1659,6 +2154,9 @@ a{color:var(--accent)}
     box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));
   }
   async function emitirLote(sel, prod){
+    // Todas as NFS-e com exatamente a competência escolhida agora; se mudou depois de preparar, prepara de novo antes.
+    const comp = $("l-comp").value;
+    if(sel.some(i => i.o.tipo==="nfse" && (!comp || i.d.competencia !== comp))){ $("l-msg").textContent = "A competência mudou ou está vazia. Confira a competência acima e revise as notas de novo."; await refazer(); return; }
     loteRodando = true; renderLote();
     const info = el("div",{class:"result wait"}, "Emitindo uma nota de cada vez. Não feche o EmiteJá."); $("l-rodape").replaceChildren(info);
     let feitas = 0, erros = 0, parou = "";
@@ -1666,7 +2164,7 @@ a{color:var(--accent)}
       i.ultimo = null; i.erroEnvio = null;
       i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando…"));
       try {
-        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave });
+        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}) });
         mostrarEm(i.st, r); i.ultimo = r;
         if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;
         if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situação incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }
@@ -1676,7 +2174,7 @@ a{color:var(--accent)}
       }
     }
     loteRodando = false; carregar();
-    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro).length;
+    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro && i.d).length;
     renderLote();
     $("l-rodape").prepend(el("div",{class:"result "+(erros||parou ? "err" : "ok")},
       el("strong",{}, `${feitas} nota(s) emitida(s)` + (erros ? `, ${erros} com problema` : "") + "."),

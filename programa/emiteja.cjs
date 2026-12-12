@@ -1360,11 +1360,11 @@ var require_util = __commonJS({
       }
       var b2 = util.createBuffer();
       for (var i2 = 0; i2 < ip.length; ++i2) {
-        var num4 = parseInt(ip[i2], 10);
-        if (isNaN(num4)) {
+        var num5 = parseInt(ip[i2], 10);
+        if (isNaN(num5)) {
           return null;
         }
-        b2.putByte(num4);
+        b2.putByte(num5);
       }
       return b2.getBytes();
     };
@@ -1526,8 +1526,8 @@ var require_util = __commonJS({
             if (n3 === i2) {
               continue;
             }
-            var r22 = results[i2];
-            if (r1.st > r22.st && r1.st < r22.et || r22.st > r1.st && r22.st < r1.et) {
+            var r23 = results[i2];
+            if (r1.st > r23.st && r1.st < r23.et || r23.st > r1.st && r23.st < r1.et) {
               overlap.push(i2);
             }
           }
@@ -2171,10 +2171,10 @@ var require_cipherModes = __commonJS({
       this.tag = forge2.util.createBuffer();
       var lengths = this._aDataLength.concat(from64To32(this._cipherLength * 8));
       this._s = this.ghash(this._hashSubkey, this._s, lengths);
-      var tag6 = [];
-      this.cipher.encrypt(this._j0, tag6);
+      var tag7 = [];
+      this.cipher.encrypt(this._j0, tag7);
       for (var i2 = 0; i2 < this._ints; ++i2) {
-        this.tag.putInt32(this._s[i2] ^ tag6[i2]);
+        this.tag.putInt32(this._s[i2] ^ tag7[i2]);
       }
       this.tag.truncate(this.tag.length() % (this._tagLength / 8));
       if (options.decrypt && this.tag.bytes() !== this._tag) {
@@ -2301,8 +2301,8 @@ var require_cipherModes = __commonJS({
     function inc32(block) {
       block[block.length - 1] = block[block.length - 1] + 1 & 4294967295;
     }
-    function from64To32(num4) {
-      return [num4 / 4294967296 | 0, num4 & 4294967295];
+    function from64To32(num5) {
+      return [num5 / 4294967296 | 0, num5 & 4294967295];
     }
   }
 });
@@ -4291,36 +4291,36 @@ var require_pbkdf2 = __commonJS({
     require_md();
     require_util();
     var pkcs5 = forge2.pkcs5 = forge2.pkcs5 || {};
-    var crypto7;
+    var crypto8;
     if (forge2.util.isNodejs && !forge2.options.usePureJavaScript) {
-      crypto7 = require("crypto");
+      crypto8 = require("crypto");
     }
     module2.exports = forge2.pbkdf2 = pkcs5.pbkdf2 = function(p2, s2, c2, dkLen, md, callback) {
       if (typeof md === "function") {
         callback = md;
         md = null;
       }
-      if (forge2.util.isNodejs && !forge2.options.usePureJavaScript && crypto7.pbkdf2 && (md === null || typeof md !== "object") && (crypto7.pbkdf2Sync.length > 4 || (!md || md === "sha1"))) {
+      if (forge2.util.isNodejs && !forge2.options.usePureJavaScript && crypto8.pbkdf2 && (md === null || typeof md !== "object") && (crypto8.pbkdf2Sync.length > 4 || (!md || md === "sha1"))) {
         if (typeof md !== "string") {
           md = "sha1";
         }
         p2 = Buffer.from(p2, "binary");
         s2 = Buffer.from(s2, "binary");
         if (!callback) {
-          if (crypto7.pbkdf2Sync.length === 4) {
-            return crypto7.pbkdf2Sync(p2, s2, c2, dkLen).toString("binary");
+          if (crypto8.pbkdf2Sync.length === 4) {
+            return crypto8.pbkdf2Sync(p2, s2, c2, dkLen).toString("binary");
           }
-          return crypto7.pbkdf2Sync(p2, s2, c2, dkLen, md).toString("binary");
+          return crypto8.pbkdf2Sync(p2, s2, c2, dkLen, md).toString("binary");
         }
-        if (crypto7.pbkdf2Sync.length === 4) {
-          return crypto7.pbkdf2(p2, s2, c2, dkLen, function(err2, key) {
+        if (crypto8.pbkdf2Sync.length === 4) {
+          return crypto8.pbkdf2(p2, s2, c2, dkLen, function(err2, key) {
             if (err2) {
               return callback(err2);
             }
             callback(null, key.toString("binary"));
           });
         }
-        return crypto7.pbkdf2(p2, s2, c2, dkLen, md, function(err2, key) {
+        return crypto8.pbkdf2(p2, s2, c2, dkLen, md, function(err2, key) {
           if (err2) {
             return callback(err2);
           }
@@ -5916,15 +5916,15 @@ var require_jsbn = __commonJS({
     }
     function bnpExp(e2, z2) {
       if (e2 > 4294967295 || e2 < 1) return BigInteger.ONE;
-      var r3 = nbi(), r22 = nbi(), g2 = z2.convert(this), i2 = nbits(e2) - 1;
+      var r3 = nbi(), r23 = nbi(), g2 = z2.convert(this), i2 = nbits(e2) - 1;
       g2.copyTo(r3);
       while (--i2 >= 0) {
-        z2.sqrTo(r3, r22);
-        if ((e2 & 1 << i2) > 0) z2.mulTo(r22, g2, r3);
+        z2.sqrTo(r3, r23);
+        if ((e2 & 1 << i2) > 0) z2.mulTo(r23, g2, r3);
         else {
           var t2 = r3;
-          r3 = r22;
-          r22 = t2;
+          r3 = r23;
+          r23 = t2;
         }
       }
       return z2.revert(r3);
@@ -6389,7 +6389,7 @@ var require_jsbn = __commonJS({
           n3 += 2;
         }
       }
-      var j2 = e2.t - 1, w2, is1 = true, r22 = nbi(), t2;
+      var j2 = e2.t - 1, w2, is1 = true, r23 = nbi(), t2;
       i2 = nbits(e2.data[j2]) - 1;
       while (j2 >= 0) {
         if (i2 >= k1) w2 = e2.data[j2] >> i2 - k1 & km;
@@ -6411,23 +6411,23 @@ var require_jsbn = __commonJS({
           is1 = false;
         } else {
           while (n3 > 1) {
-            z2.sqrTo(r3, r22);
-            z2.sqrTo(r22, r3);
+            z2.sqrTo(r3, r23);
+            z2.sqrTo(r23, r3);
             n3 -= 2;
           }
-          if (n3 > 0) z2.sqrTo(r3, r22);
+          if (n3 > 0) z2.sqrTo(r3, r23);
           else {
             t2 = r3;
-            r3 = r22;
-            r22 = t2;
+            r3 = r23;
+            r23 = t2;
           }
-          z2.mulTo(r22, g2[w2], r3);
+          z2.mulTo(r23, g2[w2], r3);
         }
         while (j2 >= 0 && (e2.data[j2] & 1 << i2) == 0) {
-          z2.sqrTo(r3, r22);
+          z2.sqrTo(r3, r23);
           t2 = r3;
-          r3 = r22;
-          r22 = t2;
+          r3 = r23;
+          r23 = t2;
           if (--i2 < 0) {
             i2 = this.DB - 1;
             --j2;
@@ -7020,9 +7020,9 @@ var require_prime = __commonJS({
         return primeincFindPrimeWithoutWorkers(bits, rng, options, callback);
       }
       function primeincFindPrimeWithoutWorkers(bits, rng, options, callback) {
-        var num4 = generateRandom(bits, rng);
+        var num5 = generateRandom(bits, rng);
         var deltaIdx = 0;
-        var mrTests = getMillerRabinTests(num4.bitLength());
+        var mrTests = getMillerRabinTests(num5.bitLength());
         if ("millerRabinTests" in options) {
           mrTests = options.millerRabinTests;
         }
@@ -7030,28 +7030,28 @@ var require_prime = __commonJS({
         if ("maxBlockTime" in options) {
           maxBlockTime = options.maxBlockTime;
         }
-        _primeinc(num4, bits, rng, deltaIdx, mrTests, maxBlockTime, callback);
+        _primeinc(num5, bits, rng, deltaIdx, mrTests, maxBlockTime, callback);
       }
-      function _primeinc(num4, bits, rng, deltaIdx, mrTests, maxBlockTime, callback) {
+      function _primeinc(num5, bits, rng, deltaIdx, mrTests, maxBlockTime, callback) {
         var start = +/* @__PURE__ */ new Date();
         do {
-          if (num4.bitLength() > bits) {
-            num4 = generateRandom(bits, rng);
+          if (num5.bitLength() > bits) {
+            num5 = generateRandom(bits, rng);
           }
-          if (num4.isProbablePrime(mrTests)) {
-            return callback(null, num4);
+          if (num5.isProbablePrime(mrTests)) {
+            return callback(null, num5);
           }
-          num4.dAddOffset(GCD_30_DELTA[deltaIdx++ % 8], 0);
+          num5.dAddOffset(GCD_30_DELTA[deltaIdx++ % 8], 0);
         } while (maxBlockTime < 0 || +/* @__PURE__ */ new Date() - start < maxBlockTime);
         forge2.util.setImmediate(function() {
-          _primeinc(num4, bits, rng, deltaIdx, mrTests, maxBlockTime, callback);
+          _primeinc(num5, bits, rng, deltaIdx, mrTests, maxBlockTime, callback);
         });
       }
       function primeincFindPrimeWithWorkers(bits, rng, options, callback) {
         if (typeof Worker === "undefined") {
           return primeincFindPrimeWithoutWorkers(bits, rng, options, callback);
         }
-        var num4 = generateRandom(bits, rng);
+        var num5 = generateRandom(bits, rng);
         var numWorkers = options.workers;
         var workLoad = options.workLoad || 100;
         var range = workLoad * 30 / 8;
@@ -7090,26 +7090,26 @@ var require_prime = __commonJS({
               found = true;
               return callback(null, new BigInteger(data.prime, 16));
             }
-            if (num4.bitLength() > bits) {
-              num4 = generateRandom(bits, rng);
+            if (num5.bitLength() > bits) {
+              num5 = generateRandom(bits, rng);
             }
-            var hex = num4.toString(16);
+            var hex = num5.toString(16);
             e2.target.postMessage({
               hex,
               workLoad
             });
-            num4.dAddOffset(range, 0);
+            num5.dAddOffset(range, 0);
           }
         }
       }
       function generateRandom(bits, rng) {
-        var num4 = new BigInteger(bits, rng);
+        var num5 = new BigInteger(bits, rng);
         var bits1 = bits - 1;
-        if (!num4.testBit(bits1)) {
-          num4.bitwiseTo(BigInteger.ONE.shiftLeft(bits1), op_or, num4);
+        if (!num5.testBit(bits1)) {
+          num5.bitwiseTo(BigInteger.ONE.shiftLeft(bits1), op_or, num5);
         }
-        num4.dAddOffset(31 - num4.mod(THIRTY).byteValue(), 0);
-        return num4;
+        num5.dAddOffset(31 - num5.mod(THIRTY).byteValue(), 0);
+        return num5;
       }
       function getMillerRabinTests(bits) {
         if (bits <= 100) return 27;
@@ -8208,11 +8208,11 @@ var require_rsa = __commonJS({
       }
       generate();
       function generate() {
-        getPrime(state.pBits, function(err, num4) {
+        getPrime(state.pBits, function(err, num5) {
           if (err) {
             return callback(err);
           }
-          state.p = num4;
+          state.p = num5;
           if (state.q !== null) {
             return finish(err, state.q);
           }
@@ -8222,11 +8222,11 @@ var require_rsa = __commonJS({
       function getPrime(bits, callback2) {
         forge2.prime.generateProbablePrime(bits, opts, callback2);
       }
-      function finish(err, num4) {
+      function finish(err, num5) {
         if (err) {
           return callback(err);
         }
-        state.q = num4;
+        state.q = num5;
         if (state.p.compareTo(state.q) < 0) {
           var tmp = state.p;
           state.p = state.q;
@@ -15804,31 +15804,31 @@ var require_ed25519 = __commonJS({
       }
     }
     function unpackneg(r3, p2) {
-      var t2 = gf(), chk = gf(), num4 = gf(), den = gf(), den2 = gf(), den4 = gf(), den6 = gf();
+      var t2 = gf(), chk = gf(), num5 = gf(), den = gf(), den2 = gf(), den4 = gf(), den6 = gf();
       set25519(r3[2], gf1);
       unpack25519(r3[1], p2);
-      S2(num4, r3[1]);
-      M2(den, num4, D2);
-      Z2(num4, num4, r3[2]);
+      S2(num5, r3[1]);
+      M2(den, num5, D2);
+      Z2(num5, num5, r3[2]);
       A2(den, r3[2], den);
       S2(den2, den);
       S2(den4, den2);
       M2(den6, den4, den2);
-      M2(t2, den6, num4);
+      M2(t2, den6, num5);
       M2(t2, t2, den);
       pow2523(t2, t2);
-      M2(t2, t2, num4);
+      M2(t2, t2, num5);
       M2(t2, t2, den);
       M2(t2, t2, den);
       M2(r3[0], t2, den);
       S2(chk, r3[0]);
       M2(chk, chk, den);
-      if (neq25519(chk, num4)) {
+      if (neq25519(chk, num5)) {
         M2(r3[0], r3[0], I2);
       }
       S2(chk, r3[0]);
       M2(chk, chk, den);
-      if (neq25519(chk, num4)) {
+      if (neq25519(chk, num5)) {
         return -1;
       }
       if (par25519(r3[0]) === p2[31] >> 7) {
@@ -17739,8 +17739,8 @@ var require_ssh = __commonJS({
     }
     function _sha1() {
       var sha = forge2.md.sha1.create();
-      var num4 = arguments.length;
-      for (var i2 = 0; i2 < num4; ++i2) {
+      var num5 = arguments.length;
+      for (var i2 = 0; i2 < num5; ++i2) {
         sha.update(arguments[i2]);
       }
       return sha.digest();
@@ -18871,9 +18871,9 @@ var require_xpath = __commonJS({
               t2 = values[tokenPos++];
               break;
             case XPathParser.REDUCE:
-              var num4 = XPathParser.productions[XPathParser.actionTableNumber[s2].charCodeAt(a2 - 1) - 32][1];
+              var num5 = XPathParser.productions[XPathParser.actionTableNumber[s2].charCodeAt(a2 - 1) - 32][1];
               var rhs = [];
-              for (var i2 = 0; i2 < num4; i2++) {
+              for (var i2 = 0; i2 < num5; i2++) {
                 tokenType.pop();
                 rhs.unshift(tokenValue.pop());
                 state.pop();
@@ -27049,11 +27049,11 @@ var require_hash_algorithms = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Sha512 = exports2.Sha256 = exports2.Sha1 = void 0;
-    var crypto7 = require("crypto");
+    var crypto8 = require("crypto");
     var Sha1 = class {
       constructor() {
         this.getHash = function(xml) {
-          const shasum = crypto7.createHash("sha1");
+          const shasum = crypto8.createHash("sha1");
           shasum.update(xml, "utf8");
           const res = shasum.digest("base64");
           return res;
@@ -27067,7 +27067,7 @@ var require_hash_algorithms = __commonJS({
     var Sha256 = class {
       constructor() {
         this.getHash = function(xml) {
-          const shasum = crypto7.createHash("sha256");
+          const shasum = crypto8.createHash("sha256");
           shasum.update(xml, "utf8");
           const res = shasum.digest("base64");
           return res;
@@ -27081,7 +27081,7 @@ var require_hash_algorithms = __commonJS({
     var Sha512 = class {
       constructor() {
         this.getHash = function(xml) {
-          const shasum = crypto7.createHash("sha512");
+          const shasum = crypto8.createHash("sha512");
           shasum.update(xml, "utf8");
           const res = shasum.digest("base64");
           return res;
@@ -27129,18 +27129,18 @@ var require_signature_algorithms = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.HmacSha1 = exports2.RsaSha512 = exports2.RsaSha256 = exports2.RsaSha1 = void 0;
-    var crypto7 = require("crypto");
+    var crypto8 = require("crypto");
     var types_1 = require_types();
     var RsaSha1 = class {
       constructor() {
         this.getSignature = (0, types_1.createOptionalCallbackFunction)((signedInfo, privateKey) => {
-          const signer = crypto7.createSign("RSA-SHA1");
+          const signer = crypto8.createSign("RSA-SHA1");
           signer.update(signedInfo);
           const res = signer.sign(privateKey, "base64");
           return res;
         });
         this.verifySignature = (0, types_1.createOptionalCallbackFunction)((material, key, signatureValue) => {
-          const verifier = crypto7.createVerify("RSA-SHA1");
+          const verifier = crypto8.createVerify("RSA-SHA1");
           verifier.update(material);
           const res = verifier.verify(key, signatureValue, "base64");
           return res;
@@ -27154,13 +27154,13 @@ var require_signature_algorithms = __commonJS({
     var RsaSha256 = class {
       constructor() {
         this.getSignature = (0, types_1.createOptionalCallbackFunction)((signedInfo, privateKey) => {
-          const signer = crypto7.createSign("RSA-SHA256");
+          const signer = crypto8.createSign("RSA-SHA256");
           signer.update(signedInfo);
           const res = signer.sign(privateKey, "base64");
           return res;
         });
         this.verifySignature = (0, types_1.createOptionalCallbackFunction)((material, key, signatureValue) => {
-          const verifier = crypto7.createVerify("RSA-SHA256");
+          const verifier = crypto8.createVerify("RSA-SHA256");
           verifier.update(material);
           const res = verifier.verify(key, signatureValue, "base64");
           return res;
@@ -27174,13 +27174,13 @@ var require_signature_algorithms = __commonJS({
     var RsaSha512 = class {
       constructor() {
         this.getSignature = (0, types_1.createOptionalCallbackFunction)((signedInfo, privateKey) => {
-          const signer = crypto7.createSign("RSA-SHA512");
+          const signer = crypto8.createSign("RSA-SHA512");
           signer.update(signedInfo);
           const res = signer.sign(privateKey, "base64");
           return res;
         });
         this.verifySignature = (0, types_1.createOptionalCallbackFunction)((material, key, signatureValue) => {
-          const verifier = crypto7.createVerify("RSA-SHA512");
+          const verifier = crypto8.createVerify("RSA-SHA512");
           verifier.update(material);
           const res = verifier.verify(key, signatureValue, "base64");
           return res;
@@ -27194,13 +27194,13 @@ var require_signature_algorithms = __commonJS({
     var HmacSha1 = class {
       constructor() {
         this.getSignature = (0, types_1.createOptionalCallbackFunction)((signedInfo, privateKey) => {
-          const signer = crypto7.createHmac("SHA1", privateKey);
+          const signer = crypto8.createHmac("SHA1", privateKey);
           signer.update(signedInfo);
           const res = signer.digest("base64");
           return res;
         });
         this.verifySignature = (0, types_1.createOptionalCallbackFunction)((material, key, signatureValue) => {
-          const verifier = crypto7.createHmac("SHA1", key);
+          const verifier = crypto8.createHmac("SHA1", key);
           verifier.update(material);
           const res = verifier.digest("base64");
           return res === signatureValue;
@@ -28513,7 +28513,7 @@ var require_qrcode = __commonJS({
           var size = _this.getModuleCount() * cellSize + margin * 2;
           var min = margin;
           var max = size - margin;
-          var y2, x2, r1, r22, p2;
+          var y2, x2, r1, r23, p2;
           var blocks = {
             "\u2588\u2588": "\u2588",
             "\u2588 ": "\u2580",
@@ -28529,13 +28529,13 @@ var require_qrcode = __commonJS({
           var ascii = "";
           for (y2 = 0; y2 < size; y2 += 2) {
             r1 = Math.floor((y2 - min) / cellSize);
-            r22 = Math.floor((y2 + 1 - min) / cellSize);
+            r23 = Math.floor((y2 + 1 - min) / cellSize);
             for (x2 = 0; x2 < size; x2 += 1) {
               p2 = "\u2588";
               if (min <= x2 && x2 < max && min <= y2 && y2 < max && _this.isDark(r1, Math.floor((x2 - min) / cellSize))) {
                 p2 = " ";
               }
-              if (min <= x2 && x2 < max && min <= y2 + 1 && y2 + 1 < max && _this.isDark(r22, Math.floor((x2 - min) / cellSize))) {
+              if (min <= x2 && x2 < max && min <= y2 + 1 && y2 + 1 < max && _this.isDark(r23, Math.floor((x2 - min) / cellSize))) {
                 p2 += " ";
               } else {
                 p2 += "\u2588";
@@ -28935,18 +28935,18 @@ var require_qrcode = __commonJS({
         };
         return _this;
       }();
-      function qrPolynomial(num4, shift) {
-        if (typeof num4.length == "undefined") {
-          throw num4.length + "/" + shift;
+      function qrPolynomial(num5, shift) {
+        if (typeof num5.length == "undefined") {
+          throw num5.length + "/" + shift;
         }
         var _num = function() {
           var offset = 0;
-          while (offset < num4.length && num4[offset] == 0) {
+          while (offset < num5.length && num5[offset] == 0) {
             offset += 1;
           }
-          var _num2 = new Array(num4.length - offset + shift);
-          for (var i2 = 0; i2 < num4.length - offset; i2 += 1) {
-            _num2[i2] = num4[i2 + offset];
+          var _num2 = new Array(num5.length - offset + shift);
+          for (var i2 = 0; i2 < num5.length - offset; i2 += 1) {
+            _num2[i2] = num5[i2 + offset];
           }
           return _num2;
         }();
@@ -28958,27 +28958,27 @@ var require_qrcode = __commonJS({
           return _num.length;
         };
         _this.multiply = function(e2) {
-          var num5 = new Array(_this.getLength() + e2.getLength() - 1);
+          var num6 = new Array(_this.getLength() + e2.getLength() - 1);
           for (var i2 = 0; i2 < _this.getLength(); i2 += 1) {
             for (var j2 = 0; j2 < e2.getLength(); j2 += 1) {
-              num5[i2 + j2] ^= QRMath.gexp(QRMath.glog(_this.getAt(i2)) + QRMath.glog(e2.getAt(j2)));
+              num6[i2 + j2] ^= QRMath.gexp(QRMath.glog(_this.getAt(i2)) + QRMath.glog(e2.getAt(j2)));
             }
           }
-          return qrPolynomial(num5, 0);
+          return qrPolynomial(num6, 0);
         };
         _this.mod = function(e2) {
           if (_this.getLength() - e2.getLength() < 0) {
             return _this;
           }
           var ratio = QRMath.glog(_this.getAt(0)) - QRMath.glog(e2.getAt(0));
-          var num5 = new Array(_this.getLength());
+          var num6 = new Array(_this.getLength());
           for (var i2 = 0; i2 < _this.getLength(); i2 += 1) {
-            num5[i2] = _this.getAt(i2);
+            num6[i2] = _this.getAt(i2);
           }
           for (var i2 = 0; i2 < e2.getLength(); i2 += 1) {
-            num5[i2] ^= QRMath.gexp(QRMath.glog(e2.getAt(i2)) + ratio);
+            num6[i2] ^= QRMath.gexp(QRMath.glog(e2.getAt(i2)) + ratio);
           }
-          return qrPolynomial(num5, 0).mod(e2);
+          return qrPolynomial(num6, 0).mod(e2);
         };
         return _this;
       }
@@ -29241,9 +29241,9 @@ var require_qrcode = __commonJS({
           var bufIndex = Math.floor(index / 8);
           return (_buffer[bufIndex] >>> 7 - index % 8 & 1) == 1;
         };
-        _this.put = function(num4, length) {
+        _this.put = function(num5, length) {
           for (var i2 = 0; i2 < length; i2 += 1) {
-            _this.putBit((num4 >>> length - i2 - 1 & 1) == 1);
+            _this.putBit((num5 >>> length - i2 - 1 & 1) == 1);
           }
         };
         _this.getLengthInBits = function() {
@@ -29287,11 +29287,11 @@ var require_qrcode = __commonJS({
           }
         };
         var strToNum = function(s2) {
-          var num4 = 0;
+          var num5 = 0;
           for (var i2 = 0; i2 < s2.length; i2 += 1) {
-            num4 = num4 * 10 + chatToNum(s2.charAt(i2));
+            num5 = num5 * 10 + chatToNum(s2.charAt(i2));
           }
-          return num4;
+          return num5;
         };
         var chatToNum = function(c2) {
           if ("0" <= c2 && c2 <= "9") {
@@ -30301,8 +30301,8 @@ function decodeScan(e2, t2, i2, n3, a2, s2, r3, o2, l2, c2 = false) {
   function decodeMcu(e3, t3, i3, n5, a3) {
     const s3 = i3 % h2;
     y2 = (i3 / h2 | 0) * e3.v + n5;
-    const r4 = s3 * e3.h + a3;
-    t3(e3, getBlockBufferOffset(e3, y2, r4));
+    const r5 = s3 * e3.h + a3;
+    t3(e3, getBlockBufferOffset(e3, y2, r5));
   }
   function decodeBlock(e3, t3, i3) {
     y2 = i3 / e3.blocksPerLine | 0;
@@ -30331,8 +30331,8 @@ function decodeScan(e2, t2, i2, n3, a2, s2, r3, o2, l2, c2 = false) {
         continue;
       }
       i3 += s3;
-      const r4 = Fi[i3];
-      e3.blockData[t3 + r4] = receiveAndExtend(a3) * (1 << l2), i3++;
+      const r5 = Fi[i3];
+      e3.blockData[t3 + r5] = receiveAndExtend(a3) * (1 << l2), i3++;
     }
   } : function(e3, t3) {
     let i3 = s2;
@@ -30373,8 +30373,8 @@ function decodeScan(e2, t2, i2, n3, a2, s2, r3, o2, l2, c2 = false) {
         continue;
       }
       a3 += s3;
-      const r4 = Fi[a3];
-      e3.blockData[t3 + r4] = receiveAndExtend(n6), a3++;
+      const r5 = Fi[a3];
+      e3.blockData[t3 + r5] = receiveAndExtend(n6), a3++;
     }
   };
   let F2, E2 = 0;
@@ -30499,8 +30499,8 @@ function decodeBitmap(e2, t2, i2, n3, a2, s2, r3, o2) {
   }
   if (0 === n3 && !a2 && 4 === r3.length && 3 === r3[0].x && -1 === r3[0].y && -3 === r3[1].x && -1 === r3[1].y && 2 === r3[2].x && -2 === r3[2].y && -2 === r3[3].x && -2 === r3[3].y) return function(e3, t3, i3) {
     const n5 = i3.decoder, a3 = i3.contextCache.getContexts("GB"), s3 = [];
-    let r4, o3, l3, c3, h3, d3, u3;
-    for (o3 = 0; o3 < t3; o3++) for (h3 = s3[o3] = new Uint8Array(e3), d3 = o3 < 1 ? h3 : s3[o3 - 1], u3 = o3 < 2 ? h3 : s3[o3 - 2], r4 = u3[0] << 13 | u3[1] << 12 | u3[2] << 11 | d3[0] << 7 | d3[1] << 6 | d3[2] << 5 | d3[3] << 4, l3 = 0; l3 < e3; l3++) h3[l3] = c3 = n5.readBit(a3, r4), r4 = (31735 & r4) << 1 | (l3 + 3 < e3 ? u3[l3 + 3] << 11 : 0) | (l3 + 4 < e3 ? d3[l3 + 4] << 4 : 0) | c3;
+    let r5, o3, l3, c3, h3, d3, u3;
+    for (o3 = 0; o3 < t3; o3++) for (h3 = s3[o3] = new Uint8Array(e3), d3 = o3 < 1 ? h3 : s3[o3 - 1], u3 = o3 < 2 ? h3 : s3[o3 - 2], r5 = u3[0] << 13 | u3[1] << 12 | u3[2] << 11 | d3[0] << 7 | d3[1] << 6 | d3[2] << 5 | d3[3] << 4, l3 = 0; l3 < e3; l3++) h3[l3] = c3 = n5.readBit(a3, r5), r5 = (31735 & r5) << 1 | (l3 + 3 < e3 ? u3[l3 + 3] << 11 : 0) | (l3 + 4 < e3 ? d3[l3 + 4] << 4 : 0) | c3;
     return s3;
   }(t2, i2, o2);
   const l2 = en[n3].concat(r3);
@@ -30544,12 +30544,12 @@ function decodeRefinement(e2, t2, i2, n3, a2, s2, r3, o2, l2) {
   for (let i3 = 0; i3 < t2; i3++) {
     const t3 = new Uint8Array(e2);
     x2.push(t3);
-    for (let r4 = 0; r4 < e2; r4++) {
+    for (let r5 = 0; r5 < e2; r5++) {
       let o3, l3, c3 = 0;
-      for (g2 = 0; g2 < h2; g2++) o3 = i3 + u2[g2], l3 = r4 + d2[g2], o3 < 0 || l3 < 0 || l3 >= e2 ? c3 <<= 1 : c3 = c3 << 1 | x2[o3][l3];
-      for (g2 = 0; g2 < p2; g2++) o3 = i3 + b2[g2] - s2, l3 = r4 + m2[g2] - a2, o3 < 0 || o3 >= w2 || l3 < 0 || l3 >= y2 ? c3 <<= 1 : c3 = c3 << 1 | n3[o3][l3];
+      for (g2 = 0; g2 < h2; g2++) o3 = i3 + u2[g2], l3 = r5 + d2[g2], o3 < 0 || l3 < 0 || l3 >= e2 ? c3 <<= 1 : c3 = c3 << 1 | x2[o3][l3];
+      for (g2 = 0; g2 < p2; g2++) o3 = i3 + b2[g2] - s2, l3 = r5 + m2[g2] - a2, o3 < 0 || o3 >= w2 || l3 < 0 || l3 >= y2 ? c3 <<= 1 : c3 = c3 << 1 | n3[o3][l3];
       const f3 = S2.readBit(v3, c3);
-      t3[r4] = f3;
+      t3[r5] = f3;
     }
   }
   return x2;
@@ -31134,8 +31134,8 @@ function compileGlyf(e2, t2, i2) {
   if (n3 += 10, a2 < 0) do {
     s2 = readUint16(e2, n3);
     const a3 = readUint16(e2, n3 + 2);
-    let r4, c2;
-    n3 += 4, 1 & s2 ? (2 & s2 ? (r4 = readInt16(e2, n3), c2 = readInt16(e2, n3 + 2)) : (r4 = readUint16(e2, n3), c2 = readUint16(e2, n3 + 2)), n3 += 4) : 2 & s2 ? (r4 = readInt8(e2, n3++), c2 = readInt8(e2, n3++)) : (r4 = e2[n3++], c2 = e2[n3++]), 2 & s2 ? (o2 = r4, l2 = c2) : (o2 = 0, l2 = 0);
+    let r5, c2;
+    n3 += 4, 1 & s2 ? (2 & s2 ? (r5 = readInt16(e2, n3), c2 = readInt16(e2, n3 + 2)) : (r5 = readUint16(e2, n3), c2 = readUint16(e2, n3 + 2)), n3 += 4) : 2 & s2 ? (r5 = readInt8(e2, n3++), c2 = readInt8(e2, n3++)) : (r5 = e2[n3++], c2 = e2[n3++]), 2 & s2 ? (o2 = r5, l2 = c2) : (o2 = 0, l2 = 0);
     let h2 = 1, d2 = 1, u2 = 0, g2 = 0;
     8 & s2 ? (h2 = d2 = getFloat214(e2, n3), n3 += 2) : 64 & s2 ? (h2 = getFloat214(e2, n3), d2 = getFloat214(e2, n3 + 2), n3 += 4) : 128 & s2 && (h2 = getFloat214(e2, n3), u2 = getFloat214(e2, n3 + 2), g2 = getFloat214(e2, n3 + 4), d2 = getFloat214(e2, n3 + 6), n3 += 8);
     const f2 = i2.glyphs[a3];
@@ -31143,7 +31143,7 @@ function compileGlyf(e2, t2, i2) {
   } while (32 & s2);
   else {
     const t3 = [];
-    let i3, r4;
+    let i3, r5;
     for (i3 = 0; i3 < a2; i3++) t3.push(readUint16(e2, n3)), n3 += 2;
     n3 += 2 + readUint16(e2, n3);
     const c2 = t3.at(-1) + 1, h2 = [];
@@ -31187,7 +31187,7 @@ function compileGlyf(e2, t2, i2) {
         const e4 = { flags: 1, x: (a3[0].x + a3.at(-1).x) / 2, y: (a3[0].y + a3.at(-1).y) / 2 };
         a3.unshift(e4), a3.push(e4);
       }
-      for (moveTo(a3[0].x, a3[0].y), i3 = 1, r4 = a3.length; i3 < r4; i3++) 1 & a3[i3].flags ? lineTo(a3[i3].x, a3[i3].y) : 1 & a3[i3 + 1].flags ? (quadraticCurveTo(a3[i3].x, a3[i3].y, a3[i3 + 1].x, a3[i3 + 1].y), i3++) : quadraticCurveTo(a3[i3].x, a3[i3].y, (a3[i3].x + a3[i3 + 1].x) / 2, (a3[i3].y + a3[i3 + 1].y) / 2);
+      for (moveTo(a3[0].x, a3[0].y), i3 = 1, r5 = a3.length; i3 < r5; i3++) 1 & a3[i3].flags ? lineTo(a3[i3].x, a3[i3].y) : 1 & a3[i3 + 1].flags ? (quadraticCurveTo(a3[i3].x, a3[i3].y, a3[i3 + 1].x, a3[i3 + 1].y), i3++) : quadraticCurveTo(a3[i3].x, a3[i3].y, (a3[i3].x + a3[i3 + 1].x) / 2, (a3[i3].y + a3[i3 + 1].y) / 2);
       d2 = e3 + 1;
     }
   }
@@ -31199,8 +31199,8 @@ function compileCharString(e2, t2, i2, n3) {
   function lineTo(e3, i3) {
     t2.add("L", [e3, i3]);
   }
-  function bezierCurveTo(e3, i3, n5, a3, s3, r4) {
-    t2.add("C", [e3, i3, n5, a3, s3, r4]);
+  function bezierCurveTo(e3, i3, n5, a3, s3, r5) {
+    t2.add("C", [e3, i3, n5, a3, s3, r5]);
   }
   const a2 = [];
   let s2 = 0, r3 = 0, o2 = 0, l2 = null;
@@ -31476,9 +31476,9 @@ function createCmapTable(e2, t2, i2) {
     for (let e4 = 0; e4 < s3; ) {
       const t4 = n5[e4].fontCharCode, i4 = [n5[e4].glyphId];
       ++e4;
-      let r4 = t4;
-      for (; e4 < s3 && r4 + 1 === n5[e4].fontCharCode && (i4.push(n5[e4].glyphId), ++r4, ++e4, 65535 !== r4); ) ;
-      a3.push([t4, r4, i4]);
+      let r5 = t4;
+      for (; e4 < s3 && r5 + 1 === n5[e4].fontCharCode && (i4.push(n5[e4].glyphId), ++r5, ++e4, 65535 !== r5); ) ;
+      a3.push([t4, r5, i4]);
     }
     return a3;
   }(e2, t2, i2), a2 = n3.at(-1)[1] > 65535 ? 2 : 1;
@@ -31964,12 +31964,12 @@ function searchNode(e2, t2, i2, n3 = true, a2 = true) {
   let o2, l2 = 0;
   r3 ? (o2 = true, e2 = [r3(e2, t2)], l2 = 1) : (o2 = null === t2, e2 = [t2 || e2]);
   for (let i3 = s2.length; l2 < i3; l2++) {
-    const { name: i4, cacheName: n5, operator: r4, index: c2 } = s2[l2], h2 = [];
+    const { name: i4, cacheName: n5, operator: r5, index: c2 } = s2[l2], h2 = [];
     for (const t3 of e2) {
       if (!t3.isXFAObject) continue;
       let e3, s3;
       if (a2 && (s3 = mo.get(t3), s3 || (s3 = /* @__PURE__ */ new Map(), mo.set(t3, s3)), e3 = s3.get(n5)), !e3) {
-        switch (r4) {
+        switch (r5) {
           case co:
             e3 = t3[or](i4, false);
             break;
@@ -32279,44 +32279,44 @@ function checkDimensions(e2, t2) {
   if (null === e2[br]()[er].firstUnsplittable) return true;
   if (0 === e2.w || 0 === e2.h) return true;
   const i2 = e2[pr](), n3 = i2[er]?.attempt || 0, [, a2, s2, r3] = function(e3) {
-    let t3, i3, n5 = "" === e3.w ? NaN : e3.w, a3 = "" === e3.h ? NaN : e3.h, [s3, r4] = [0, 0];
+    let t3, i3, n5 = "" === e3.w ? NaN : e3.w, a3 = "" === e3.h ? NaN : e3.h, [s3, r5] = [0, 0];
     switch (e3.anchorType || "") {
       case "bottomCenter":
-        [s3, r4] = [n5 / 2, a3];
+        [s3, r5] = [n5 / 2, a3];
         break;
       case "bottomLeft":
-        [s3, r4] = [0, a3];
+        [s3, r5] = [0, a3];
         break;
       case "bottomRight":
-        [s3, r4] = [n5, a3];
+        [s3, r5] = [n5, a3];
         break;
       case "middleCenter":
-        [s3, r4] = [n5 / 2, a3 / 2];
+        [s3, r5] = [n5 / 2, a3 / 2];
         break;
       case "middleLeft":
-        [s3, r4] = [0, a3 / 2];
+        [s3, r5] = [0, a3 / 2];
         break;
       case "middleRight":
-        [s3, r4] = [n5, a3 / 2];
+        [s3, r5] = [n5, a3 / 2];
         break;
       case "topCenter":
-        [s3, r4] = [n5 / 2, 0];
+        [s3, r5] = [n5 / 2, 0];
         break;
       case "topRight":
-        [s3, r4] = [n5, 0];
+        [s3, r5] = [n5, 0];
     }
     switch (e3.rotate || 0) {
       case 0:
-        [t3, i3] = [-s3, -r4];
+        [t3, i3] = [-s3, -r5];
         break;
       case 90:
-        [t3, i3] = [-r4, s3], [n5, a3] = [a3, -n5];
+        [t3, i3] = [-r5, s3], [n5, a3] = [a3, -n5];
         break;
       case 180:
-        [t3, i3] = [s3, r4], [n5, a3] = [-n5, -a3];
+        [t3, i3] = [s3, r5], [n5, a3] = [-n5, -a3];
         break;
       case 270:
-        [t3, i3] = [r4, -s3], [n5, a3] = [-a3, n5];
+        [t3, i3] = [r5, -s3], [n5, a3] = [-a3, n5];
     }
     return [e3.x + t3 + Math.min(0, n5), e3.y + i3 + Math.min(0, a3), Math.abs(n5), Math.abs(a3)];
   }(e2);
@@ -32616,9 +32616,9 @@ function find(e2, t2, i2 = 1024, n3 = false) {
     const i3 = a2 - 1;
     let n5 = s2.length - 1;
     for (; n5 >= i3; ) {
-      let r4 = 0;
-      for (; r4 < a2 && s2[n5 - r4] === t2[i3 - r4]; ) r4++;
-      if (r4 >= a2) return e2.pos += n5 - i3, true;
+      let r5 = 0;
+      for (; r5 < a2 && s2[n5 - r5] === t2[i3 - r5]; ) r5++;
+      if (r5 >= a2) return e2.pos += n5 - i3, true;
       n5--;
     }
   } else {
@@ -32732,14 +32732,14 @@ function computeIDs(e2, t2, i2) {
   }
 }
 async function incrementalUpdate({ originalData: e2, xrefInfo: t2, changes: i2, xref: n3 = null, hasXfa: a2 = false, xfaDatasetsRef: s2 = null, hasXfaDatasetsEntry: r3 = false, needAppearances: o2, acroFormRef: l2 = null, acroForm: c2 = null, xfaData: h2 = null, useXrefStream: d2 = false }) {
-  await async function({ xref: e3, acroForm: t3, acroFormRef: i3, hasXfa: n5, hasXfaDatasetsEntry: a3, xfaDatasetsRef: s3, needAppearances: r4, changes: o3 }) {
-    if (!n5 || a3 || s3 || warn$1("XFA - Cannot save it"), !r4 && (!n5 || !s3 || a3)) return;
+  await async function({ xref: e3, acroForm: t3, acroFormRef: i3, hasXfa: n5, hasXfaDatasetsEntry: a3, xfaDatasetsRef: s3, needAppearances: r5, changes: o3 }) {
+    if (!n5 || a3 || s3 || warn$1("XFA - Cannot save it"), !r5 && (!n5 || !s3 || a3)) return;
     const l3 = t3.clone();
     if (n5 && !a3) {
       const e4 = t3.get("XFA").slice();
       e4.splice(2, 0, "datasets"), e4.splice(3, 0, s3), l3.set("XFA", e4);
     }
-    r4 && l3.set("NeedAppearances", true), o3.put(i3, { data: l3 });
+    r5 && l3.set("NeedAppearances", true), o3.put(i3, { data: l3 });
   }({ xref: n3, acroForm: c2, acroFormRef: l2, hasXfa: a2, hasXfaDatasetsEntry: r3, xfaDatasetsRef: s2, needAppearances: o2, changes: i2 }), a2 && updateXFA({ xfaData: h2, xfaDatasetsRef: s2, changes: i2, xref: n3 });
   const u2 = function(e3, t3, i3) {
     const n5 = new Dict(null);
@@ -32757,13 +32757,13 @@ async function incrementalUpdate({ originalData: e2, xrefInfo: t2, changes: i2, 
   for (const { data: e3 } of f2) null !== e3 && g2.push(e3);
   await (d2 ? async function(e3, t3, i3, n5, a3) {
     const s3 = [];
-    let r4 = 0, o3 = 0;
+    let r5 = 0, o3 = 0;
     for (const { ref: e4, data: n6 } of i3) {
       let i4;
-      r4 = Math.max(r4, t3), null !== n6 ? (i4 = Math.min(e4.gen, 65535), s3.push([1, t3, i4]), t3 += n6.length) : (i4 = Math.min(e4.gen + 1, 65535), s3.push([0, 0, i4])), o3 = Math.max(o3, i4);
+      r5 = Math.max(r5, t3), null !== n6 ? (i4 = Math.min(e4.gen, 65535), s3.push([1, t3, i4]), t3 += n6.length) : (i4 = Math.min(e4.gen + 1, 65535), s3.push([0, 0, i4])), o3 = Math.max(o3, i4);
     }
     n5.set("Index", getIndexes(i3));
-    const l3 = [1, getSizeInBytes(r4), getSizeInBytes(o3)];
+    const l3 = [1, getSizeInBytes(r5), getSizeInBytes(o3)];
     n5.set("W", l3), computeIDs(t3, e3, n5);
     const c3 = Math.sumPrecise(l3), h3 = new Uint8Array(c3 * s3.length), d3 = new Stream(h3);
     d3.dict = n5;
@@ -32773,9 +32773,9 @@ async function incrementalUpdate({ originalData: e2, xrefInfo: t2, changes: i2, 
   }(t2, p2, f2, u2, g2) : async function(e3, t3, i3, n5, a3) {
     a3.push("xref\n");
     const s3 = getIndexes(i3);
-    let r4 = 0;
-    for (const { ref: e4, data: n6 } of i3) e4.num === s3[r4] && (a3.push(`${s3[r4]} ${s3[r4 + 1]}
-`), r4 += 2), null !== n6 ? (a3.push(`${t3.toString().padStart(10, "0")} ${Math.min(e4.gen, 65535).toString().padStart(5, "0")} n\r
+    let r5 = 0;
+    for (const { ref: e4, data: n6 } of i3) e4.num === s3[r5] && (a3.push(`${s3[r5]} ${s3[r5 + 1]}
+`), r5 += 2), null !== n6 ? (a3.push(`${t3.toString().padStart(10, "0")} ${Math.min(e4.gen, 65535).toString().padStart(5, "0")} n\r
 `), t3 += n6.length) : a3.push(`0000000000 ${Math.min(e4.gen + 1, 65535).toString().padStart(5, "0")} f\r
 `);
     computeIDs(t3, e3, n5), a3.push("trailer\n"), await writeDict(n5, a3), a3.push("\nstartxref\n", t3.toString(), "\n%%EOF\n");
@@ -33199,9 +33199,9 @@ function putBinaryImageData(e2, t2) {
       for (f2 = u2 < s2 ? Jc : a2, l2 = 0, g2 = 0; g2 < f2; g2++) {
         const e3 = t3 - c2;
         let a3 = 0;
-        const s3 = e3 > m2 ? n3 : 8 * e3 - 7, r4 = -8 & s3;
+        const s3 = e3 > m2 ? n3 : 8 * e3 - 7, r5 = -8 & s3;
         let o3 = 0, d3 = 0;
-        for (; a3 < r4; a3 += 8) d3 = h2[c2++], i3[l2++] = 128 & d3 ? b2 : y2, i3[l2++] = 64 & d3 ? b2 : y2, i3[l2++] = 32 & d3 ? b2 : y2, i3[l2++] = 16 & d3 ? b2 : y2, i3[l2++] = 8 & d3 ? b2 : y2, i3[l2++] = 4 & d3 ? b2 : y2, i3[l2++] = 2 & d3 ? b2 : y2, i3[l2++] = 1 & d3 ? b2 : y2;
+        for (; a3 < r5; a3 += 8) d3 = h2[c2++], i3[l2++] = 128 & d3 ? b2 : y2, i3[l2++] = 64 & d3 ? b2 : y2, i3[l2++] = 32 & d3 ? b2 : y2, i3[l2++] = 16 & d3 ? b2 : y2, i3[l2++] = 8 & d3 ? b2 : y2, i3[l2++] = 4 & d3 ? b2 : y2, i3[l2++] = 2 & d3 ? b2 : y2, i3[l2++] = 1 & d3 ? b2 : y2;
         for (; a3 < s3; a3++) 0 === o3 && (d3 = h2[c2++], o3 = 128), i3[l2++] = d3 & o3 ? b2 : y2, o3 >>= 1;
       }
       for (; l2 < p3; ) i3[l2++] = 0;
@@ -34096,20 +34096,20 @@ var init_pdfjs = __esm({
             }
           }
         } else u2 ? (h2 = new Uint8ClampedArray(3 * c2), this.getRgbBuffer(o2, 0, c2, h2, 0, r3, 0)) : this.getRgbBuffer(o2, 0, n3 * s2, e2, 0, r3, l2);
-        if (h2) if (u2) !function(e3, t3, i3, n5, a3, s3, r4) {
-          r4 = 1 !== r4 ? 0 : r4;
+        if (h2) if (u2) !function(e3, t3, i3, n5, a3, s3, r5) {
+          r5 = 1 !== r5 ? 0 : r5;
           const o3 = i3 / a3, l3 = n5 / s3;
           let c3, h3 = 0;
           const d3 = new Uint16Array(a3), u3 = 3 * i3;
           for (let e4 = 0; e4 < a3; e4++) d3[e4] = 3 * Math.floor(e4 * o3);
           for (let i4 = 0; i4 < s3; i4++) {
             const n6 = Math.floor(i4 * l3) * u3;
-            for (let i5 = 0; i5 < a3; i5++) c3 = n6 + d3[i5], t3[h3++] = e3[c3++], t3[h3++] = e3[c3++], t3[h3++] = e3[c3++], h3 += r4;
+            for (let i5 = 0; i5 < a3; i5++) c3 = n6 + d3[i5], t3[h3++] = e3[c3++], t3[h3++] = e3[c3++], t3[h3++] = e3[c3++], h3 += r5;
           }
         }(h2, e2, t2, i2, n3, a2, l2);
         else {
           let t3 = 0, i3 = 0;
-          for (let a3 = 0, r4 = n3 * s2; a3 < r4; a3++) e2[t3++] = h2[i3++], e2[t3++] = h2[i3++], e2[t3++] = h2[i3++], t3 += l2;
+          for (let a3 = 0, r5 = n3 * s2; a3 < r5; a3++) e2[t3++] = h2[i3++], e2[t3++] = h2[i3++], e2[t3++] = h2[i3++], t3 += l2;
         }
       }
       get usesZeroToOneRange() {
@@ -34235,22 +34235,22 @@ var init_pdfjs = __esm({
         return 8 === e2;
       }
       fillRgb(e2, t2, i2, n3, a2, s2, r3, o2, l2) {
-        i2 !== a2 || t2 !== n3 ? function(e3, t3, i3, n5, a3, s3, r4) {
+        i2 !== a2 || t2 !== n3 ? function(e3, t3, i3, n5, a3, s3, r5) {
           const o3 = i3 / a3, l3 = n5 / s3;
           let c2 = 0;
           const h2 = new Uint16Array(a3);
-          if (1 === r4) {
+          if (1 === r5) {
             for (let e4 = 0; e4 < a3; e4++) h2[e4] = Math.floor(e4 * o3);
-            const n6 = new Uint32Array(e3.buffer), r5 = new Uint32Array(t3.buffer), d2 = FeatureTest.isLittleEndian ? 16777215 : 4294967040;
+            const n6 = new Uint32Array(e3.buffer), r6 = new Uint32Array(t3.buffer), d2 = FeatureTest.isLittleEndian ? 16777215 : 4294967040;
             for (let e4 = 0; e4 < s3; e4++) {
               const t4 = n6.subarray(Math.floor(e4 * l3) * i3);
-              for (let e5 = 0; e5 < a3; e5++) r5[c2++] |= t4[h2[e5]] & d2;
+              for (let e5 = 0; e5 < a3; e5++) r6[c2++] |= t4[h2[e5]] & d2;
             }
           } else {
-            const n6 = 4, r5 = i3 * n6;
+            const n6 = 4, r6 = i3 * n6;
             for (let e4 = 0; e4 < a3; e4++) h2[e4] = Math.floor(e4 * o3) * n6;
             for (let i4 = 0; i4 < s3; i4++) {
-              const n7 = e3.subarray(Math.floor(i4 * l3) * r5);
+              const n7 = e3.subarray(Math.floor(i4 * l3) * r6);
               for (let e4 = 0; e4 < a3; e4++) {
                 const i5 = h2[e4];
                 t3[c2++] = n7[i5], t3[c2++] = n7[i5 + 1], t3[c2++] = n7[i5 + 2];
@@ -34875,25 +34875,25 @@ var init_pdfjs = __esm({
         switch (i2) {
           case v: {
             n3 = 1, s2 = new Uint8Array(this._isMask ? [255, 255, 255, 255, 0, 0, 0, 0] : [0, 0, 0, 0, 255, 255, 255, 255]);
-            const i4 = e2 + 7 >> 3, r4 = i4 + 3 & -4;
-            if (i4 !== r4) {
-              const e3 = new Uint8Array(r4 * t2);
+            const i4 = e2 + 7 >> 3, r5 = i4 + 3 & -4;
+            if (i4 !== r5) {
+              const e3 = new Uint8Array(r5 * t2);
               let n5 = 0;
-              for (let s3 = 0, o3 = t2 * i4; s3 < o3; s3 += i4, n5 += r4) e3.set(a2.subarray(s3, s3 + i4), n5);
+              for (let s3 = 0, o3 = t2 * i4; s3 < o3; s3 += i4, n5 += r5) e3.set(a2.subarray(s3, s3 + i4), n5);
               a2 = e3;
             }
             break;
           }
           case C:
             if (n3 = 24, 3 & e2) {
-              const i4 = 3 * e2, n5 = i4 + 3 & -4, s3 = n5 - i4, r4 = new Uint8Array(n5 * t2);
+              const i4 = 3 * e2, n5 = i4 + 3 & -4, s3 = n5 - i4, r5 = new Uint8Array(n5 * t2);
               let o3 = 0;
               for (let e3 = 0, n6 = t2 * i4; e3 < n6; e3 += i4) {
                 const t3 = a2.subarray(e3, e3 + i4);
-                for (let e4 = 0; e4 < i4; e4 += 3) r4[o3++] = t3[e4 + 2], r4[o3++] = t3[e4 + 1], r4[o3++] = t3[e4];
+                for (let e4 = 0; e4 < i4; e4 += 3) r5[o3++] = t3[e4 + 2], r5[o3++] = t3[e4 + 1], r5[o3++] = t3[e4];
                 o3 += s3;
               }
-              a2 = r4;
+              a2 = r5;
             } else for (let e3 = 0, t3 = a2.length; e3 < t3; e3 += 3) {
               const t4 = a2[e3];
               a2[e3] = a2[e3 + 2], a2[e3 + 2] = t4;
@@ -35257,8 +35257,8 @@ var init_pdfjs = __esm({
               for (u2 = 0; u2 < S2; u2++) {
                 const t3 = e2[a2], n5 = e2[a2 + 1] >> 4, s3 = 15 & e2[a2 + 1];
                 v3 < n5 && (v3 = n5), C2 < s3 && (C2 = s3);
-                const r4 = e2[a2 + 2];
-                f2 = i2.components.push({ h: n5, v: s3, quantizationId: r4, quantizationTable: null }), i2.componentIds[t3] = f2 - 1, a2 += 3;
+                const r5 = e2[a2 + 2];
+                f2 = i2.components.push({ h: n5, v: s3, quantizationId: r5, quantizationTable: null }), i2.componentIds[t3] = f2 - 1, a2 += 3;
               }
               i2.maxH = v3, i2.maxV = C2, prepareComponents(i2);
               break;
@@ -35283,8 +35283,8 @@ var init_pdfjs = __esm({
               for (u2 = 0; u2 < F2; u2++) {
                 const t3 = e2[a2++], n5 = i2.componentIds[t3], s3 = i2.components[n5];
                 s3.index = t3;
-                const r4 = e2[a2++];
-                s3.huffmanTableDC = h2[r4 >> 4], s3.huffmanTableAC = c2[15 & r4], E2.push(s3);
+                const r5 = e2[a2++];
+                s3.huffmanTableDC = h2[r5 >> 4], s3.huffmanTableAC = c2[15 & r5], E2.push(s3);
               }
               const M2 = e2[a2++], D2 = e2[a2++], O2 = e2[a2++];
               try {
@@ -35558,7 +35558,7 @@ var init_pdfjs = __esm({
         const t3 = n3[o2 + (e3 << 2)][0].data, i3 = h2[e3].w << 2;
         let a3 = 0, s3 = h2[e3].x + h2[e3].y * f2 << 2;
         m2.set(t3.subarray(0, i3), s3 - b2);
-        for (let n5 = 0, r4 = h2[e3].h; n5 < r4; n5++) m2.set(t3.subarray(a3, a3 + i3), s3), a3 += i3, s3 += b2;
+        for (let n5 = 0, r5 = h2[e3].h; n5 < r5; n5++) m2.set(t3.subarray(a3, a3 + i3), s3), a3 += i3, s3 += b2;
         for (m2.set(t3.subarray(a3 - i3, a3), s3); s3 >= 0; ) t3[s3 - 4] = t3[s3], t3[s3 - 3] = t3[s3 + 1], t3[s3 - 2] = t3[s3 + 2], t3[s3 - 1] = t3[s3 + 3], t3[s3 + i3] = t3[s3 + i3 - 4], t3[s3 + i3 + 1] = t3[s3 + i3 - 3], t3[s3 + i3 + 2] = t3[s3 + i3 - 2], t3[s3 + i3 + 3] = t3[s3 + i3 - 1], s3 -= b2;
       }
       const y2 = { width: f2, height: p2 };
@@ -36258,8 +36258,8 @@ var init_pdfjs = __esm({
           if (-1 === (t3 = n3.getByte())) return void this.#$("Bad block header in flate stream");
           if (a3 |= t3 << 8, a3 !== (65535 & ~i3) && (0 !== i3 || 0 !== a3)) throw new ti("Bad uncompressed block length in flate stream");
           this.codeBuf = 0, this.codeSize = 0;
-          const s3 = this.bufferLength, r4 = s3 + i3;
-          if (e2 = this.ensureBuffer(r4), this.bufferLength = r4, 0 === i3) -1 === n3.peekByte() && (this.eof = true);
+          const s3 = this.bufferLength, r5 = s3 + i3;
+          if (e2 = this.ensureBuffer(r5), this.bufferLength = r5, 0 === i3) -1 === n3.peekByte() && (this.eof = true);
           else {
             const t4 = n3.getBytes(i3);
             e2.set(t4, s3), t4.length < i3 && (this.eof = true);
@@ -36271,10 +36271,10 @@ var init_pdfjs = __esm({
         else {
           if (2 !== t2) throw new ti("Unknown block type in flate stream");
           {
-            const e3 = this.getBits(5) + 257, t3 = this.getBits(5) + 1, n5 = this.getBits(4) + 4, r4 = new Uint8Array(Gi.length);
+            const e3 = this.getBits(5) + 257, t3 = this.getBits(5) + 1, n5 = this.getBits(4) + 4, r5 = new Uint8Array(Gi.length);
             let o3;
-            for (o3 = 0; o3 < n5; ++o3) r4[Gi[o3]] = this.getBits(3);
-            const l2 = this.generateHuffmanTable(r4);
+            for (o3 = 0; o3 < n5; ++o3) r5[Gi[o3]] = this.getBits(3);
+            const l2 = this.generateHuffmanTable(r5);
             i2 = 0, o3 = 0;
             const c2 = e3 + t3, h2 = new Uint8Array(c2);
             let d2, u2, g2;
@@ -36400,7 +36400,7 @@ var init_pdfjs = __esm({
       onSymbolDictionary(e2, t2, i2, n3, a2, s2) {
         let r3, o2;
         e2.huffman && (r3 = function(e3, t3, i3) {
-          let n5, a3, s3, r4, o3 = 0;
+          let n5, a3, s3, r5, o3 = 0;
           switch (e3.huffmanDHSelector) {
             case 0:
             case 1:
@@ -36424,8 +36424,8 @@ var init_pdfjs = __esm({
               throw new Jbig2Error("invalid Huffman DW selector");
           }
           e3.bitmapSizeSelector ? (s3 = getCustomHuffmanTable(o3, t3, i3), o3++) : s3 = getStandardTable(1);
-          r4 = e3.aggregationInstancesSelector ? getCustomHuffmanTable(o3, t3, i3) : getStandardTable(1);
-          return { tableDeltaHeight: n5, tableDeltaWidth: a3, tableBitmapSize: s3, tableAggregateInstances: r4 };
+          r5 = e3.aggregationInstancesSelector ? getCustomHuffmanTable(o3, t3, i3) : getStandardTable(1);
+          return { tableDeltaHeight: n5, tableDeltaWidth: a3, tableBitmapSize: s3, tableAggregateInstances: r5 };
         }(e2, i2, this.customTables), o2 = new Reader(n3, a2, s2));
         let l2 = this.symbols;
         l2 || (this.symbols = l2 = {});
@@ -36435,7 +36435,7 @@ var init_pdfjs = __esm({
           t3 && c2.push(...t3);
         }
         const h2 = new DecodingContext(n3, a2, s2);
-        l2[t2] = function(e3, t3, i3, n5, a3, s3, r4, o3, l3, c3, h3, d2) {
+        l2[t2] = function(e3, t3, i3, n5, a3, s3, r5, o3, l3, c3, h3, d2) {
           if (e3 && t3) throw new Jbig2Error("symbol refinement with Huffman is not supported");
           const u2 = [];
           let g2 = 0, f2 = log2(i3.length + n5);
@@ -36457,7 +36457,7 @@ var init_pdfjs = __esm({
                   w3 = decodeRefinement(n6, g2, l3, e4 < i3.length ? i3[e4] : u2[e4 - i3.length], t4, a6, 0, c3, h3);
                 }
                 u2.push(w3);
-              } else e3 ? y2.push(n6) : (w3 = decodeBitmap(false, n6, g2, r4, false, 0, o3, h3), u2.push(w3));
+              } else e3 ? y2.push(n6) : (w3 = decodeBitmap(false, n6, g2, r5, false, 0, o3, h3), u2.push(w3));
             }
             if (e3 && !t3) {
               const e4 = s3.tableBitmapSize.decode(d2);
@@ -36470,10 +36470,10 @@ var init_pdfjs = __esm({
               const i4 = y2.length;
               if (b3 === i4 - 1) u2.push(t4);
               else {
-                let e5, n7, a5, s4, r5, o4 = 0;
+                let e5, n7, a5, s4, r6, o4 = 0;
                 for (e5 = b3; e5 < i4; e5++) {
-                  for (s4 = y2[e5], a5 = o4 + s4, r5 = [], n7 = 0; n7 < g2; n7++) r5.push(t4[n7].subarray(o4, a5));
-                  u2.push(r5), o4 = a5;
+                  for (s4 = y2[e5], a5 = o4 + s4, r6 = [], n7 = 0; n7 < g2; n7++) r6.push(t4[n7].subarray(o4, a5));
+                  u2.push(r6), o4 = a5;
                 }
               }
             }
@@ -36506,12 +36506,12 @@ var init_pdfjs = __esm({
             const t4 = a3.readBits(4);
             s3.push(new HuffmanLine([e4, t4, 0, 0]));
           }
-          const r4 = new HuffmanTable(s3, false);
+          const r5 = new HuffmanTable(s3, false);
           s3.length = 0;
           for (let e4 = 0; e4 < n5; ) {
-            const t4 = r4.decode(a3);
+            const t4 = r5.decode(a3);
             if (t4 >= 32) {
-              let i4, n6, r5;
+              let i4, n6, r6;
               switch (t4) {
                 case 32:
                   if (0 === e4) throw new Jbig2Error("no previous value in symbol ID table");
@@ -36526,7 +36526,7 @@ var init_pdfjs = __esm({
                 default:
                   throw new Jbig2Error("invalid code length in symbol ID table");
               }
-              for (r5 = 0; r5 < n6; r5++) s3.push(new HuffmanLine([e4, i4, 0, 0])), e4++;
+              for (r6 = 0; r6 < n6; r6++) s3.push(new HuffmanLine([e4, i4, 0, 0])), e4++;
             } else s3.push(new HuffmanLine([e4, t4, 0, 0])), e4++;
           }
           a3.byteAlign();
@@ -36581,9 +36581,9 @@ var init_pdfjs = __esm({
         s2 || (this.patterns = s2 = {});
         const r3 = new DecodingContext(i2, n3, a2);
         s2[t2] = function(e3, t3, i3, n5, a3, s3) {
-          const r4 = [];
-          e3 || (r4.push({ x: -t3, y: 0 }), 0 === a3 && r4.push({ x: -3, y: -1 }, { x: 2, y: -2 }, { x: -2, y: -2 }));
-          const o2 = decodeBitmap(e3, (n5 + 1) * t3, i3, a3, false, 0, r4, s3), l2 = [];
+          const r5 = [];
+          e3 || (r5.push({ x: -t3, y: 0 }), 0 === a3 && r5.push({ x: -3, y: -1 }, { x: 2, y: -2 }, { x: -2, y: -2 }));
+          const o2 = decodeBitmap(e3, (n5 + 1) * t3, i3, a3, false, 0, r5, s3), l2 = [];
           for (let e4 = 0; e4 <= n5; e4++) {
             const n6 = [], a4 = t3 * e4, s4 = a4 + t3;
             for (let e5 = 0; e5 < i3; e5++) n6.push(o2[e5].subarray(a4, s4));
@@ -36593,8 +36593,8 @@ var init_pdfjs = __esm({
         }(e2.mmr, e2.patternWidth, e2.patternHeight, e2.maxPatternIndex, e2.template, r3);
       }
       onImmediateHalftoneRegion(e2, t2, i2, n3, a2) {
-        const s2 = this.patterns[t2[0]], r3 = e2.info, o2 = new DecodingContext(i2, n3, a2), l2 = function(e3, t3, i3, n5, a3, s3, r4, o3, l3, c2, h2, d2, u2, g2, f2) {
-          if (r4) throw new Jbig2Error("skip is not supported");
+        const s2 = this.patterns[t2[0]], r3 = e2.info, o2 = new DecodingContext(i2, n3, a2), l2 = function(e3, t3, i3, n5, a3, s3, r5, o3, l3, c2, h2, d2, u2, g2, f2) {
+          if (r5) throw new Jbig2Error("skip is not supported");
           if (0 !== o3) throw new Jbig2Error(`operator "${o3}" is not supported in halftone region`);
           const p2 = [];
           let m2, b2, y2;
@@ -36991,9 +36991,9 @@ var init_pdfjs = __esm({
         else if (1 === s2) s2 = 73 === n3 ? 2 : 0;
         else if (32 === n3 || 10 === n3 || 13 === n3) {
           a2 = e2.pos;
-          const i3 = e2.peekBytes(15), r4 = i3.length;
-          if (0 === r4) break;
-          for (let e3 = 0; e3 < r4; e3++) if (n3 = i3[e3], (0 !== n3 || 0 === i3[e3 + 1]) && 10 !== n3 && 13 !== n3 && (n3 < 32 || n3 > 127)) {
+          const i3 = e2.peekBytes(15), r5 = i3.length;
+          if (0 === r5) break;
+          for (let e3 = 0; e3 < r5; e3++) if (n3 = i3[e3], (0 !== n3 || 0 === i3[e3 + 1]) && 10 !== n3 && 13 !== n3 && (n3 < 32 || n3 > 127)) {
             s2 = 0;
             break;
           }
@@ -37572,9 +37572,9 @@ var init_pdfjs = __esm({
         const a2 = this.codespaceRanges;
         for (let s2 = 0, r3 = a2.length; s2 < r3; s2++) {
           n3 = (n3 << 8 | e2.charCodeAt(t2 + s2)) >>> 0;
-          const r4 = a2[s2];
-          for (let e3 = 0, t3 = r4.length; e3 < t3; ) {
-            const t4 = r4[e3++], a3 = r4[e3++];
+          const r5 = a2[s2];
+          for (let e3 = 0, t3 = r5.length; e3 < t3; ) {
+            const t4 = r5[e3++], a3 = r5[e3++];
             if (n3 >= t4 && n3 <= a3) return i2.charcode = n3, void (i2.length = s2 + 1);
           }
         }
@@ -37829,9 +37829,9 @@ var init_pdfjs = __esm({
             if (10 === l2 || 29 === l2) {
               const t3 = 10 === l2 ? i2 : n3;
               if (!t3) return c2 = Pn[l2], warn$1("Missing subrsIndex for " + c2.id), false;
-              let r4 = 32768;
-              t3.count < 1240 ? r4 = 107 : t3.count < 33900 && (r4 = 1131);
-              const o3 = s2[--a2] + r4;
+              let r5 = 32768;
+              t3.count < 1240 ? r5 = 107 : t3.count < 33900 && (r5 = 1131);
+              const o3 = s2[--a2] + r5;
               if (o3 < 0 || o3 >= t3.count || isNaN(o3)) return c2 = Pn[l2], warn$1("Out of bounds subrIndex for " + c2.id), false;
               e2.stackSize = a2, e2.callDepth++;
               if (!this.parseCharString(e2, t3.get(o3), i2, n3)) return false;
@@ -37946,8 +37946,8 @@ var init_pdfjs = __esm({
           128 & r3 && (s2[t3] &= 127, function() {
             const t4 = s2[e2++];
             for (o2 = 0; o2 < t4; o2++) {
-              const t5 = s2[e2++], r4 = (s2[e2++] << 8) + (255 & s2[e2++]);
-              a2[t5] = n3.indexOf(i2.get(r4));
+              const t5 = s2[e2++], r5 = (s2[e2++] << 8) + (255 & s2[e2++]);
+              a2[t5] = n3.indexOf(i2.get(r5));
             }
           }()), h2 = s2.subarray(t3, l3);
         }
@@ -37968,8 +37968,8 @@ var init_pdfjs = __esm({
             for (s2 = 0; s2 < r3; ++s2) {
               let t3 = i2[e2++] << 8 | i2[e2++];
               0 === s2 && 0 !== t3 && (warn$1("parseFDSelect: The first range must have a first GID of 0 -- trying to recover."), t3 = 0);
-              const n5 = i2[e2++], r4 = i2[e2] << 8 | i2[e2 + 1];
-              for (let e3 = t3; e3 < r4; ++e3) a2.push(n5);
+              const n5 = i2[e2++], r5 = i2[e2] << 8 | i2[e2 + 1];
+              for (let e3 = t3; e3 < r5; ++e3) a2.push(n5);
             }
             e2 += 2;
             break;
@@ -38592,10 +38592,10 @@ var init_pdfjs = __esm({
             let n5, a3;
             i3 ? (n5 = 4, a3 = readUint32) : (n5 = 2, a3 = (e4, t5) => 2 * readUint16(e4, t5));
             const s3 = [];
-            let r4 = a3(t4, 0);
+            let r5 = a3(t4, 0);
             for (let i4 = n5; i4 < t4.length; i4 += n5) {
               const n6 = a3(t4, i4);
-              s3.push(e3.subarray(r4, n6)), r4 = n6;
+              s3.push(e3.subarray(r5, n6)), r5 = n6;
             }
             return s3;
           }(a2, s2, o2), n3, t3);
@@ -38803,12 +38803,12 @@ var init_pdfjs = __esm({
         t2.setUint16(e2, this.instructions.length), e2 += 2, this.instructions.length && (new Uint8Array(t2.buffer, 0, t2.buffer.byteLength).set(this.instructions, e2), e2 += this.instructions.length);
         for (const i3 of s2) t2.setUint8(e2++, i3);
         for (let i3 = 0, a3 = n3.length; i3 < a3; i3++) {
-          const a4 = n3[i3], r4 = s2[i3];
-          2 & r4 ? t2.setUint8(e2++, a4) : 16 & r4 || (t2.setInt16(e2, a4), e2 += 2);
+          const a4 = n3[i3], r5 = s2[i3];
+          2 & r5 ? t2.setUint8(e2++, a4) : 16 & r5 || (t2.setInt16(e2, a4), e2 += 2);
         }
         for (let i3 = 0, n5 = a2.length; i3 < n5; i3++) {
-          const n6 = a2[i3], r4 = s2[i3];
-          4 & r4 ? t2.setUint8(e2++, n6) : 32 & r4 || (t2.setInt16(e2, n6), e2 += 2);
+          const n6 = a2[i3], r5 = s2[i3];
+          4 & r5 ? t2.setUint8(e2++, n6) : 32 & r5 || (t2.setInt16(e2, n6), e2 += 2);
         }
         return e2 - i2;
       }
@@ -39156,9 +39156,9 @@ var init_pdfjs = __esm({
             s2.properties.privateData[r3] = this.readBoolean();
         }
         for (const { encoded: t3, glyph: a3 } of n3) {
-          const n5 = new Type1CharString(), r4 = n5.convert(t3, i2, this.seacAnalysisEnabled);
+          const n5 = new Type1CharString(), r5 = n5.convert(t3, i2, this.seacAnalysisEnabled);
           let o3 = n5.output;
-          r4 && (o3 = [14]);
+          r5 && (o3 = [14]);
           const l3 = { glyphName: a3, charstring: o3, width: n5.width, lsb: n5.lsb, seac: n5.seac };
           if (".notdef" === a3 ? s2.charstrings.unshift(l3) : s2.charstrings.push(l3), e2.builtInEncoding) {
             const t4 = e2.builtInEncoding.indexOf(a3);
@@ -39207,13 +39207,13 @@ var init_pdfjs = __esm({
         s2 && (t2.skip(6), n3 = a2[5] << 24 | a2[4] << 16 | a2[3] << 8 | a2[2]);
         const r3 = function(e3, t3) {
           const i3 = [101, 101, 120, 101, 99], n5 = e3.pos;
-          let a3, s3, r4, o3;
+          let a3, s3, r5, o3;
           try {
             a3 = e3.getBytes(t3), s3 = a3.length;
           } catch {
           }
-          if (s3 === t3 && (r4 = findBlock(a3, i3, t3 - 2 * i3.length), r4.found && r4.length === t3)) return { stream: new Stream(a3), length: t3 };
-          for (warn$1('Invalid "Length1" property in Type1 font -- trying to recover.'), e3.pos = n5; r4 = findBlock(e3.peekBytes(2048), i3, 0), 0 !== r4.length; ) if (e3.pos += r4.length, r4.found) {
+          if (s3 === t3 && (r5 = findBlock(a3, i3, t3 - 2 * i3.length), r5.found && r5.length === t3)) return { stream: new Stream(a3), length: t3 };
+          for (warn$1('Invalid "Length1" property in Type1 font -- trying to recover.'), e3.pos = n5; r5 = findBlock(e3.peekBytes(2048), i3, 0), 0 !== r5.length; ) if (e3.pos += r5.length, r5.found) {
             o3 = e3.pos - n5;
             break;
           }
@@ -39457,25 +39457,25 @@ var init_pdfjs = __esm({
         function readTableEntry(e3) {
           const t3 = e3.getString(4), i3 = e3.getInt32() >>> 0, n5 = e3.getInt32() >>> 0, a3 = e3.getInt32() >>> 0, s3 = e3.pos;
           e3.pos = e3.start || 0, e3.skip(n5);
-          const r4 = e3.getBytes(a3);
-          return e3.pos = s3, "head" === t3 && (r4[8] = r4[9] = r4[10] = r4[11] = 0, r4[17] |= 32), { tag: t3, checksum: i3, length: a3, offset: n5, data: r4 };
+          const r5 = e3.getBytes(a3);
+          return e3.pos = s3, "head" === t3 && (r5[8] = r5[9] = r5[10] = r5[11] = 0, r5[17] |= 32), { tag: t3, checksum: i3, length: a3, offset: n5, data: r5 };
         }
         function readOpenTypeHeader(e3) {
           return { version: e3.getString(4), numTables: e3.getUint16(), searchRange: e3.getUint16(), entrySelector: e3.getUint16(), rangeShift: e3.getUint16() };
         }
         function sanitizeGlyph(e3, t3, i3, n5, a3, s3) {
-          const r4 = { length: 0, sizeOfInstructions: 0 };
-          if (t3 < 0 || t3 >= e3.length || i3 > e3.length || i3 - t3 <= 12) return r4;
+          const r5 = { length: 0, sizeOfInstructions: 0 };
+          if (t3 < 0 || t3 >= e3.length || i3 > e3.length || i3 - t3 <= 12) return r5;
           const o3 = e3.subarray(t3, i3), l3 = signedInt16(o3[2], o3[3]), c3 = signedInt16(o3[4], o3[5]), h3 = signedInt16(o3[6], o3[7]), d3 = signedInt16(o3[8], o3[9]);
           l3 > h3 && (writeSignedInt16(o3, 2, h3), writeSignedInt16(o3, 6, l3)), c3 > d3 && (writeSignedInt16(o3, 4, d3), writeSignedInt16(o3, 8, c3));
           const u3 = signedInt16(o3[0], o3[1]);
-          if (u3 < 0) return u3 < -1 || (n5.set(o3, a3), r4.length = o3.length), r4;
+          if (u3 < 0) return u3 < -1 || (n5.set(o3, a3), r5.length = o3.length), r5;
           let g3, f3 = 10, p3 = 0;
           for (g3 = 0; g3 < u3; g3++) {
             p3 = (o3[f3] << 8 | o3[f3 + 1]) + 1, f3 += 2;
           }
           const m3 = f3, b3 = o3[f3] << 8 | o3[f3 + 1];
-          r4.sizeOfInstructions = b3, f3 += 2 + b3;
+          r5.sizeOfInstructions = b3, f3 += 2 + b3;
           const y3 = f3;
           let w3 = 0;
           for (g3 = 0; g3 < p3; g3++) {
@@ -39491,18 +39491,18 @@ var init_pdfjs = __esm({
               0 === e5 && (o3[f3 - 1] ^= 8), g3 += e5, w3 += e5 * n6;
             }
           }
-          if (0 === w3) return r4;
+          if (0 === w3) return r5;
           let x3 = f3 + w3;
-          return x3 > o3.length ? r4 : !s3 && b3 > 0 ? (n5.set(o3.subarray(0, m3), a3), n5.set([0, 0], a3 + m3), n5.set(o3.subarray(y3, x3), a3 + m3 + 2), x3 -= b3, o3.length - x3 > 3 && (x3 = x3 + 3 & -4), r4.length = x3, r4) : o3.length - x3 > 3 ? (x3 = x3 + 3 & -4, n5.set(o3.subarray(0, x3), a3), r4.length = x3, r4) : (n5.set(o3, a3), r4.length = o3.length, r4);
+          return x3 > o3.length ? r5 : !s3 && b3 > 0 ? (n5.set(o3.subarray(0, m3), a3), n5.set([0, 0], a3 + m3), n5.set(o3.subarray(y3, x3), a3 + m3 + 2), x3 -= b3, o3.length - x3 > 3 && (x3 = x3 + 3 & -4), r5.length = x3, r5) : o3.length - x3 > 3 ? (x3 = x3 + 3 & -4, n5.set(o3.subarray(0, x3), a3), r5.length = x3, r5) : (n5.set(o3, a3), r5.length = o3.length, r5);
         }
         function readNameTable(e3) {
           const i3 = (t2.start || 0) + e3.offset;
           t2.pos = i3;
-          const n5 = [[], []], a3 = [], s3 = e3.length, r4 = i3 + s3;
+          const n5 = [[], []], a3 = [], s3 = e3.length, r5 = i3 + s3;
           if (0 !== t2.getUint16() || s3 < 6) return [n5, a3];
           const o3 = t2.getUint16(), l3 = t2.getUint16();
           let c3, h3;
-          for (c3 = 0; c3 < o3 && t2.pos + 12 <= r4; c3++) {
+          for (c3 = 0; c3 < o3 && t2.pos + 12 <= r5; c3++) {
             const e4 = { platform: t2.getUint16(), encoding: t2.getUint16(), language: t2.getUint16(), name: t2.getUint16(), length: t2.getUint16(), offset: t2.getUint16() };
             (isMacNameRecord(e4) || isWinNameRecord(e4)) && a3.push(e4);
           }
@@ -39510,7 +39510,7 @@ var init_pdfjs = __esm({
             const e4 = a3[c3];
             if (e4.length <= 0) continue;
             const s4 = i3 + l3 + e4.offset;
-            if (s4 + e4.length > r4) continue;
+            if (s4 + e4.length > r5) continue;
             t2.pos = s4;
             const o4 = e4.name;
             if (e4.encoding) {
@@ -39523,7 +39523,7 @@ var init_pdfjs = __esm({
         }
         const a2 = [0, 0, 0, 0, 0, 0, 0, 0, -2, -2, -2, -2, 0, 0, -2, -5, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, -1, 0, -1, -1, -1, -1, 1, -1, -999, 0, 1, 0, -1, -2, 0, -1, -2, -1, -1, 0, -1, -1, 0, 0, -999, -999, -1, -1, -1, -1, -2, -999, -2, -2, -999, 0, -2, -2, 0, 0, -2, 0, -2, 0, 0, 0, -2, -1, -1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, 0, 0, -1, 0, -1, -1, 0, -999, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, -999, -999, -999, -999, -999, -1, -1, -2, -2, 0, 0, 0, 0, -1, -1, -999, -2, -2, 0, 0, -1, -2, -2, 0, 0, 0, -1, -1, -1, -2];
         function sanitizeTTProgram(e3, t3) {
-          let i3, n5, s3, r4, o3, l3 = e3.data, c3 = 0, h3 = 0, d3 = 0;
+          let i3, n5, s3, r5, o3, l3 = e3.data, c3 = 0, h3 = 0, d3 = 0;
           const u3 = [], g3 = [], f3 = [];
           let p3 = t3.tooComplexToFollowFunctions, m3 = false, b3 = 0, y3 = 0;
           for (let e4 = l3.length; c3 < e4; ) {
@@ -39540,7 +39540,7 @@ var init_pdfjs = __esm({
               if (45 === e5) if (m3) m3 = false, h3 = c3;
               else {
                 if (o3 = g3.pop(), !o3) return warn$1("TT: ENDF bad stack"), void (t3.hintsValid = false);
-                r4 = f3.pop(), l3 = o3.data, c3 = o3.i, t3.functionsStackDeltas[r4] = u3.length - o3.stackTop;
+                r5 = f3.pop(), l3 = o3.data, c3 = o3.i, t3.functionsStackDeltas[r5] = u3.length - o3.stackTop;
               }
               else if (137 === e5) (m3 || y3) && (warn$1("TT: nested IDEFs not allowed"), p3 = true), m3 = true, d3 = c3;
               else if (88 === e5) ++b3;
@@ -39550,15 +39550,15 @@ var init_pdfjs = __esm({
                 const e6 = u3.at(-1);
                 e6 > 0 && (c3 += e6 - 1);
               }
-            } else (m3 || y3) && (warn$1("TT: nested FDEFs not allowed"), p3 = true), m3 = true, d3 = c3, r4 = u3.pop(), t3.functionsDefined[r4] = { data: l3, i: c3 };
+            } else (m3 || y3) && (warn$1("TT: nested FDEFs not allowed"), p3 = true), m3 = true, d3 = c3, r5 = u3.pop(), t3.functionsDefined[r5] = { data: l3, i: c3 };
             else if (!m3 && !y3) {
-              if (r4 = u3.at(-1), isNaN(r4)) info$1("TT: CALL empty stack (or invalid entry).");
-              else if (t3.functionsUsed[r4] = true, r4 in t3.functionsStackDeltas) {
-                const e6 = u3.length + t3.functionsStackDeltas[r4];
+              if (r5 = u3.at(-1), isNaN(r5)) info$1("TT: CALL empty stack (or invalid entry).");
+              else if (t3.functionsUsed[r5] = true, r5 in t3.functionsStackDeltas) {
+                const e6 = u3.length + t3.functionsStackDeltas[r5];
                 if (e6 < 0) return warn$1("TT: CALL invalid functions stack delta."), void (t3.hintsValid = false);
                 u3.length = e6;
-              } else if (r4 in t3.functionsDefined && !f3.includes(r4)) {
-                if (g3.push({ data: l3, i: c3, stackTop: u3.length - 1 }), f3.push(r4), o3 = t3.functionsDefined[r4], !o3) return warn$1("TT: CALL non-existent function"), void (t3.hintsValid = false);
+              } else if (r5 in t3.functionsDefined && !f3.includes(r5)) {
+                if (g3.push({ data: l3, i: c3, stackTop: u3.length - 1 }), f3.push(r5), o3 = t3.functionsDefined[r5], !o3) return warn$1("TT: CALL non-existent function"), void (t3.hintsValid = false);
                 l3 = o3.data, c3 = o3.i;
               }
             }
@@ -39576,8 +39576,8 @@ var init_pdfjs = __esm({
               for (i4 = 0, n6 = t4.length; i4 < n6; i4++) a3 += t4[i4].length;
               a3 = a3 + 3 & -4;
               const s4 = new Uint8Array(a3);
-              let r5 = 0;
-              for (i4 = 0, n6 = t4.length; i4 < n6; i4++) s4.set(t4[i4], r5), r5 += t4[i4].length;
+              let r6 = 0;
+              for (i4 = 0, n6 = t4.length; i4 < n6; i4++) s4.set(t4[i4], r6), r6 += t4[i4].length;
               e4.data = s4, e4.length = a3;
             }
           }(e3, w3);
@@ -39590,26 +39590,26 @@ var init_pdfjs = __esm({
               assert$1("ttcf" === t4, "Must be a TrueType Collection font.");
               const i4 = e5.getUint16(), n6 = e5.getUint16(), a4 = e5.getInt32() >>> 0, s4 = [];
               for (let t5 = 0; t5 < a4; t5++) s4.push(e5.getInt32() >>> 0);
-              const r4 = { ttcTag: t4, majorVersion: i4, minorVersion: n6, numFonts: a4, offsetTable: s4 };
+              const r5 = { ttcTag: t4, majorVersion: i4, minorVersion: n6, numFonts: a4, offsetTable: s4 };
               switch (i4) {
                 case 1:
-                  return r4;
+                  return r5;
                 case 2:
-                  return r4.dsigTag = e5.getInt32() >>> 0, r4.dsigLength = e5.getInt32() >>> 0, r4.dsigOffset = e5.getInt32() >>> 0, r4;
+                  return r5.dsigTag = e5.getInt32() >>> 0, r5.dsigLength = e5.getInt32() >>> 0, r5.dsigOffset = e5.getInt32() >>> 0, r5;
               }
               throw new ti(`Invalid TrueType Collection majorVersion: ${i4}.`);
             }(e4), a3 = t3.split("+");
             let s3;
-            for (let r4 = 0; r4 < i3; r4++) {
-              e4.pos = (e4.start || 0) + n5[r4];
+            for (let r5 = 0; r5 < i3; r5++) {
+              e4.pos = (e4.start || 0) + n5[r5];
               const i4 = readOpenTypeHeader(e4), o3 = readTables(e4, i4.numTables);
               if (!o3.name) throw new ti('TrueType Collection font must contain a "name" table.');
               const [l3] = readNameTable(o3.name);
-              for (let e5 = 0, n6 = l3.length; e5 < n6; e5++) for (let n7 = 0, r5 = l3[e5].length; n7 < r5; n7++) {
-                const r6 = l3[e5][n7]?.replaceAll(/\s/g, "");
-                if (r6) {
-                  if (r6 === t3) return { header: i4, tables: o3 };
-                  if (!(a3.length < 2)) for (const e6 of a3) r6 === e6 && (s3 = { name: e6, header: i4, tables: o3 });
+              for (let e5 = 0, n6 = l3.length; e5 < n6; e5++) for (let n7 = 0, r6 = l3[e5].length; n7 < r6; n7++) {
+                const r7 = l3[e5][n7]?.replaceAll(/\s/g, "");
+                if (r7) {
+                  if (r7 === t3) return { header: i4, tables: o3 };
+                  if (!(a3.length < 2)) for (const e6 of a3) r7 === e6 && (s3 = { name: e6, header: i4, tables: o3 });
                 }
               }
             }
@@ -39679,10 +39679,10 @@ var init_pdfjs = __esm({
         if (w2 || (delete r3.fpgm, delete r3.prep, delete r3["cvt "]), function(e3, t3, i3, n5, a3, s3) {
           if (!t3) return void (i3 && (i3.data = null));
           e3.pos = (e3.start || 0) + t3.offset, e3.pos += 4, e3.pos += 2, e3.pos += 2, e3.pos += 2, e3.pos += 2, e3.pos += 2, e3.pos += 2, e3.pos += 2, e3.pos += 2, e3.pos += 2;
-          const r4 = e3.getUint16();
+          const r5 = e3.getUint16();
           e3.pos += 8, e3.pos += 2;
           let o3 = e3.getUint16();
-          if (0 !== r4) {
+          if (0 !== r5) {
             2 & int16(n5.data[44], n5.data[45]) || (t3.data[22] = 0, t3.data[23] = 0);
           }
           o3 > a3 && (info$1(`The numOfMetrics (${o3}) should not be greater than the numGlyphs (${a3}).`), o3 = a3, t3.data[34] = (65280 & o3) >> 8, t3.data[35] = 255 & o3);
@@ -39693,8 +39693,8 @@ var init_pdfjs = __esm({
           }
         }(t2, r3.hhea, r3.hmtx, r3.head, p2, m2), !r3.head) throw new ti('Required "head" table is not found');
         !function(e3, t3, i3) {
-          const n5 = e3.data, a3 = (s3 = n5[0], r4 = n5[1], o3 = n5[2], l3 = n5[3], (s3 << 24) + (r4 << 16) + (o3 << 8) + l3);
-          var s3, r4, o3, l3;
+          const n5 = e3.data, a3 = (s3 = n5[0], r5 = n5[1], o3 = n5[2], l3 = n5[3], (s3 << 24) + (r5 << 16) + (o3 << 8) + l3);
+          var s3, r5, o3, l3;
           a3 >> 16 != 1 && (info$1("Attempting to fix invalid version in head table: " + a3), n5[0] = 0, n5[1] = 1, n5[2] = 0, n5[3] = 0);
           const c3 = int16(n5[50], n5[51]);
           if (c3 < 0 || c3 > 1) {
@@ -39709,7 +39709,7 @@ var init_pdfjs = __esm({
         }(r3.head, d2, c2 ? r3.loca.length : 0);
         let x2 = /* @__PURE__ */ Object.create(null);
         if (c2) {
-          const e3 = int16(r3.head.data[50], r3.head.data[51]), t3 = function(e4, t4, i3, n5, a3, s3, r4) {
+          const e3 = int16(r3.head.data[50], r3.head.data[51]), t3 = function(e4, t4, i3, n5, a3, s3, r5) {
             let o3, l3, c3;
             n5 ? (o3 = 4, l3 = function(e5, t5) {
               return e5[t5] << 24 | e5[t5 + 1] << 16 | e5[t5 + 2] << 8 | e5[t5 + 3];
@@ -39745,7 +39745,7 @@ var init_pdfjs = __esm({
             let S3 = 0;
             for (c3(u3, 0, S3), m3 = 0, b3 = o3; m3 < i3; m3++, b3 += o3) {
               const e5 = sanitizeGlyph(g3, y3[m3].offset, y3[m3].endOffset, p3, S3, a3), t5 = e5.length;
-              0 === t5 && (x3[m3] = true), e5.sizeOfInstructions > r4 && (r4 = e5.sizeOfInstructions), S3 += t5, c3(u3, b3, S3);
+              0 === t5 && (x3[m3] = true), e5.sizeOfInstructions > r5 && (r5 = e5.sizeOfInstructions), S3 += t5, c3(u3, b3, S3);
             }
             if (0 === S3) {
               const e5 = new Uint8Array([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 49, 0]);
@@ -39755,7 +39755,7 @@ var init_pdfjs = __esm({
               const i4 = l3(u3, o3);
               p3.length > i4 + S3 ? t4.data = p3.subarray(0, i4 + S3) : (t4.data = new Uint8Array(i4 + S3), t4.data.set(p3.subarray(0, S3))), t4.data.set(p3.subarray(0, i4), S3), c3(e4.data, u3.length - o3, S3 + i4);
             } else t4.data = p3.subarray(0, S3);
-            return { missingGlyphs: x3, maxSizeOfInstructions: r4 };
+            return { missingGlyphs: x3, maxSizeOfInstructions: r5 };
           }(r3.loca, r3.glyf, d2, e3, w2, m2, y2);
           x2 = t3.missingGlyphs, h2 >= 65536 && r3.maxp.length >= 32 && (r3.maxp.data[26] = t3.maxSizeOfInstructions >> 8, r3.maxp.data[27] = 255 & t3.maxSizeOfInstructions);
         }
@@ -39765,11 +39765,11 @@ var init_pdfjs = __esm({
         this.ascent = S2.ascent / S2.unitsPerEm, this.descent = S2.descent / S2.unitsPerEm, this.lineGap = S2.lineGap / S2.unitsPerEm, this.cssFontInfo?.lineHeight ? (this.lineHeight = this.cssFontInfo.metrics.lineHeight, this.lineGap = this.cssFontInfo.metrics.lineGap) : this.lineHeight = this.ascent - this.descent + this.lineGap, r3.post && function(e3, i3, n5) {
           const a3 = (t2.start || 0) + e3.offset;
           t2.pos = a3;
-          const s3 = a3 + e3.length, r4 = t2.getInt32();
+          const s3 = a3 + e3.length, r5 = t2.getInt32();
           let o3;
           t2.skip(28);
           let l3, c3 = true;
-          switch (r4) {
+          switch (r5) {
             case 65536:
               o3 = Fn;
               break;
@@ -39803,7 +39803,7 @@ var init_pdfjs = __esm({
             case 196608:
               break;
             default:
-              warn$1("Unknown/unsupported post table version " + r4), c3 = false, i3.defaultEncoding && (o3 = i3.defaultEncoding);
+              warn$1("Unknown/unsupported post table version " + r5), c3 = false, i3.defaultEncoding && (o3 = i3.defaultEncoding);
           }
           i3.glyphNames = o3;
         }(r3.post, i2, d2), r3.post = { tag: "post", data: createPostTable(i2) };
@@ -39823,9 +39823,9 @@ var init_pdfjs = __esm({
             if (!e4) return warn$1("No cmap table available."), { platformId: -1, encodingId: -1, mappings: [], hasShortCmap: false };
             let a4, s4 = (t3.start || 0) + e4.offset;
             t3.pos = s4, t3.skip(2);
-            const r4 = t3.getUint16();
+            const r5 = t3.getUint16();
             let o4, l4 = false;
-            for (let e5 = 0; e5 < r4; e5++) {
+            for (let e5 = 0; e5 < r5; e5++) {
               const a5 = t3.getUint16(), s5 = t3.getUint16(), c4 = t3.getInt32() >>> 0;
               let h4 = false;
               if (o4?.platformId !== a5 || o4?.encodingId !== s5) {
@@ -39834,7 +39834,7 @@ var init_pdfjs = __esm({
                   if (i3 && 3 === a5 && 0 === s5) {
                     h4 = true;
                     let i4 = true;
-                    if (e5 < r4 - 1) {
+                    if (e5 < r5 - 1) {
                       const e6 = t3.peekBytes(2);
                       int16(e6[0], e6[1]) < a5 && (i4 = false);
                     }
@@ -39883,18 +39883,18 @@ var init_pdfjs = __esm({
               for (n7 = 0; n7 < e5; n7++) i4.push({ end: t3.getUint16() });
               for (t3.skip(2), n7 = 0; n7 < e5; n7++) i4[n7].start = t3.getUint16();
               for (n7 = 0; n7 < e5; n7++) i4[n7].delta = t3.getUint16();
-              let r5, o5 = 0;
+              let r6, o5 = 0;
               for (n7 = 0; n7 < e5; n7++) {
                 a4 = i4[n7];
                 const s5 = t3.getUint16();
-                s5 ? (r5 = (s5 >> 1) - (e5 - n7), a4.offsetIndex = r5, o5 = Math.max(o5, r5 + a4.end - a4.start + 1)) : a4.offsetIndex = -1;
+                s5 ? (r6 = (s5 >> 1) - (e5 - n7), a4.offsetIndex = r6, o5 = Math.max(o5, r6 + a4.end - a4.start + 1)) : a4.offsetIndex = -1;
               }
               const l5 = [];
               for (u3 = 0; u3 < o5; u3++) l5.push(t3.getUint16());
               for (n7 = 0; n7 < e5; n7++) {
                 a4 = i4[n7], s4 = a4.start;
                 const e6 = a4.end, t4 = a4.delta;
-                for (r5 = a4.offsetIndex, u3 = s4; u3 <= e6; u3++) 65535 !== u3 && (g3 = r5 < 0 ? u3 : l5[r5 + u3 - s4], g3 = g3 + t4 & 65535, d3.push({ charCode: u3, glyphId: g3 }));
+                for (r6 = a4.offsetIndex, u3 = s4; u3 <= e6; u3++) 65535 !== u3 && (g3 = r6 < 0 ? u3 : l5[r6 + u3 - s4], g3 = g3 + t4 & 65535, d3.push({ charCode: u3, glyphId: g3 }));
               }
             } else if (6 === c3) {
               t3.skip(4);
@@ -39928,9 +39928,9 @@ var init_pdfjs = __esm({
           if (!i2.hasEncoding || "MacRomanEncoding" !== i2.baseEncodingName && "WinAnsiEncoding" !== i2.baseEncodingName || (o3 = getEncoding(i2.baseEncodingName)), i2.hasEncoding && !this.isSymbolicFont && (3 === n5 && 1 === a3 || 1 === n5 && 0 === a3)) {
             const e4 = mn();
             for (let t3 = 0; t3 < 256; t3++) {
-              let r4;
-              if (r4 = void 0 !== this.differences[t3] ? this.differences[t3] : o3.length && "" !== o3[t3] ? o3[t3] : un[t3], !r4) continue;
-              const l4 = recoverGlyphName(r4, e4);
+              let r5;
+              if (r5 = void 0 !== this.differences[t3] ? this.differences[t3] : o3.length && "" !== o3[t3] ? o3[t3] : un[t3], !r5) continue;
+              const l4 = recoverGlyphName(r5, e4);
               let c3;
               if (3 === n5 && 1 === a3 ? c3 = e4[l4] : 1 === n5 && 0 === a3 && (c3 = dn.indexOf(l4)), void 0 === c3) {
                 if (!i2.glyphNames && i2.hasIncludedToUnicodeMap && !(this.toUnicode instanceof IdentityToUnicodeMap)) {
@@ -40223,8 +40223,8 @@ var init_pdfjs = __esm({
         const g2 = e2.getArray("Extend");
         var f2, p2;
         if (f2 = g2, p2 = 2, Array.isArray(f2) && f2.length === p2 && f2.every((e3) => "boolean" == typeof e3) && ([d2, u2] = g2), !(this.shadingType !== da || d2 && u2)) {
-          const [e3, t3, i3, n5, a3, s3] = this.coordsArr, r4 = Math.hypot(e3 - n5, t3 - a3);
-          i3 <= s3 + r4 && s3 <= i3 + r4 && warn$1("Unsupported radial gradient.");
+          const [e3, t3, i3, n5, a3, s3] = this.coordsArr, r5 = Math.hypot(e3 - n5, t3 - a3);
+          i3 <= s3 + r5 && s3 <= i3 + r5 && warn$1("Unsupported radial gradient.");
         }
         this.extendStart = d2, this.extendEnd = u2;
         const m2 = e2.getRaw("Function"), b2 = n3.create(m2, true), y2 = (c2 - l2) / 840, w2 = this.colorStops = [];
@@ -40442,12 +40442,12 @@ var init_pdfjs = __esm({
           m2[0] = (y2[0] * (d2 - e3) + x2[0] * e3) / d2 | 0, m2[1] = (y2[1] * (d2 - e3) + x2[1] * e3) / d2 | 0, m2[2] = (y2[2] * (d2 - e3) + x2[2] * e3) / d2 | 0, b2[0] = (w2[0] * (d2 - e3) + S2[0] * e3) / d2 | 0, b2[1] = (w2[1] * (d2 - e3) + S2[1] * e3) / d2 | 0, b2[2] = (w2[2] * (d2 - e3) + S2[2] * e3) / d2 | 0;
           for (let t3 = 0; t3 <= h2; t3++, p2++) {
             if (!(0 !== e3 && e3 !== d2 || 0 !== t3 && t3 !== h2)) continue;
-            let s3 = 0, r4 = 0, o3 = 0;
+            let s3 = 0, r5 = 0, o3 = 0;
             for (let n5 = 0; n5 <= 3; n5++) for (let l4 = 0; l4 <= 3; l4++, o3++) {
               const c3 = v3[e3][n5] * C2[t3][l4];
-              s3 += i2[a2[o3]][0] * c3, r4 += i2[a2[o3]][1] * c3;
+              s3 += i2[a2[o3]][0] * c3, r5 += i2[a2[o3]][1] * c3;
             }
-            g2[p2] = i2.length, i2.push([s3, r4]), f2[p2] = n3.length;
+            g2[p2] = i2.length, i2.push([s3, r5]), f2[p2] = n3.length;
             const l3 = new Uint8Array(3);
             l3[0] = (m2[0] * (h2 - t3) + b2[0] * t3) / h2 | 0, l3[1] = (m2[1] * (h2 - t3) + b2[1] * t3) / h2 | 0, l3[2] = (m2[2] * (h2 - t3) + b2[2] * t3) / h2 | 0, n3.push(l3);
           }
@@ -40876,11 +40876,11 @@ var init_pdfjs = __esm({
           for (p2 = 0; p2 < s2; ++p2) {
             const i4 = n3[p2][0], a3 = n3[p2][1];
             let s3 = interpolate(MathClamp$1(e3[t3 + p2], i4, a3), i4, a3, h2[p2][0], h2[p2][1]);
-            const r4 = o2[p2];
-            s3 = MathClamp$1(s3, 0, r4 - 1);
-            const l4 = s3 < r4 - 1 ? Math.floor(s3) : s3 - 1, d3 = l4 + 1 - s3, u3 = s3 - l4, w2 = l4 * b2, x2 = w2 + b2;
+            const r5 = o2[p2];
+            s3 = MathClamp$1(s3, 0, r5 - 1);
+            const l4 = s3 < r5 - 1 ? Math.floor(s3) : s3 - 1, d3 = l4 + 1 - s3, u3 = s3 - l4, w2 = l4 * b2, x2 = w2 + b2;
             for (m2 = 0; m2 < c3; m2++) m2 & y2 ? (g2[m2] *= u3, f2[m2] += x2) : (g2[m2] *= d3, f2[m2] += w2);
-            b2 *= r4, y2 <<= 1;
+            b2 *= r5, y2 <<= 1;
           }
           for (m2 = 0; m2 < r3; ++m2) {
             let e4 = 0;
@@ -40931,16 +40931,16 @@ var init_pdfjs = __esm({
         let d2 = 8192;
         const u2 = new Float32Array(l2);
         return function(e3, t3, i3, n5) {
-          let s3, r4, g2 = "";
+          let s3, r5, g2 = "";
           const f2 = u2;
-          for (s3 = 0; s3 < l2; s3++) r4 = e3[t3 + s3], f2[s3] = r4, g2 += r4 + "_";
+          for (s3 = 0; s3 < l2; s3++) r5 = e3[t3 + s3], f2[s3] = r5, g2 += r5 + "_";
           const p2 = h2[g2];
           if (void 0 !== p2) return void i3.set(p2, n5);
           const m2 = new Float32Array(o2), b2 = c2.execute(f2), y2 = b2.length - o2;
           for (s3 = 0; s3 < o2; s3++) {
-            r4 = b2[y2 + s3];
+            r5 = b2[y2 + s3];
             let e4 = a2[2 * s3];
-            r4 < e4 ? r4 = e4 : (e4 = a2[2 * s3 + 1], r4 > e4 && (r4 = e4)), m2[s3] = r4;
+            r5 < e4 ? r5 = e4 : (e4 = a2[2 * s3 + 1], r5 > e4 && (r5 = e4)), m2[s3] = r5;
           }
           d2 > 0 && (d2--, h2[g2] = m2), i3.set(m2, n5);
         };
@@ -41278,8 +41278,8 @@ var init_pdfjs = __esm({
         for (let e3 = 0, t3 = n3.length; e3 < t3; e3++) {
           const t4 = n3[e3], a3 = new ExpressionBuilderVisitor();
           t4.visit(a3);
-          const s3 = i2[2 * e3], r4 = i2[2 * e3 + 1], o3 = [a3.toString()];
-          s3 > t4.min && (o3.unshift("Math.max(", s3, ", "), o3.push(")")), r4 < t4.max && (o3.unshift("Math.min(", r4, ", "), o3.push(")")), o3.unshift("dest[destOffset + ", e3, "] = "), o3.push(";"), m2.push(o3.join(""));
+          const s3 = i2[2 * e3], r5 = i2[2 * e3 + 1], o3 = [a3.toString()];
+          s3 > t4.min && (o3.unshift("Math.max(", s3, ", "), o3.push(")")), r5 < t4.max && (o3.unshift("Math.min(", r5, ", "), o3.push(")")), o3.unshift("dest[destOffset + ", e3, "] = "), o3.push(";"), m2.push(o3.join(""));
         }
         return m2.join("\n");
       }
@@ -42027,7 +42027,7 @@ var init_pdfjs = __esm({
           if (this.parsingType3Font) return b2 = function({ data: e4, width: t3, height: i3 }) {
             if (t3 > 1e3 || i3 > 1e3) return null;
             const n5 = new Uint8Array([0, 2, 4, 0, 1, 0, 5, 4, 8, 10, 0, 8, 0, 2, 1, 0]), a3 = t3 + 1, s3 = new Uint8Array(a3 * (i3 + 1));
-            let r4, o3, l3;
+            let r5, o3, l3;
             const c3 = t3 + 7 & -8, h3 = new Uint8Array(c3 * i3);
             let d3 = 0;
             for (const t4 of e4) {
@@ -42036,21 +42036,21 @@ var init_pdfjs = __esm({
             }
             let u3 = 0;
             for (d3 = 0, 0 !== h3[d3] && (s3[0] = 1, ++u3), o3 = 1; o3 < t3; o3++) h3[d3] !== h3[d3 + 1] && (s3[o3] = h3[d3] ? 2 : 1, ++u3), d3++;
-            for (0 !== h3[d3] && (s3[o3] = 2, ++u3), r4 = 1; r4 < i3; r4++) {
-              d3 = r4 * c3, l3 = r4 * a3, h3[d3 - c3] !== h3[d3] && (s3[l3] = h3[d3] ? 1 : 8, ++u3);
+            for (0 !== h3[d3] && (s3[o3] = 2, ++u3), r5 = 1; r5 < i3; r5++) {
+              d3 = r5 * c3, l3 = r5 * a3, h3[d3 - c3] !== h3[d3] && (s3[l3] = h3[d3] ? 1 : 8, ++u3);
               let e5 = (h3[d3] ? 4 : 0) + (h3[d3 - c3] ? 8 : 0);
               for (o3 = 1; o3 < t3; o3++) e5 = (e5 >> 2) + (h3[d3 + 1] ? 4 : 0) + (h3[d3 - c3 + 1] ? 8 : 0), n5[e5] && (s3[l3 + o3] = n5[e5], ++u3), d3++;
               if (h3[d3 - c3] !== h3[d3] && (s3[l3 + o3] = h3[d3] ? 2 : 4, ++u3), u3 > 1e3) return null;
             }
-            for (d3 = c3 * (i3 - 1), l3 = r4 * a3, 0 !== h3[d3] && (s3[l3] = 8, ++u3), o3 = 1; o3 < t3; o3++) h3[d3] !== h3[d3 + 1] && (s3[l3 + o3] = h3[d3] ? 4 : 8, ++u3), d3++;
+            for (d3 = c3 * (i3 - 1), l3 = r5 * a3, 0 !== h3[d3] && (s3[l3] = 8, ++u3), o3 = 1; o3 < t3; o3++) h3[d3] !== h3[d3 + 1] && (s3[l3 + o3] = h3[d3] ? 4 : 8, ++u3), d3++;
             if (0 !== h3[d3] && (s3[l3 + o3] = 4, ++u3), u3 > 1e3) return null;
             const g3 = new Int32Array([0, a3, -1, 0, -a3, 0, 0, 0, 1]), f3 = [], { a: p3, b: m3, c: b3, d: y3, e: w3, f: x3 } = new DOMMatrix().scaleSelf(1 / t3, -1 / i3).translateSelf(0, -i3);
-            for (r4 = 0; u3 && r4 <= i3; r4++) {
-              let e5 = r4 * a3;
+            for (r5 = 0; u3 && r5 <= i3; r5++) {
+              let e5 = r5 * a3;
               const i4 = e5 + t3;
               for (; e5 < i4 && !s3[e5]; ) e5++;
               if (e5 === i4) continue;
-              let n6 = e5 % a3, o4 = r4;
+              let n6 = e5 % a3, o4 = r5;
               f3.push(Xt, p3 * n6 + b3 * o4 + w3, m3 * n6 + y3 * o4 + x3);
               const l4 = e5;
               let c4 = s3[e5];
@@ -42062,7 +42062,7 @@ var init_pdfjs = __esm({
                 const i5 = s3[e5];
                 5 !== i5 && 10 !== i5 ? (c4 = i5, s3[e5] = 0) : (c4 = i5 & 51 * c4 >> 4, s3[e5] &= c4 >> 2 | c4 << 2), n6 = e5 % a3, o4 = e5 / a3 | 0, f3.push(qt, p3 * n6 + b3 * o4 + w3, m3 * n6 + y3 * o4 + x3), s3[e5] || --u3;
               } while (l4 !== e5);
-              --r4;
+              --r5;
             }
             return [Ht, [new Float32Array(f3)], new Float32Array([0, 0, t3, i3])];
           }(p2), b2 ? void n3.addImageOps(Ut, b2, f2) : (warn$1("Cannot compile Type3 glyph."), void n3.addImageOps(Dt, [p2], f2));
@@ -42163,15 +42163,15 @@ var init_pdfjs = __esm({
         let h2 = true;
         const d2 = [];
         let u2 = Promise.resolve();
-        for (const [n5, r4] of t2) switch (n5) {
+        for (const [n5, r5] of t2) switch (n5) {
           case "Type":
             break;
           case "LW":
-            if ("number" != typeof r4) {
-              warn$1(`Invalid LW (line width): ${r4}`);
+            if ("number" != typeof r5) {
+              warn$1(`Invalid LW (line width): ${r5}`);
               break;
             }
-            d2.push([n5, Math.abs(r4)]);
+            d2.push([n5, Math.abs(r5)]);
             break;
           case "LC":
           case "LJ":
@@ -42181,25 +42181,25 @@ var init_pdfjs = __esm({
           case "FL":
           case "CA":
           case "ca":
-            d2.push([n5, r4]);
+            d2.push([n5, r5]);
             break;
           case "Font":
-            h2 = false, u2 = u2.then(() => this.handleSetFont(e2, null, r4[0], i2, a2, s2.state).then(function(e3) {
-              i2.addDependency(e3), d2.push([n5, [e3, r4[1]]]);
+            h2 = false, u2 = u2.then(() => this.handleSetFont(e2, null, r5[0], i2, a2, s2.state).then(function(e3) {
+              i2.addDependency(e3), d2.push([n5, [e3, r5[1]]]);
             }));
             break;
           case "BM":
-            d2.push([n5, normalizeBlendMode(r4)]);
+            d2.push([n5, normalizeBlendMode(r5)]);
             break;
           case "SMask":
-            if (isName(r4, "None")) {
+            if (isName(r5, "None")) {
               d2.push([n5, false]);
               break;
             }
-            r4 instanceof Dict ? (h2 = false, u2 = u2.then(() => this.handleSMask(r4, e2, i2, a2, s2, o2, l2)), d2.push([n5, true])) : warn$1("Unsupported SMask type");
+            r5 instanceof Dict ? (h2 = false, u2 = u2.then(() => this.handleSMask(r5, e2, i2, a2, s2, o2, l2)), d2.push([n5, true])) : warn$1("Unsupported SMask type");
             break;
           case "TR":
-            const t3 = this.handleTransferFunction(r4);
+            const t3 = this.handleTransferFunction(r5);
             d2.push([n5, t3]);
             break;
           case "OP":
@@ -42434,10 +42434,10 @@ var init_pdfjs = __esm({
             }, a3);
           };
           t2.ensureNotTerminated(), x2.reset();
-          const r4 = {};
+          const r5 = {};
           let o3, S2, v3, C2, k2, T2;
-          for (; !(o3 = x2.check()) && (r4.args = null, w2.read(r4)); ) {
-            let e4 = r4.args, a4 = r4.fn;
+          for (; !(o3 = x2.check()) && (r5.args = null, w2.read(r5)); ) {
+            let e4 = r5.args, a4 = r5.fn;
             switch (0 | a4) {
               case bt:
                 if (T2 = e4[0] instanceof Name, k2 = e4[0].name, T2) {
@@ -42456,13 +42456,13 @@ var init_pdfjs = __esm({
                     s3 = h2.fetch(s3);
                   }
                   if (!(s3 instanceof BaseStream)) throw new ti("XObject should be a stream");
-                  const r6 = s3.dict.get("Subtype");
-                  if (!(r6 instanceof Name)) throw new ti("XObject should have a Name subtype");
-                  if ("Form" === r6.name) return y2.save(), void c2.buildFormXObject(i2, s3, null, n3, t2, y2.state.clone({ newPath: true }), u2, l2).then(function() {
+                  const r7 = s3.dict.get("Subtype");
+                  if (!(r7 instanceof Name)) throw new ti("XObject should have a Name subtype");
+                  if ("Form" === r7.name) return y2.save(), void c2.buildFormXObject(i2, s3, null, n3, t2, y2.state.clone({ newPath: true }), u2, l2).then(function() {
                     y2.restore(), e5();
                   }, a5);
-                  if ("Image" !== r6.name) {
-                    if ("PS" !== r6.name) throw new ti(`Unhandled XObject subtype ${r6.name}`);
+                  if ("Image" !== r7.name) {
+                    if ("PS" !== r7.name) throw new ti(`Unhandled XObject subtype ${r7.name}`);
                     info$1("Ignored XObject subtype PS"), e5();
                   } else c2.buildPaintImageXObject({ resources: i2, image: s3, operatorList: n3, cacheKey: k2, localImageCache: d2, localColorSpaceCache: u2 }).then(e5, a5);
                 }).catch(function(e5) {
@@ -42472,9 +42472,9 @@ var init_pdfjs = __esm({
                   }
                 }));
               case He:
-                const r5 = e4[1];
+                const r6 = e4[1];
                 return void next(c2.handleSetFont(i2, e4, null, n3, t2, y2.state, s2).then(function(e5) {
-                  n3.addDependency(e5), n3.addOp(He, [e5, r5]);
+                  n3.addDependency(e5), n3.addOp(He, [e5, r6]);
                 }));
               case mt:
                 const o4 = e4[0].cacheKey;
@@ -42617,9 +42617,9 @@ var init_pdfjs = __esm({
                   if (!T2) throw new ti("GState must be referred to by name.");
                   const s3 = i2.get("ExtGState");
                   if (!(s3 instanceof Dict)) throw new ti("ExtGState should be a dictionary.");
-                  const r6 = s3.get(k2);
-                  if (!(r6 instanceof Dict)) throw new ti("GState should be a dictionary.");
-                  c2.setGState({ resources: i2, gState: r6, operatorList: n3, cacheKey: k2, task: t2, stateManager: y2, localGStateCache: g2, localColorSpaceCache: u2, seenRefs: l2 }).then(e5, a5);
+                  const r7 = s3.get(k2);
+                  if (!(r7 instanceof Dict)) throw new ti("GState should be a dictionary.");
+                  c2.setGState({ resources: i2, gState: r7, operatorList: n3, cacheKey: k2, task: t2, stateManager: y2, localGStateCache: g2, localColorSpaceCache: u2, seenRefs: l2 }).then(e5, a5);
                 }).catch(function(e5) {
                   if (!(e5 instanceof ii)) {
                     if (!c2.options.ignoreErrors) throw e5;
@@ -42791,8 +42791,8 @@ var init_pdfjs = __esm({
           if (!M2.font || !y2.prevTransform) return true;
           let a3 = y2.prevTransform[4], s3 = y2.prevTransform[5];
           if (a3 === i3 && s3 === n5) return true;
-          let r4 = -1;
-          switch (t2[0] && 0 === t2[1] && 0 === t2[2] ? r4 = t2[0] > 0 ? 0 : 180 : t2[1] && 0 === t2[0] && 0 === t2[3] && (r4 = t2[1] > 0 ? 90 : 270), r4) {
+          let r5 = -1;
+          switch (t2[0] && 0 === t2[1] && 0 === t2[2] ? r5 = t2[0] > 0 ? 0 : 180 : t2[1] && 0 === t2[0] && 0 === t2[3] && (r5 = t2[1] > 0 ? 90 : 270), r5) {
             case 0:
               break;
             case 90:
@@ -42808,8 +42808,8 @@ var init_pdfjs = __esm({
               [i3, n5] = applyInverseRotation(i3, n5, t2), [a3, s3] = applyInverseRotation(a3, s3, y2.prevTransform);
           }
           if (M2.font.vertical) {
-            const e4 = (s3 - n5) / y2.textAdvanceScale, t3 = i3 - a3, r5 = Math.sign(y2.height);
-            return e4 < r5 * y2.negativeSpaceMax ? Math.abs(t3) > 0.5 * y2.width ? (appendEOL(), true) : (resetLastChars(), flushTextContentItem(), true) : Math.abs(t3) > y2.width ? (appendEOL(), true) : (e4 <= r5 * y2.notASpace && resetLastChars(), e4 <= r5 * y2.trackingSpaceMin ? shouldAddWhitepsace() ? (resetLastChars(), flushTextContentItem(), pushWhitespace({ height: Math.abs(e4) })) : y2.height += e4 : addFakeSpaces(e4, y2.prevTransform, r5) || (0 === y2.str.length ? (resetLastChars(), pushWhitespace({ height: Math.abs(e4) })) : y2.height += e4), Math.abs(t3) > 0.25 * y2.width && flushTextContentItem(), true);
+            const e4 = (s3 - n5) / y2.textAdvanceScale, t3 = i3 - a3, r6 = Math.sign(y2.height);
+            return e4 < r6 * y2.negativeSpaceMax ? Math.abs(t3) > 0.5 * y2.width ? (appendEOL(), true) : (resetLastChars(), flushTextContentItem(), true) : Math.abs(t3) > y2.width ? (appendEOL(), true) : (e4 <= r6 * y2.notASpace && resetLastChars(), e4 <= r6 * y2.trackingSpaceMin ? shouldAddWhitepsace() ? (resetLastChars(), flushTextContentItem(), pushWhitespace({ height: Math.abs(e4) })) : y2.height += e4 : addFakeSpaces(e4, y2.prevTransform, r6) || (0 === y2.str.length ? (resetLastChars(), pushWhitespace({ height: Math.abs(e4) })) : y2.height += e4), Math.abs(t3) > 0.25 * y2.width && flushTextContentItem(), true);
           }
           const o3 = (i3 - a3) / y2.textAdvanceScale, c3 = n5 - s3, h3 = Math.sign(y2.width);
           return o3 < h3 * y2.negativeSpaceMax ? Math.abs(c3) > 0.5 * y2.height ? (appendEOL(), true) : (resetLastChars(), flushTextContentItem(), true) : Math.abs(c3) > y2.height ? (appendEOL(), true) : (o3 <= h3 * y2.notASpace && resetLastChars(), o3 <= h3 * y2.trackingSpaceMin ? shouldAddWhitepsace() ? (resetLastChars(), flushTextContentItem(), pushWhitespace({ width: Math.abs(o3) })) : y2.width += o3 : addFakeSpaces(o3, y2.prevTransform, h3) || (0 === y2.str.length ? (resetLastChars(), pushWhitespace({ width: Math.abs(o3) })) : y2.width += o3), Math.abs(c3) > 0.25 * y2.height && flushTextContentItem(), true);
@@ -42822,10 +42822,10 @@ var init_pdfjs = __esm({
           }
           const n5 = i3.charsToGlyphs(e3), a3 = M2.fontMatrix[0] * M2.fontSize;
           for (let e4 = 0, s3 = n5.length; e4 < s3; e4++) {
-            const r4 = n5[e4], { category: o3, originalCharCode: l3 } = r4;
+            const r5 = n5[e4], { category: o3, originalCharCode: l3 } = r5;
             if (o3.isInvisibleFormatMark) continue;
-            let c3 = M2.charSpacing + (e4 + 1 === s3 ? t2 : 0), h3 = r4.width;
-            i3.vertical && (h3 = r4.vmetric ? r4.vmetric[0] : -h3);
+            let c3 = M2.charSpacing + (e4 + 1 === s3 ? t2 : 0), h3 = r5.width;
+            i3.vertical && (h3 = r5.vmetric ? r5.vmetric[0] : -h3);
             let d3 = h3 * a3;
             if (32 === l3 && (c3 += M2.wordSpacing), !u2 && o3.isWhitespace) {
               i3.vertical ? (c3 += -d3, M2.translateTextMatrix(0, -c3)) : (c3 += d3, M2.translateTextMatrix(c3 * M2.textHScale, 0)), saveLastChar(" ");
@@ -42836,8 +42836,8 @@ var init_pdfjs = __esm({
               continue;
             }
             const g3 = ensureTextContentItem();
-            o3.isZeroWidthDiacritic && (d3 = 0), i3.vertical ? (f2?.addGlyph(getCurrentTextTransform(), 0, d3, r4.unicode), M2.translateTextMatrix(0, d3), d3 = Math.abs(d3), g3.height += d3) : (d3 *= M2.textHScale, f2?.addGlyph(getCurrentTextTransform(), d3, 0, r4.unicode), M2.translateTextMatrix(d3, 0), g3.width += d3), d3 && (g3.prevTransform = getCurrentTextTransform());
-            const p3 = r4.unicode;
+            o3.isZeroWidthDiacritic && (d3 = 0), i3.vertical ? (f2?.addGlyph(getCurrentTextTransform(), 0, d3, r5.unicode), M2.translateTextMatrix(0, d3), d3 = Math.abs(d3), g3.height += d3) : (d3 *= M2.textHScale, f2?.addGlyph(getCurrentTextTransform(), d3, 0, r5.unicode), M2.translateTextMatrix(d3, 0), g3.width += d3), d3 && (g3.prevTransform = getCurrentTextTransform());
+            const p3 = r5.unicode;
             saveLastChar(p3) && (g3.str.push(" "), f2?.addExtraChar(" ")), f2 || g3.str.push(p3), c3 && (i3.vertical ? M2.translateTextMatrix(0, -c3) : M2.translateTextMatrix(c3 * M2.textHScale, 0));
           }
         }
@@ -43249,10 +43249,10 @@ var init_pdfjs = __esm({
             }
           }
         } else {
-          const r4 = e2.get("Widths");
-          if (Array.isArray(r4)) {
+          const r5 = e2.get("Widths");
+          if (Array.isArray(r5)) {
             let e3 = i2.firstChar;
-            for (const t3 of r4) {
+            for (const t3 of r5) {
               const i3 = n3.fetchIfRef(t3);
               "number" == typeof i3 && (a2[e3] = i3), e3++;
             }
@@ -44383,9 +44383,9 @@ var init_pdfjs = __esm({
         let h2, d2 = -1;
         for (const [u2, g2] of e2) {
           const e3 = await r3.getPage(u2), { ref: f2 } = e3, p2 = f2 instanceof Ref;
-          for (const { accessibilityData: r4, ref: m2, parentTreeId: b2, structTreeParent: y2 } of g2) {
-            if (!r4?.type) continue;
-            const { structParent: g3 } = r4;
+          for (const { accessibilityData: r5, ref: m2, parentTreeId: b2, structTreeParent: y2 } of g2) {
+            if (!r5?.type) continue;
+            const { structParent: g3 } = r5;
             if (i2 && Number.isInteger(g3) && g3 >= 0) {
               let t3 = (h2 ||= /* @__PURE__ */ new Map()).get(u2);
               if (void 0 === t3) {
@@ -44394,13 +44394,13 @@ var init_pdfjs = __esm({
               const n5 = t3?.get(g3);
               if (n5) {
                 const e4 = s2.fetch(n5).clone();
-                _StructTreeRoot.#de(e4, r4), o2.put(n5, { data: e4 });
+                _StructTreeRoot.#de(e4, r5), o2.put(n5, { data: e4 });
                 continue;
               }
             }
             d2 = Math.max(d2, b2);
             const w2 = s2.getNewTemporaryRef(), x2 = new Dict(s2);
-            _StructTreeRoot.#de(x2, r4), await this.#ue({ structTreeParent: y2, tagDict: x2, newTagRef: w2, structTreeRootRef: t2, fallbackKids: n3, xref: s2, cache: l2 });
+            _StructTreeRoot.#de(x2, r5), await this.#ue({ structTreeParent: y2, tagDict: x2, newTagRef: w2, structTreeRootRef: t2, fallbackKids: n3, xref: s2, cache: l2 });
             const S2 = new Dict(s2);
             x2.set("K", S2), S2.set("Type", c2), p2 && S2.set("Pg", f2), S2.set("Obj", m2), l2.put(w2, x2), a2.push(b2, w2);
           }
@@ -46871,8 +46871,8 @@ var init_pdfjs = __esm({
             }(this.font, true).lineNoGap;
           }
           if (r3 = getBorderDims(this.ui[hr]()), n5 += r3.w, o3 += r3.h, this.caption) {
-            const { w: a3, h: s3, isBroken: r4 } = this.caption[hr](e2);
-            if (r4 && this[pr]()[Er]()) return this[$r](), HTMLResult.FAILURE;
+            const { w: a3, h: s3, isBroken: r5 } = this.caption[hr](e2);
+            if (r5 && this[pr]()[Er]()) return this[$r](), HTMLResult.FAILURE;
             switch (t3 = a3, i3 = s3, this.caption.placement) {
               case "left":
               case "right":
@@ -47562,9 +47562,9 @@ var init_pdfjs = __esm({
             i3 && (h2 ||= i3.children?.length > 0, s3[t4].children.push(i3));
           };
           for (let t4 = u2, n5 = a3.length; t4 < n5; t4++) {
-            const n6 = this[er].currentContentArea = a3[t4], r4 = { width: n6.w, height: n6.h };
-            u2 = 0, l2 && (s3[t4].children.push(l2[Qr](r4).html), l2 = null), c2 && (s3[t4].children.push(c2[Qr](r4).html), c2 = null);
-            const d3 = e2[Qr](r4);
+            const n6 = this[er].currentContentArea = a3[t4], r5 = { width: n6.w, height: n6.h };
+            u2 = 0, l2 && (s3[t4].children.push(l2[Qr](r5).html), l2 = null), c2 && (s3[t4].children.push(c2[Qr](r5).html), c2 = null);
+            const d3 = e2[Qr](r5);
             if (d3.success) return d3.html ? (h2 ||= d3.html.children?.length > 0, s3[t4].children.push(d3.html)) : !h2 && i2.children.length > 1 && i2.children.pop(), i2;
             if (d3.isBreak()) {
               const e3 = d3.breakNode;
@@ -50927,12 +50927,12 @@ var init_pdfjs = __esm({
         if (m2 && g2.set("MK", m2), n3.put(this.ref, { data: g2, xfa: f2, needAppearances: h2 }), null !== c2) {
           const e3 = d2.getNewTemporaryRef(), t3 = new Dict(d2);
           g2.set("AP", t3), t3.set("N", e3);
-          const a3 = this._getSaveFieldResources(d2), s3 = new StringStream(c2), r4 = s3.dict = new Dict(d2);
-          r4.setIfName("Subtype", "Form"), r4.set("Resources", a3);
+          const a3 = this._getSaveFieldResources(d2), s3 = new StringStream(c2), r5 = s3.dict = new Dict(d2);
+          r5.setIfName("Subtype", "Form"), r5.set("Resources", a3);
           const l2 = o2 % 180 == 0 ? [0, 0, this.width, this.height] : [0, 0, this.height, this.width];
-          r4.set("BBox", l2);
+          r5.set("BBox", l2);
           const h3 = this.getRotationMatrix(i2);
-          h3 !== pi && r4.set("Matrix", h3), n3.put(e3, { data: s3, xfa: null, needAppearances: false });
+          h3 !== pi && r5.set("Matrix", h3), n3.put(e3, { data: s3, xfa: null, needAppearances: false });
         }
         g2.set("M", `D:${getModificationDate()}`);
       }
@@ -51594,8 +51594,8 @@ var init_pdfjs = __esm({
           l2.push(`${numberToString(e3[4])} ${numberToString(e3[5])} m`);
           for (let t3 = 6, i3 = e3.length; t3 < i3; t3 += 6) if (isNaN(e3[t3])) l2.push(`${numberToString(e3[t3 + 4])} ${numberToString(e3[t3 + 5])} l`);
           else {
-            const [i4, n5, a3, s3, r4, o3] = e3.slice(t3, t3 + 6);
-            l2.push([i4, n5, a3, s3, r4, o3].map(numberToString).join(" ") + " c");
+            const [i4, n5, a3, s3, r5, o3] = e3.slice(t3, t3 + 6);
+            l2.push([i4, n5, a3, s3, r5, o3].map(numberToString).join(" ") + " c");
           }
           6 === e3.length && l2.push(`${numberToString(e3[4])} ${numberToString(e3[5])} l`);
         }
@@ -51615,8 +51615,8 @@ var init_pdfjs = __esm({
         o2.push(`${numberToString(s2[4])} ${numberToString(s2[5])} m`);
         for (let e3 = 6, t3 = s2.length; e3 < t3; e3 += 6) if (isNaN(s2[e3])) o2.push(`${numberToString(s2[e3 + 4])} ${numberToString(s2[e3 + 5])} l`);
         else {
-          const [t4, i3, n5, a3, r4, l3] = s2.slice(e3, e3 + 6);
-          o2.push([t4, i3, n5, a3, r4, l3].map(numberToString).join(" ") + " c");
+          const [t4, i3, n5, a3, r5, l3] = s2.slice(e3, e3 + 6);
+          o2.push([t4, i3, n5, a3, r5, l3].map(numberToString).join(" ") + " c");
         }
         o2.push("h f");
         const l2 = o2.join("\n"), c2 = new Dict(t2);
@@ -51772,8 +51772,8 @@ var init_pdfjs = __esm({
           o2.push(`${numberToString(e3[4])} ${numberToString(e3[5])} m`);
           for (let t3 = 6, i3 = e3.length; t3 < i3; t3 += 6) if (isNaN(e3[t3])) o2.push(`${numberToString(e3[t3 + 4])} ${numberToString(e3[t3 + 5])} l`);
           else {
-            const [i4, n5, a3, s3, r4, l3] = e3.slice(t3, t3 + 6);
-            o2.push([i4, n5, a3, s3, r4, l3].map(numberToString).join(" ") + " c");
+            const [i4, n5, a3, s3, r5, l3] = e3.slice(t3, t3 + 6);
+            o2.push([i4, n5, a3, s3, r5, l3].map(numberToString).join(" ") + " c");
           }
           6 === e3.length && o2.push(`${numberToString(e3[4])} ${numberToString(e3[5])} l`);
         }
@@ -52094,8 +52094,8 @@ var init_pdfjs = __esm({
         let n3 = this.buffer, a2 = this.bufferPosition;
         const s2 = [];
         t2 ||= new Uint8Array(16);
-        for (let r4 = 0; r4 < i2; ++r4) {
-          if (n3[a2] = e2[r4], ++a2, a2 < 16) continue;
+        for (let r5 = 0; r5 < i2; ++r5) {
+          if (n3[a2] = e2[r5], ++a2, a2 < 16) continue;
           for (let e3 = 0; e3 < 16; ++e3) n3[e3] ^= t2[e3];
           const i3 = this._encrypt(n3, this._key);
           t2 = i3, s2.push(i3), n3 = new Uint8Array(16), a2 = 0;
@@ -53550,10 +53550,10 @@ var init_pdfjs = __esm({
         } }, i2);
       }
       #ct(e2) {
-        const t2 = e2.streamId, i2 = this.sourceName, n3 = e2.sourceName, a2 = this.comObj, s2 = this, r3 = this.actionHandler[e2.action], o2 = { enqueue(e3, s3 = 1, r4) {
+        const t2 = e2.streamId, i2 = this.sourceName, n3 = e2.sourceName, a2 = this.comObj, s2 = this, r3 = this.actionHandler[e2.action], o2 = { enqueue(e3, s3 = 1, r5) {
           if (this.isCancelled) return;
           const o3 = this.desiredSize;
-          this.desiredSize -= s3, o3 > 0 && this.desiredSize <= 0 && (this.sinkCapability = Promise.withResolvers(), this.ready = this.sinkCapability.promise), a2.postMessage({ sourceName: i2, targetName: n3, stream: xl, streamId: t2, chunk: e3 }, r4);
+          this.desiredSize -= s3, o3 > 0 && this.desiredSize <= 0 && (this.sinkCapability = Promise.withResolvers(), this.ready = this.sinkCapability.promise), a2.postMessage({ sourceName: i2, targetName: n3, stream: xl, streamId: t2, chunk: e3 }, r5);
         }, close() {
           this.isCancelled || (this.isCancelled = true, a2.postMessage({ sourceName: i2, targetName: n3, stream: Al, streamId: t2 }), delete s2.streamSinks[t2]);
         }, error(e3) {
@@ -53759,8 +53759,8 @@ var init_pdfjs = __esm({
               }) : onFailure(e4);
             });
           }
-          ensureNotTerminated(), async function({ data: e4, password: t3, disableAutoFetch: i3, rangeChunkSize: n5, length: s3, docBaseUrl: r4, enableXfa: l3, evaluatorOptions: c3 }) {
-            const h3 = { source: null, disableAutoFetch: i3, docBaseUrl: r4, docId: o2, enableXfa: l3, evaluatorOptions: c3, handler: d2, length: s3, password: t3, rangeChunkSize: n5 };
+          ensureNotTerminated(), async function({ data: e4, password: t3, disableAutoFetch: i3, rangeChunkSize: n5, length: s3, docBaseUrl: r5, enableXfa: l3, evaluatorOptions: c3 }) {
+            const h3 = { source: null, disableAutoFetch: i3, docBaseUrl: r5, docId: o2, enableXfa: l3, evaluatorOptions: c3, handler: d2, length: s3, password: t3, rangeChunkSize: n5 };
             if (e4) return h3.source = e4, new LocalPdfManager(h3);
             const u2 = new PDFWorkerStream(d2), g2 = u2.getFullReader(), f2 = Promise.withResolvers();
             let p2, m2 = [], b2 = 0;
@@ -53832,12 +53832,12 @@ var init_pdfjs = __esm({
         }), d2.on("GetAnnotationsByType", async function({ types: e3, pageIndexesToSkip: t3 }) {
           const [n5, a3] = await Promise.all([i2.ensureDoc("numPages"), i2.ensureDoc("annotationGlobals")]);
           if (!a3) return null;
-          const s3 = [], r4 = [];
+          const s3 = [], r5 = [];
           let o3 = null;
           try {
-            for (let l3 = 0, c3 = n5; l3 < c3; l3++) t3?.has(l3) || (o3 || (o3 = new WorkerTask("GetAnnotationsByType"), startWorkerTask(o3)), s3.push(i2.getPage(l3).then(async (t4) => t4 && t4.collectAnnotationsByType(d2, o3, e3, r4, a3) || [])));
+            for (let l3 = 0, c3 = n5; l3 < c3; l3++) t3?.has(l3) || (o3 || (o3 = new WorkerTask("GetAnnotationsByType"), startWorkerTask(o3)), s3.push(i2.getPage(l3).then(async (t4) => t4 && t4.collectAnnotationsByType(d2, o3, e3, r5, a3) || [])));
             await Promise.all(s3);
-            return (await Promise.all(r4)).filter((e4) => !!e4);
+            return (await Promise.all(r5)).filter((e4) => !!e4);
           } finally {
             o3 && finishWorkerTask(o3);
           }
@@ -53867,27 +53867,27 @@ var init_pdfjs = __esm({
         }), d2.on("GetCalculationOrderIds", function(e3) {
           return i2.ensureDoc("calculationOrderIds");
         }), d2.on("SaveDocument", async function({ isPureXfa: e3, numPages: t3, annotationStorage: n5, filename: a3 }) {
-          const s3 = [i2.requestLoadedStream(), i2.ensureCatalog("acroForm"), i2.ensureCatalog("acroFormRef"), i2.ensureDoc("startXRef"), i2.ensureDoc("xref"), i2.ensureCatalog("structTreeRoot")], r4 = new RefSetCache(), o3 = [], l3 = e3 ? null : getNewAnnotationsMap(n5), [c3, h3, u2, g2, f2, p2] = await Promise.all(s3), m2 = f2.trailer.getRaw("Root") || null;
+          const s3 = [i2.requestLoadedStream(), i2.ensureCatalog("acroForm"), i2.ensureCatalog("acroFormRef"), i2.ensureDoc("startXRef"), i2.ensureDoc("xref"), i2.ensureCatalog("structTreeRoot")], r5 = new RefSetCache(), o3 = [], l3 = e3 ? null : getNewAnnotationsMap(n5), [c3, h3, u2, g2, f2, p2] = await Promise.all(s3), m2 = f2.trailer.getRaw("Root") || null;
           let b2;
           if (l3) {
             p2 ? await p2.canUpdateStructTree({ pdfManager: i2, newAnnotationsByPage: l3 }) && (b2 = p2) : await StructTreeRoot.canCreateStructureTree({ catalogRef: m2, pdfManager: i2, newAnnotationsByPage: l3 }) && (b2 = null);
             const e4 = AnnotationFactory.generateImages(n5.values(), f2, i2.evaluatorOptions.isOffscreenCanvasSupported), t4 = void 0 === b2 ? o3 : [];
             for (const [n6, a4] of l3) t4.push(i2.getPage(n6).then((t5) => {
               const i3 = new WorkerTask(`Save (editor): page ${n6}`);
-              return startWorkerTask(i3), t5.saveNewAnnotations(d2, i3, a4, e4, r4).finally(function() {
+              return startWorkerTask(i3), t5.saveNewAnnotations(d2, i3, a4, e4, r5).finally(function() {
                 finishWorkerTask(i3);
               });
             }));
             null === b2 ? o3.push(Promise.all(t4).then(async () => {
-              await StructTreeRoot.createStructureTree({ newAnnotationsByPage: l3, xref: f2, catalogRef: m2, pdfManager: i2, changes: r4 });
+              await StructTreeRoot.createStructureTree({ newAnnotationsByPage: l3, xref: f2, catalogRef: m2, pdfManager: i2, changes: r5 });
             })) : b2 && o3.push(Promise.all(t4).then(async () => {
-              await b2.updateStructureTree({ newAnnotationsByPage: l3, pdfManager: i2, changes: r4 });
+              await b2.updateStructureTree({ newAnnotationsByPage: l3, pdfManager: i2, changes: r5 });
             }));
           }
           if (e3) o3.push(i2.ensureDoc("serializeXfaData", [n5]));
           else for (let e4 = 0; e4 < t3; e4++) o3.push(i2.getPage(e4).then(function(t4) {
             const i3 = new WorkerTask(`Save: page ${e4}`);
-            return startWorkerTask(i3), t4.save(d2, i3, n5, r4).finally(function() {
+            return startWorkerTask(i3), t4.save(d2, i3, n5, r5).finally(function() {
               finishWorkerTask(i3);
             });
           }));
@@ -53895,8 +53895,8 @@ var init_pdfjs = __esm({
           let w2 = null;
           if (e3) {
             if (w2 = y2[0], !w2) return c3.bytes;
-          } else if (0 === r4.size) return c3.bytes;
-          const x2 = u2 && h3 instanceof Dict && r4.values().some((e4) => e4.needAppearances), S2 = h3 instanceof Dict && h3.get("XFA") || null;
+          } else if (0 === r5.size) return c3.bytes;
+          const x2 = u2 && h3 instanceof Dict && r5.values().some((e4) => e4.needAppearances), S2 = h3 instanceof Dict && h3.get("XFA") || null;
           let v3 = null, C2 = false;
           if (Array.isArray(S2)) {
             for (let e4 = 0, t4 = S2.length; e4 < t4; e4 += 2) "datasets" === S2[e4] && (v3 = S2[e4 + 1], C2 = true);
@@ -53908,7 +53908,7 @@ var init_pdfjs = __esm({
             if (t4 instanceof Dict) for (const [i3, n6] of t4) "string" == typeof n6 && e4.set(i3, stringToPDFString(n6));
             k2 = { rootRef: m2, encryptRef: f2.trailer.getRaw("Encrypt") || null, newRef: f2.getNewTemporaryRef(), infoRef: f2.trailer.getRaw("Info") || null, infoMap: e4, fileIds: f2.trailer.get("ID") || null, startXRef: g2, filename: a3 };
           }
-          return incrementalUpdate({ originalData: c3.bytes, xrefInfo: k2, changes: r4, xref: f2, hasXfa: !!S2, xfaDatasetsRef: v3, hasXfaDatasetsEntry: C2, needAppearances: x2, acroFormRef: u2, acroForm: h3, xfaData: w2, useXrefStream: isDict(f2.topDict, "XRef") }).finally(() => {
+          return incrementalUpdate({ originalData: c3.bytes, xrefInfo: k2, changes: r5, xref: f2, hasXfa: !!S2, xfaDatasetsRef: v3, hasXfaDatasetsEntry: C2, needAppearances: x2, acroFormRef: u2, acroForm: h3, xfaData: w2, useXrefStream: isDict(f2.topDict, "XRef") }).finally(() => {
             f2.resetNewTemporaryRef();
           });
         }), d2.on("GetOperatorList", function(e3, t3) {
@@ -55458,16 +55458,16 @@ var init_pdfjs = __esm({
         let r3;
         switch (e2.getAttribute("data-main-rotation")) {
           case "90":
-            r3 = (e3, t3, r4, o3) => ({ x: (t3 - n3) / s2, y: 1 - (e3 + r4 - i2) / a2, width: o3 / s2, height: r4 / a2 });
+            r3 = (e3, t3, r5, o3) => ({ x: (t3 - n3) / s2, y: 1 - (e3 + r5 - i2) / a2, width: o3 / s2, height: r5 / a2 });
             break;
           case "180":
-            r3 = (e3, t3, r4, o3) => ({ x: 1 - (e3 + r4 - i2) / a2, y: 1 - (t3 + o3 - n3) / s2, width: r4 / a2, height: o3 / s2 });
+            r3 = (e3, t3, r5, o3) => ({ x: 1 - (e3 + r5 - i2) / a2, y: 1 - (t3 + o3 - n3) / s2, width: r5 / a2, height: o3 / s2 });
             break;
           case "270":
-            r3 = (e3, t3, r4, o3) => ({ x: 1 - (t3 + o3 - n3) / s2, y: (e3 - i2) / a2, width: o3 / s2, height: r4 / a2 });
+            r3 = (e3, t3, r5, o3) => ({ x: 1 - (t3 + o3 - n3) / s2, y: (e3 - i2) / a2, width: o3 / s2, height: r5 / a2 });
             break;
           default:
-            r3 = (e3, t3, r4, o3) => ({ x: (e3 - i2) / a2, y: (t3 - n3) / s2, width: r4 / a2, height: o3 / s2 });
+            r3 = (e3, t3, r5, o3) => ({ x: (e3 - i2) / a2, y: (t3 - n3) / s2, width: r5 / a2, height: o3 / s2 });
         }
         const o2 = [];
         for (let e3 = 0, i3 = t2.rangeCount; e3 < i3; e3++) {
@@ -57137,10 +57137,10 @@ var init_pdfjs = __esm({
         } }, i2);
       }
       #ct(e2) {
-        const t2 = e2.streamId, i2 = this.sourceName, n3 = e2.sourceName, a2 = this.comObj, s2 = this, r3 = this.actionHandler[e2.action], o2 = { enqueue(e3, s3 = 1, r4) {
+        const t2 = e2.streamId, i2 = this.sourceName, n3 = e2.sourceName, a2 = this.comObj, s2 = this, r3 = this.actionHandler[e2.action], o2 = { enqueue(e3, s3 = 1, r5) {
           if (this.isCancelled) return;
           const o3 = this.desiredSize;
-          this.desiredSize -= s3, o3 > 0 && this.desiredSize <= 0 && (this.sinkCapability = Promise.withResolvers(), this.ready = this.sinkCapability.promise), a2.postMessage({ sourceName: i2, targetName: n3, stream: Mc, streamId: t2, chunk: e3 }, r4);
+          this.desiredSize -= s3, o3 > 0 && this.desiredSize <= 0 && (this.sinkCapability = Promise.withResolvers(), this.ready = this.sinkCapability.promise), a2.postMessage({ sourceName: i2, targetName: n3, stream: Mc, streamId: t2, chunk: e3 }, r5);
         }, close() {
           this.isCancelled || (this.isCancelled = true, a2.postMessage({ sourceName: i2, targetName: n3, stream: Ec, streamId: t2 }), delete s2.streamSinks[t2]);
         }, error(e3) {
@@ -57386,10 +57386,10 @@ var init_pdfjs = __esm({
         let c2 = Math.round(0.2126 * o2[0] + 0.7152 * o2[1] + 0.0722 * o2[2]), h2 = Math.round(0.2126 * l2[0] + 0.7152 * l2[1] + 0.0722 * l2[2]), [d2, u2] = [n3, a2].map(this.#Ga.bind(this));
         h2 < c2 && ([c2, h2, d2, u2] = [h2, c2, u2, d2]), this.#Ha.style.color = "";
         const getSteps = (e3, t3, i3) => {
-          const n5 = new Array(256), a3 = (h2 - c2) / i3, s3 = e3 / 255, r4 = (t3 - e3) / (255 * i3);
+          const n5 = new Array(256), a3 = (h2 - c2) / i3, s3 = e3 / 255, r5 = (t3 - e3) / (255 * i3);
           let o3 = 0;
           for (let e4 = 0; e4 <= i3; e4++) {
-            const t4 = Math.round(c2 + e4 * a3), i4 = s3 + e4 * r4;
+            const t4 = Math.round(c2 + e4 * a3), i4 = s3 + e4 * r5;
             for (let e5 = o3; e5 <= t4; e5++) n5[e5] = i4;
             o3 = t4 + 1;
           }
@@ -57900,9 +57900,9 @@ var init_pdfjs = __esm({
         if (_2.groupLevel = e2.groupLevel, this.setFillAndStrokeStyleToContext(_2, a2, r3), O2.translate(-E2.scale * h2, -M2.scale * d2), _2.transform(0, E2.scale, 0, 0, M2.scale, 0, 0), O2.save(), _2.dependencyTracker?.save(), this.clipBbox(_2, h2, d2, u2, g2), _2.baseTransform = getCurrentTransform(_2.ctx), _2.executeOperatorList(n3), _2.endDrawing(), _2.dependencyTracker?.restore(), O2.restore(), C2 || k2) {
           const t3 = D2.canvas;
           C2 && (S2 = l2), k2 && (v3 = c2);
-          const i3 = this.getSizeAndScale(S2, this.ctx.canvas.width, w2), n5 = this.getSizeAndScale(v3, this.ctx.canvas.height, x2), a3 = i3.size, s3 = n5.size, r4 = e2.cachedCanvases.getCanvas("pattern-workaround", a3, s3), o3 = r4.context, u3 = C2 ? Math.floor(f2 / l2) : 0, g3 = k2 ? Math.floor(p2 / c2) : 0;
+          const i3 = this.getSizeAndScale(S2, this.ctx.canvas.width, w2), n5 = this.getSizeAndScale(v3, this.ctx.canvas.height, x2), a3 = i3.size, s3 = n5.size, r5 = e2.cachedCanvases.getCanvas("pattern-workaround", a3, s3), o3 = r5.context, u3 = C2 ? Math.floor(f2 / l2) : 0, g3 = k2 ? Math.floor(p2 / c2) : 0;
           for (let e3 = 0; e3 <= u3; e3++) for (let i4 = 0; i4 <= g3; i4++) o3.drawImage(t3, a3 * e3, s3 * i4, a3, s3, 0, 0, a3, s3);
-          return { canvas: r4.canvas, scaleX: i3.scale, scaleY: n5.scale, offsetX: h2, offsetY: d2 };
+          return { canvas: r5.canvas, scaleX: i3.scale, scaleY: n5.scale, offsetX: h2, offsetY: d2 };
         }
         return { canvas: D2.canvas, scaleX: E2.scale, scaleY: M2.scale, offsetX: h2, offsetY: d2 };
       }
@@ -58479,9 +58479,9 @@ var init_pdfjs = __esm({
           const n5 = [];
           let a3 = 0;
           for (const e3 of t2) n5.push(e3.unicode), a3 += e3.width;
-          const r4 = n5.join("");
-          if (s2.fillText(r4, 0, 0), null !== this.dependencyTracker) {
-            const t3 = s2.measureText(r4);
+          const r5 = n5.join("");
+          if (s2.fillText(r5, 0, 0), null !== this.dependencyTracker) {
+            const t3 = s2.measureText(r5);
             this.dependencyTracker.recordBBox(e2, this.ctx, -t3.actualBoundingBoxLeft, t3.actualBoundingBoxRight, -t3.actualBoundingBoxAscent, t3.actualBoundingBoxDescent).recordShowTextOperation(e2);
           }
           return i2.x += a3 * p2 * h2, s2.restore(), void this.compose();
@@ -58530,8 +58530,8 @@ var init_pdfjs = __esm({
             m2 = o2 * f2 * s2 / 1e3, this.ctx.translate(m2, 0), n3.x += m2 * h2;
             continue;
           }
-          const e3 = (f2.isSpace ? c2 : 0) + l2, r4 = a2.charProcOperatorList[f2.operatorListId];
-          r4 ? this.contentVisible && (this.save(), i2.scale(s2, s2), i2.transform(...d2), this.executeOperatorList(r4), this.restore()) : warn(`Type3 character "${f2.operatorListId}" is not available.`);
+          const e3 = (f2.isSpace ? c2 : 0) + l2, r5 = a2.charProcOperatorList[f2.operatorListId];
+          r5 ? this.contentVisible && (this.save(), i2.scale(s2, s2), i2.transform(...d2), this.executeOperatorList(r5), this.restore()) : warn(`Type3 character "${f2.operatorListId}" is not available.`);
           const u3 = [f2.width, 0];
           Util.applyTransform(u3, d2), p2 = u3[0] * s2 + e3, i2.translate(p2, 0), n3.x += p2 * h2;
         }
@@ -61212,8 +61212,8 @@ var init_pdfjs = __esm({
         if (!e2) return;
         const [t2, i2, n3, a2] = this.data.rect.map((e3) => Math.fround(e3));
         if (8 === e2.length) {
-          const [s3, r4, o3, l3] = e2.subarray(2, 6);
-          if (n3 === s3 && a2 === r4 && t2 === o3 && i2 === l3) return;
+          const [s3, r5, o3, l3] = e2.subarray(2, 6);
+          if (n3 === s3 && a2 === r5 && t2 === o3 && i2 === l3) return;
         }
         const { style: s2 } = this.container;
         let r3;
@@ -61549,8 +61549,8 @@ var init_pdfjs = __esm({
               o2.userValue = a3, o2.lastCommittedValue !== a3 && this.linkService.eventBus?.dispatch("dispatcheventinsandbox", { source: this, detail: { id: t2, name: "Keystroke", value: a3, willCommit: true, commitKey: o2.commitKey, selStart: e3.target.selectionStart, selEnd: e3.target.selectionEnd } }), n5(e3);
             }), this.data.actions?.Keystroke && i2.addEventListener("beforeinput", (e3) => {
               o2.lastCommittedValue = null;
-              const { data: i3, target: n6 } = e3, { value: a3, selectionStart: s3, selectionEnd: r4 } = n6;
-              let l3 = s3, c3 = r4;
+              const { data: i3, target: n6 } = e3, { value: a3, selectionStart: s3, selectionEnd: r5 } = n6;
+              let l3 = s3, c3 = r5;
               switch (e3.inputType) {
                 case "deleteWordBackward": {
                   const e4 = a3.substring(0, s3).match(/\w*[^\w]*$/);
@@ -61563,10 +61563,10 @@ var init_pdfjs = __esm({
                   break;
                 }
                 case "deleteContentBackward":
-                  s3 === r4 && (l3 -= 1);
+                  s3 === r5 && (l3 -= 1);
                   break;
                 case "deleteContentForward":
-                  s3 === r4 && (c3 += 1);
+                  s3 === r5 && (c3 += 1);
               }
               e3.preventDefault(), this.linkService.eventBus?.dispatch("dispatcheventinsandbox", { source: this, detail: { id: t2, name: "Keystroke", value: a3, change: i3 || "", willCommit: false, selStart: l3, selEnd: c3 } });
             }), this._setEventListeners(i2, o2, [["focus", "Focus"], ["blur", "Blur"], ["mousedown", "Mouse Down"], ["mouseenter", "Mouse Enter"], ["mouseleave", "Mouse Exit"], ["mouseup", "Mouse Up"]], (e3) => e3.target.value);
@@ -62780,8 +62780,8 @@ var init_pdfjs = __esm({
       #Hl = [];
       constructor(e2, t2 = 0, i2 = 0, n3 = true) {
         const a2 = [1 / 0, 1 / 0, -1 / 0, -1 / 0], s2 = 1e-4;
-        for (const { x: i3, y: n5, width: r4, height: o3 } of e2) {
-          const e3 = Math.floor((i3 - t2) / s2) * s2, l3 = Math.ceil((i3 + r4 + t2) / s2) * s2, c3 = Math.floor((n5 - t2) / s2) * s2, h3 = Math.ceil((n5 + o3 + t2) / s2) * s2, d3 = [e3, c3, h3, true], u3 = [l3, c3, h3, false];
+        for (const { x: i3, y: n5, width: r5, height: o3 } of e2) {
+          const e3 = Math.floor((i3 - t2) / s2) * s2, l3 = Math.ceil((i3 + r5 + t2) / s2) * s2, c3 = Math.floor((n5 - t2) / s2) * s2, h3 = Math.ceil((n5 + o3 + t2) / s2) * s2, d3 = [e3, c3, h3, true], u3 = [l3, c3, h3, false];
           this.#$l.push(d3, u3), Util.rectBoundingBox(e3, c3, l3, h3, a2);
         }
         const r3 = a2[2] - a2[0] + 2 * i2, o2 = a2[3] - a2[1] + 2 * i2, l2 = a2[0] - i2, c2 = a2[1] - i2;
@@ -63187,11 +63187,11 @@ var init_pdfjs = __esm({
       static async deserialize(e2, t2, i2) {
         let n3 = null;
         if (e2 instanceof HighlightAnnotationElement) {
-          const { data: { quadPoints: t3, rect: i3, rotation: a3, id: s3, color: r4, opacity: o3, popupRef: l3, richText: c3, contentsObj: h3, creationDate: d3, modificationDate: u3 }, parent: { page: { pageNumber: g2 } } } = e2;
-          n3 = e2 = { annotationType: Hl.HIGHLIGHT, color: Array.from(r4), opacity: o3, quadPoints: t3, boxes: null, pageIndex: g2 - 1, rect: i3.slice(0), rotation: a3, annotationElementId: s3, id: s3, deleted: false, popupRef: l3, richText: c3, comment: h3?.str || null, creationDate: d3, modificationDate: u3 };
+          const { data: { quadPoints: t3, rect: i3, rotation: a3, id: s3, color: r5, opacity: o3, popupRef: l3, richText: c3, contentsObj: h3, creationDate: d3, modificationDate: u3 }, parent: { page: { pageNumber: g2 } } } = e2;
+          n3 = e2 = { annotationType: Hl.HIGHLIGHT, color: Array.from(r5), opacity: o3, quadPoints: t3, boxes: null, pageIndex: g2 - 1, rect: i3.slice(0), rotation: a3, annotationElementId: s3, id: s3, deleted: false, popupRef: l3, richText: c3, comment: h3?.str || null, creationDate: d3, modificationDate: u3 };
         } else if (e2 instanceof InkAnnotationElement) {
-          const { data: { inkLists: t3, rect: i3, rotation: a3, id: s3, color: r4, borderStyle: { rawWidth: o3 }, popupRef: l3, richText: c3, contentsObj: h3, creationDate: d3, modificationDate: u3 }, parent: { page: { pageNumber: g2 } } } = e2;
-          n3 = e2 = { annotationType: Hl.HIGHLIGHT, color: Array.from(r4), thickness: o3, inkLists: t3, boxes: null, pageIndex: g2 - 1, rect: i3.slice(0), rotation: a3, annotationElementId: s3, id: s3, deleted: false, popupRef: l3, richText: c3, comment: h3?.str || null, creationDate: d3, modificationDate: u3 };
+          const { data: { inkLists: t3, rect: i3, rotation: a3, id: s3, color: r5, borderStyle: { rawWidth: o3 }, popupRef: l3, richText: c3, contentsObj: h3, creationDate: d3, modificationDate: u3 }, parent: { page: { pageNumber: g2 } } } = e2;
+          n3 = e2 = { annotationType: Hl.HIGHLIGHT, color: Array.from(r5), thickness: o3, inkLists: t3, boxes: null, pageIndex: g2 - 1, rect: i3.slice(0), rotation: a3, annotationElementId: s3, id: s3, deleted: false, popupRef: l3, richText: c3, comment: h3?.str || null, creationDate: d3, modificationDate: u3 };
         }
         const { color: a2, quadPoints: s2, inkLists: r3, opacity: o2 } = e2, l2 = await super.deserialize(e2, t2, i2);
         l2.color = Util.makeHexColor(...a2), l2.opacity = o2 || 1, r3 && (l2.#Cl = e2.thickness), l2._initialData = n3, e2.comment && l2.setCommentData(e2);
@@ -63696,11 +63696,11 @@ var init_pdfjs = __esm({
             }
             const i3 = new Float32Array(3 * (t3 - 2));
             s2.push(i3);
-            let [n5, a3, r4, o3] = e3.subarray(0, 4);
+            let [n5, a3, r5, o3] = e3.subarray(0, 4);
             i3.set([NaN, NaN, NaN, NaN, n5, a3], 0);
             for (let s3 = 4; s3 < t3; s3 += 2) {
               const t4 = e3[s3], l3 = e3[s3 + 1];
-              i3.set(Outline.createBezierPoints(n5, a3, r4, o3, t4, l3), 3 * (s3 - 2)), [n5, a3, r4, o3] = [r4, o3, t4, l3];
+              i3.set(Outline.createBezierPoints(n5, a3, r5, o3, t4, l3), 3 * (s3 - 2)), [n5, a3, r5, o3] = [r5, o3, t4, l3];
             }
           }
         }
@@ -64096,11 +64096,11 @@ var init_pdfjs = __esm({
             n5[0] = t3[0] * g2, n5[1] = t3[1] * f2, a3.set([NaN, NaN, NaN, NaN, n5[0], n5[1]], 0);
             continue;
           }
-          let [r4, o3, l3, c3] = t3;
-          r4 *= g2, o3 *= f2, l3 *= g2, c3 *= f2, n5.set([r4, o3, l3, c3], 0), a3.set([NaN, NaN, NaN, NaN, r4, o3], 0);
+          let [r5, o3, l3, c3] = t3;
+          r5 *= g2, o3 *= f2, l3 *= g2, c3 *= f2, n5.set([r5, o3, l3, c3], 0), a3.set([NaN, NaN, NaN, NaN, r5, o3], 0);
           for (let e4 = 4; e4 < i3; e4 += 2) {
             const i4 = n5[e4] = t3[e4] * g2, s3 = n5[e4 + 1] = t3[e4 + 1] * f2;
-            a3.set(Outline.createBezierPoints(r4, o3, l3, c3, i4, s3), 3 * (e4 - 2)), [r4, o3, l3, c3] = [l3, c3, i4, s3];
+            a3.set(Outline.createBezierPoints(r5, o3, l3, c3, i4, s3), 3 * (e4 - 2)), [r5, o3, l3, c3] = [l3, c3, i4, s3];
           }
         }
         if (0 === d2.length) return null;
@@ -64508,11 +64508,11 @@ var init_pdfjs = __esm({
       static async deserialize(e2, t2, i2) {
         let n3 = null, a2 = false;
         if (e2 instanceof StampAnnotationElement) {
-          const { data: { rect: s3, rotation: r4, id: o3, structParent: l3, popupRef: c3, richText: h3, contentsObj: d3, creationDate: u3, modificationDate: g3 }, container: f2, parent: { page: { pageNumber: p2 } }, canvas: m2 } = e2;
+          const { data: { rect: s3, rotation: r5, id: o3, structParent: l3, popupRef: c3, richText: h3, contentsObj: d3, creationDate: u3, modificationDate: g3 }, container: f2, parent: { page: { pageNumber: p2 } }, canvas: m2 } = e2;
           let b2, y2;
           m2 ? (delete e2.canvas, { id: b2, bitmap: y2 } = i2.imageManager.getFromCanvas(f2.id, m2), m2.remove()) : (a2 = true, e2._hasNoCanvas = true);
           const w2 = (await t2._structTree.getAriaAttributes(`${mc}${o3}`))?.get("aria-label") || "";
-          n3 = e2 = { annotationType: Hl.STAMP, bitmapId: b2, bitmap: y2, pageIndex: p2 - 1, rect: s3.slice(0), rotation: r4, annotationElementId: o3, id: o3, deleted: false, accessibilityData: { decorative: false, altText: w2 }, isSvg: false, structParent: l3, popupRef: c3, richText: h3, comment: d3?.str || null, creationDate: u3, modificationDate: g3 };
+          n3 = e2 = { annotationType: Hl.STAMP, bitmapId: b2, bitmap: y2, pageIndex: p2 - 1, rect: s3.slice(0), rotation: r5, annotationElementId: o3, id: o3, deleted: false, accessibilityData: { decorative: false, altText: w2 }, isSvg: false, structParent: l3, popupRef: c3, richText: h3, comment: d3?.str || null, creationDate: u3, modificationDate: g3 };
         }
         const s2 = await super.deserialize(e2, t2, i2), { rect: r3, bitmap: o2, bitmapUrl: l2, bitmapId: c2, isSvg: h2, accessibilityData: d2 } = e2;
         a2 ? (i2.addMissingCanvas(e2.id, s2), s2.#yh = true) : c2 && i2.imageManager.isValidId(c2) ? (s2.#uh = c2, o2 && (s2.#dh = o2)) : s2.#fh = l2, s2.#Ah = h2;
@@ -65401,11 +65401,11 @@ var require_strings = __commonJS({
     exports2.toCodePoint = function(character) {
       return character.codePointAt(0);
     };
-    exports2.toHexStringOfMinLength = function(num4, minLength) {
-      return exports2.padStart(num4.toString(16), minLength, "0").toUpperCase();
+    exports2.toHexStringOfMinLength = function(num5, minLength) {
+      return exports2.padStart(num5.toString(16), minLength, "0").toUpperCase();
     };
-    exports2.toHexString = function(num4) {
-      return exports2.toHexStringOfMinLength(num4, 2);
+    exports2.toHexString = function(num5) {
+      return exports2.toHexStringOfMinLength(num5, 2);
     };
     exports2.charFromCode = function(code) {
       return String.fromCharCode(code);
@@ -65835,25 +65835,25 @@ var require_numbers = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.bytesFor = exports2.sizeInBytes = exports2.numberToString = void 0;
-    exports2.numberToString = function(num4) {
-      var numStr = String(num4);
-      if (Math.abs(num4) < 1) {
-        var e2 = parseInt(num4.toString().split("e-")[1]);
+    exports2.numberToString = function(num5) {
+      var numStr = String(num5);
+      if (Math.abs(num5) < 1) {
+        var e2 = parseInt(num5.toString().split("e-")[1]);
         if (e2) {
-          var negative = num4 < 0;
+          var negative = num5 < 0;
           if (negative)
-            num4 *= -1;
-          num4 *= Math.pow(10, e2 - 1);
-          numStr = "0." + new Array(e2).join("0") + num4.toString().substring(2);
+            num5 *= -1;
+          num5 *= Math.pow(10, e2 - 1);
+          numStr = "0." + new Array(e2).join("0") + num5.toString().substring(2);
           if (negative)
             numStr = "-" + numStr;
         }
       } else {
-        var e2 = parseInt(num4.toString().split("+")[1]);
+        var e2 = parseInt(num5.toString().split("+")[1]);
         if (e2 > 20) {
           e2 -= 20;
-          num4 /= Math.pow(10, e2);
-          numStr = num4.toString() + new Array(e2 + 1).join("0");
+          num5 /= Math.pow(10, e2);
+          numStr = num5.toString() + new Array(e2 + 1).join("0");
         }
       }
       return numStr;
@@ -71862,14 +71862,14 @@ var require_PDFDict = __commonJS({
         PDFDict2.prototype.asMap = function() {
           return new Map(this.dict);
         };
-        PDFDict2.prototype.uniqueKey = function(tag6) {
-          if (tag6 === void 0) {
-            tag6 = "";
+        PDFDict2.prototype.uniqueKey = function(tag7) {
+          if (tag7 === void 0) {
+            tag7 = "";
           }
           var existingKeys = this.keys();
-          var key = PDFName_1.default.of(this.context.addRandomSuffix(tag6, 10));
+          var key = PDFName_1.default.of(this.context.addRandomSuffix(tag7, 10));
           while (existingKeys.includes(key)) {
-            key = PDFName_1.default.of(this.context.addRandomSuffix(tag6, 10));
+            key = PDFName_1.default.of(this.context.addRandomSuffix(tag7, 10));
           }
           return key;
         };
@@ -72098,11 +72098,11 @@ var require_PDFRef = __commonJS({
           if (generationNumber === void 0) {
             generationNumber = 0;
           }
-          var tag6 = objectNumber + " " + generationNumber + " R";
-          var instance = pool.get(tag6);
+          var tag7 = objectNumber + " " + generationNumber + " R";
+          var instance = pool.get(tag7);
           if (!instance) {
             instance = new PDFRef2(ENFORCER, objectNumber, generationNumber);
-            pool.set(tag6, instance);
+            pool.set(tag7, instance);
           }
           return instance;
         };
@@ -72710,12 +72710,12 @@ var require_PDFPageLeaf = __commonJS({
           var Font2 = this.normalizedEntries().Font;
           Font2.set(name2, fontDictRef);
         };
-        PDFPageLeaf2.prototype.newFontDictionaryKey = function(tag6) {
+        PDFPageLeaf2.prototype.newFontDictionaryKey = function(tag7) {
           var Font2 = this.normalizedEntries().Font;
-          return Font2.uniqueKey(tag6);
+          return Font2.uniqueKey(tag7);
         };
-        PDFPageLeaf2.prototype.newFontDictionary = function(tag6, fontDictRef) {
-          var key = this.newFontDictionaryKey(tag6);
+        PDFPageLeaf2.prototype.newFontDictionary = function(tag7, fontDictRef) {
+          var key = this.newFontDictionaryKey(tag7);
           this.setFontDictionary(key, fontDictRef);
           return key;
         };
@@ -72723,12 +72723,12 @@ var require_PDFPageLeaf = __commonJS({
           var XObject = this.normalizedEntries().XObject;
           XObject.set(name2, xObjectRef);
         };
-        PDFPageLeaf2.prototype.newXObjectKey = function(tag6) {
+        PDFPageLeaf2.prototype.newXObjectKey = function(tag7) {
           var XObject = this.normalizedEntries().XObject;
-          return XObject.uniqueKey(tag6);
+          return XObject.uniqueKey(tag7);
         };
-        PDFPageLeaf2.prototype.newXObject = function(tag6, xObjectRef) {
-          var key = this.newXObjectKey(tag6);
+        PDFPageLeaf2.prototype.newXObject = function(tag7, xObjectRef) {
+          var key = this.newXObjectKey(tag7);
           this.setXObject(key, xObjectRef);
           return key;
         };
@@ -72736,12 +72736,12 @@ var require_PDFPageLeaf = __commonJS({
           var ExtGState = this.normalizedEntries().ExtGState;
           ExtGState.set(name2, extGStateRef);
         };
-        PDFPageLeaf2.prototype.newExtGStateKey = function(tag6) {
+        PDFPageLeaf2.prototype.newExtGStateKey = function(tag7) {
           var ExtGState = this.normalizedEntries().ExtGState;
-          return ExtGState.uniqueKey(tag6);
+          return ExtGState.uniqueKey(tag7);
         };
-        PDFPageLeaf2.prototype.newExtGState = function(tag6, extGStateRef) {
-          var key = this.newExtGStateKey(tag6);
+        PDFPageLeaf2.prototype.newExtGState = function(tag7, extGStateRef) {
+          var key = this.newExtGStateKey(tag7);
           this.setExtGState(key, extGStateRef);
           return key;
         };
@@ -81208,11 +81208,11 @@ var require_objects2 = __commonJS({
     exports2.asPDFName = function(name2) {
       return name2 instanceof core_1.PDFName ? name2 : core_1.PDFName.of(name2);
     };
-    exports2.asPDFNumber = function(num4) {
-      return num4 instanceof core_1.PDFNumber ? num4 : core_1.PDFNumber.of(num4);
+    exports2.asPDFNumber = function(num5) {
+      return num5 instanceof core_1.PDFNumber ? num5 : core_1.PDFNumber.of(num5);
     };
-    exports2.asNumber = function(num4) {
-      return num4 instanceof core_1.PDFNumber ? num4.asNumber() : num4;
+    exports2.asNumber = function(num5) {
+      return num5 instanceof core_1.PDFNumber ? num5.asNumber() : num5;
     };
   }
 });
@@ -81534,8 +81534,8 @@ var require_operators = __commonJS({
         objects_1.asPDFNumber(key)
       ]);
     };
-    exports2.beginMarkedContent = function(tag6) {
-      return core_1.PDFOperator.of(core_1.PDFOperatorNames.BeginMarkedContent, [objects_1.asPDFName(tag6)]);
+    exports2.beginMarkedContent = function(tag7) {
+      return core_1.PDFOperator.of(core_1.PDFOperatorNames.BeginMarkedContent, [objects_1.asPDFName(tag7)]);
     };
     exports2.endMarkedContent = function() {
       return core_1.PDFOperator.of(core_1.PDFOperatorNames.EndMarkedContent);
@@ -81630,14 +81630,14 @@ var require_svgPath = __commonJS({
       ["Z", 0],
       ["z", 0]
     ]);
-    var parse = function(path7) {
+    var parse = function(path8) {
       var cmd;
       var ret = [];
       var args = [];
       var curArg = "";
       var foundDecimal = false;
       var params = 0;
-      for (var _i2 = 0, path_1 = path7; _i2 < path_1.length; _i2++) {
+      for (var _i2 = 0, path_1 = path8; _i2 < path_1.length; _i2++) {
         var c2 = path_1[_i2];
         if (parameters.has(c2)) {
           params = parameters.get(c2);
@@ -81951,8 +81951,8 @@ var require_svgPath = __commonJS({
       ];
       return result;
     };
-    exports2.svgPathToOperators = function(path7) {
-      return apply(parse(path7));
+    exports2.svgPathToOperators = function(path8) {
+      return apply(parse(path8));
     };
   }
 });
@@ -82135,7 +82135,7 @@ var require_operations = __commonJS({
         operators_1.popGraphicsState()
       ]).filter(Boolean);
     };
-    exports2.drawSvgPath = function(path7, options) {
+    exports2.drawSvgPath = function(path8, options) {
       var _a2, _b, _c2;
       return tslib_1.__spreadArrays([
         operators_1.pushGraphicsState(),
@@ -82149,7 +82149,7 @@ var require_operations = __commonJS({
         options.borderWidth && operators_1.setLineWidth(options.borderWidth),
         options.borderLineCap && operators_1.setLineCap(options.borderLineCap),
         operators_1.setDashPattern((_b = options.borderDashArray) !== null && _b !== void 0 ? _b : [], (_c2 = options.borderDashPhase) !== null && _c2 !== void 0 ? _c2 : 0)
-      ], svgPath_1.svgPathToOperators(path7), [
+      ], svgPath_1.svgPathToOperators(path8), [
         // prettier-ignore
         options.color && options.borderWidth ? operators_1.fillAndStroke() : options.color ? operators_1.fill() : options.borderColor ? operators_1.stroke() : operators_1.closePath(),
         operators_1.popGraphicsState()
@@ -86447,12 +86447,12 @@ var require_PDFPage = __commonJS({
             graphicsState: graphicsStateKey
           }));
         };
-        PDFPage2.prototype.drawSvgPath = function(path7, options) {
+        PDFPage2.prototype.drawSvgPath = function(path8, options) {
           var _a2, _b, _c2, _d, _e2, _f, _g, _h, _j;
           if (options === void 0) {
             options = {};
           }
-          utils_1.assertIs(path7, "path", ["string"]);
+          utils_1.assertIs(path8, "path", ["string"]);
           utils_1.assertOrUndefined(options.x, "options.x", ["number"]);
           utils_1.assertOrUndefined(options.y, "options.y", ["number"]);
           utils_1.assertOrUndefined(options.scale, "options.scale", ["number"]);
@@ -86481,7 +86481,7 @@ var require_PDFPage = __commonJS({
             options.borderColor = colors_1.rgb(0, 0, 0);
           }
           var contentStream = this.getContentStream();
-          contentStream.push.apply(contentStream, operations_1.drawSvgPath(path7, {
+          contentStream.push.apply(contentStream, operations_1.drawSvgPath(path8, {
             x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : this.x,
             y: (_b = options.y) !== null && _b !== void 0 ? _b : this.y,
             scale: options.scale,
@@ -86975,21 +86975,22 @@ var require_cjs = __commonJS({
 });
 
 // src/server.js
-var import_node_http = __toESM(require("node:http"), 1);
+var import_node_http2 = __toESM(require("node:http"), 1);
 var import_node_fs7 = __toESM(require("node:fs"), 1);
-var import_node_path6 = __toESM(require("node:path"), 1);
-var import_node_crypto5 = __toESM(require("node:crypto"), 1);
+var import_node_path7 = __toESM(require("node:path"), 1);
+var import_node_crypto6 = __toESM(require("node:crypto"), 1);
 var import_node_child_process3 = require("node:child_process");
 var sea = __toESM(require("node:sea"), 1);
 
 // ui/index.html
-var ui_default = '<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>EmiteJ\xE1</title>\n<style>\n:root{\n  /* Identidade Blois & Oliveira: azul-marinho, azul-c\xE9u e azul-petr\xF3leo das ondas */\n  --navy:#1b3a86; --navy-2:#2b3c89; --sky:#67b9e4; --teal:#0b93c0;\n  --bg:#f3f7fc; --surface:#ffffff; --sunken:#eef3fa; --line:#d6e0ee;\n  --fg:#16244a; --muted:#5b6886; --accent:#1b3a86; --accent-fg:#ffffff; --accent-soft:#e2ecfa;\n  --warn:#9a5a00; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe4e1; --good:#16794a; --good-soft:#dcf3e6; --prod:#c2410c;\n  --hero-fg:#ffffff;\n  --font:"Segoe UI", system-ui, -apple-system, sans-serif; --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; --r:12px;\n  color-scheme:light;\n}\n@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){\n  --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;\n  --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;\n  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}}\n:root[data-theme="dark"]{\n  --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;\n  --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;\n  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}\n*{box-sizing:border-box}\n[hidden]{display:none!important}\nbody{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}\n.wrap{max-width:1180px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}\n.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}\n.conteudo{display:grid;gap:18px;min-width:0}\nnav.menu{position:sticky;top:12px;display:grid;gap:2px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card, transparent)}\nnav.menu .grupo{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}\nnav.menu button{border:0;background:none;color:var(--fg);font:500 14px var(--font);padding:9px 10px;border-radius:8px;text-align:left;cursor:pointer}\nnav.menu button:hover{background:var(--line)}\nnav.menu button[aria-selected="true"]{background:var(--accent);color:#fff}\n@media (max-width:760px){.layout{grid-template-columns:1fr}nav.menu{position:static;display:flex;overflow-x:auto}nav.menu .grupo{display:none}nav.menu button{white-space:nowrap}}\n.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}\n.filtros .busca{grid-column:1/-1}\n.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}\n.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}\n.kpi b{font:700 22px var(--font);font-variant-numeric:tabular-nums}\n.kpi span{color:var(--muted);font-size:13px}\n.kpi.ruim b{color:var(--bad)} .kpi.aviso b{color:var(--warn)}\n.pill.emitida{background:var(--good-soft);color:var(--good)} .pill.semprev{background:var(--line);color:var(--muted)}\n/* Faixa de topo com as ondas do escrit\xF3rio */\n.hero{position:relative;background:linear-gradient(160deg,var(--navy-2),var(--navy) 60%,#102a66);color:var(--hero-fg);overflow:hidden;padding:22px 0 64px}\n.hero-in{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}\n.marca{display:flex;align-items:center;gap:14px;animation:entra .7s ease-out both}\n.marca svg.logo{width:52px;height:52px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}\n.marca .nome{display:grid;line-height:1.15}\n.marca .nome b{font-size:20px;letter-spacing:.01em}\n.marca .nome i{font-style:normal;font-size:12px;letter-spacing:.16em;color:var(--sky);text-transform:uppercase}\n.produto{display:grid;gap:2px;margin-top:14px;animation:entra .7s .15s ease-out both}\n.produto h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em}\n.produto span{font-size:13px;opacity:.85}\n.ondas{position:absolute;left:0;right:0;bottom:-2px;height:70px;z-index:1;pointer-events:none}\n.ondas svg{position:absolute;bottom:0;left:0;width:200%;height:100%}\n.ondas .o1{animation:onda 18s linear infinite;opacity:.55}\n.ondas .o2{animation:onda 11s linear infinite reverse;opacity:.8}\n.ondas .o3{animation:onda 26s linear infinite}\n@keyframes onda{from{transform:translateX(0)}to{transform:translateX(-50%)}}\n@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}\n@keyframes sobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}\n@keyframes pop{0%{transform:scale(.96);opacity:0}60%{transform:scale(1.01);opacity:1}100%{transform:scale(1)}}\n@keyframes gira{to{transform:rotate(360deg)}}\n@keyframes risca{to{stroke-dashoffset:0}}\n.hero .env{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3)}\n.hero .env button{color:#dbe8fb}\n.hero .env button[aria-pressed="true"]{background:#fff;color:var(--navy)}\n.hero .env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}\n.tema{display:inline-flex;align-items:center;gap:6px}\n.empresas{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:var(--r);background:var(--surface);padding:10px 14px}\n.empresas label{display:flex;align-items:center;gap:8px;flex:1 1 260px;font-size:13px}\n.empresas select{flex:1;min-width:0;font-weight:600}\n.empresas .hint{flex-basis:100%}\nlabel.marcar{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);cursor:pointer}\nlabel.marcar input{width:18px;height:18px;flex:none;accent-color:var(--teal)}\n.status-cert{display:flex;flex-wrap:wrap;align-items:center;gap:8px}\n.tema svg{width:16px;height:16px}\n.buscando{background-image:linear-gradient(90deg,transparent,rgba(103,185,228,.25),transparent);background-size:200% 100%;animation:brilho 1s linear infinite}\n@keyframes brilho{from{background-position:200% 0}to{background-position:-200% 0}}\n.preenchido{animation:destaque 1.2s ease-out}\n@keyframes destaque{from{box-shadow:0 0 0 3px rgba(11,147,192,.45)}to{box-shadow:0 0 0 0 rgba(11,147,192,0)}}\n.hero .btn.small{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}\n.hero .btn.small:hover{background:rgba(255,255,255,.12)}\nsection.panel:not([hidden]) > *{animation:sobe .45s ease-out both}\nsection.panel:not([hidden]) > *:nth-child(2){animation-delay:.06s}\nsection.panel:not([hidden]) > *:nth-child(3){animation-delay:.12s}\nsection.panel:not([hidden]) > *:nth-child(4){animation-delay:.18s}\n.result,.confirm{animation:pop .35s ease-out both}\n.check{width:22px;height:22px;flex:none}\n.check path{stroke-dasharray:30;stroke-dashoffset:30;animation:risca .5s .15s ease-out forwards}\n.titulo-res{display:flex;align-items:center;gap:8px}\n.btn.enviando{position:relative;padding-left:40px}\n.btn.enviando::before{content:"";position:absolute;left:14px;top:50%;width:16px;height:16px;margin-top:-8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}\n.btn{transition:transform .15s ease, box-shadow .15s ease, background .15s ease}\n.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(27,58,134,.15)}\n.btn.primary{background:linear-gradient(135deg,var(--navy),var(--teal));border:0}\n.btn.primary{color:#fff}\nfieldset{transition:box-shadow .2s ease, border-color .2s ease}\nfieldset:focus-within{border-color:var(--sky);box-shadow:0 0 0 3px rgba(103,185,228,.18)}\nnav.tabs button{transition:color .2s ease, border-color .2s ease}\nfooter.rodape{text-align:center;font-size:12px;color:var(--muted);padding-top:8px}\n@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}\n.env{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}\n.env button{border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:6px 12px;border-radius:999px;cursor:pointer}\n.env button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}\n.env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}\n.banner{border-radius:var(--r);padding:12px 14px;font-size:14px;display:grid;gap:4px}\n.banner.info{background:var(--accent-soft)} .banner.warn{background:var(--warn-soft)} .banner.bad{background:var(--bad-soft)}\n.banner.prodline{background:var(--bad-soft);border:1px solid var(--prod)}\nnav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}\nnav.tabs button{border:0;background:none;color:var(--muted);font:600 14px var(--font);padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}\nnav.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}\nsection.panel{display:grid;gap:18px}\nfieldset{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:14px 16px 16px;margin:0;display:grid;gap:12px;min-width:0}\nlegend{font-weight:600;font-size:15px;padding:0 6px}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}\n.grid .wide{grid-column:1/-1}\nlabel{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}\nlabel b{color:var(--fg);font-weight:500}\ninput,select,textarea{font:15px var(--font);color:var(--fg);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}\ntextarea{min-height:64px;resize:vertical}\n.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}\n:focus-visible{outline:2px solid var(--accent);outline-offset:2px}\n.hint{font-size:12px;color:var(--muted)}\n.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}\n.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 14px var(--font);padding:9px 14px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}\n.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-size:15px;padding:12px 20px}\n.btn.prod{background:var(--prod);border-color:var(--prod);color:#fff}\n.btn.danger{color:var(--bad);border-color:var(--bad)}\n.btn:disabled{opacity:.5;cursor:not-allowed}\n.btn.small{padding:6px 10px;font-size:13px}\n.item{border:1px dashed var(--line);border-radius:8px;padding:10px;display:grid;gap:10px}\n.item .grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}\n.total{font-family:var(--mono);font-size:20px}\n.prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}\n.prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}\n.hint.aviso{color:var(--warn)}\n.prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}\n.confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}\n.confirm.isprod{border-color:var(--prod)}\ndialog.aviso{max-width:680px;width:calc(100% - 32px);border:2px solid var(--prod);border-radius:var(--r);background:var(--surface);color:var(--fg);padding:0}\ndialog.aviso::backdrop{background:rgba(8,15,35,.55)}\ndialog.aviso .corpo{padding:16px 18px;display:grid;gap:12px;max-height:78vh;overflow:auto}\ndialog.aviso h3{margin:0;font-size:18px} dialog.aviso h4{margin:4px 0 0;font-size:14px}\ndialog.aviso ul{margin:0;padding-left:20px;display:grid;gap:6px} dialog.aviso li{line-height:1.4}\ndialog.aviso .lei{font-size:12px;margin-left:4px}\ndialog.aviso .pe{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--sunken)}\n.confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}\n.confirm dt{color:var(--muted);font-size:13px} .confirm dd{margin:0;overflow-wrap:anywhere}\n.result{border-radius:var(--r);padding:12px 14px;display:grid;gap:6px;overflow-wrap:anywhere}\n.result.ok{background:var(--good-soft)} .result.wait{background:var(--warn-soft)} .result.err{background:var(--bad-soft)}\n.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}\ntable{border-collapse:collapse;width:100%;font-size:14px}\nth,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}\nth{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-transform:uppercase}\ntd.val{font-family:var(--mono);white-space:nowrap}\n.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}\n.pill.autorizada{background:var(--good-soft);color:var(--good)} .pill.pendente{background:var(--warn-soft);color:var(--warn)}\n.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada,.pill.substituida{text-decoration:line-through}\n.pill.h{background:var(--accent-soft);color:var(--accent)} .pill.p{background:var(--bad-soft);color:var(--prod)}\n.lote-item{background:var(--surface)}\n.lote-item.off{opacity:.6}\n.lote-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n.lote-topo label.marcar{font-weight:600}\n.lote-prod{display:grid;grid-template-columns:1fr 90px 120px;gap:8px;align-items:end}\n@media (max-width:560px){.lote-prod{grid-template-columns:1fr 1fr}.lote-prod .desc{grid-column:1/-1}}\n.empty{padding:24px;text-align:center;color:var(--muted)}\na{color:var(--accent)}\n</style>\n</head>\n<body>\n<header class="hero">\n  <div class="hero-in">\n    <div>\n      <div class="marca">\n        <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">\n          <circle cx="50" cy="50" r="48" fill="#ffffff"/>\n          <circle cx="50" cy="50" r="42" fill="#2b3c89"/>\n          <path d="M78 34 C 66 18, 34 16, 24 38 C 16 56, 30 76, 54 74 C 40 70, 30 58, 36 44 C 44 28, 66 26, 78 34 Z" fill="#ffffff"/>\n          <path d="M30 70 C 46 82, 70 78, 80 60" fill="none" stroke="#67b9e4" stroke-width="5" stroke-linecap="round"/>\n        </svg>\n        <div class="nome"><b>Blois &amp; Oliveira</b><i>Assessoria Cont\xE1bil</i></div>\n      </div>\n      <div class="produto"><h1>EmiteJ\xE1</h1><span>Notas de servi\xE7o e de produto, direto no governo \xB7 Bel\xE9m/PA</span></div>\n    </div>\n    <div class="row">\n      <div class="env" role="group" aria-label="Ambiente">\n        <button type="button" id="env-h" aria-pressed="true">Homologa\xE7\xE3o (teste)</button>\n        <button type="button" id="env-p" class="prod" aria-pressed="false">Produ\xE7\xE3o</button>\n      </div>\n      <button type="button" class="btn small tema" id="tema" title="Alternar entre claro, escuro e autom\xE1tico"><span id="tema-txt">Tema: autom\xE1tico</span></button>\n      <button type="button" class="btn small" id="sair">Fechar EmiteJ\xE1</button>\n    </div>\n  </div>\n  <div class="ondas" aria-hidden="true">\n    <svg class="o1" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="#67b9e4" d="M0 40 C 200 10, 400 10, 600 40 S 1000 70, 1200 40 S 1600 10, 1800 40 S 2200 70, 2400 40 V70 H0 Z"/></svg>\n    <svg class="o2" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="#0b93c0" d="M0 50 C 250 25, 350 25, 600 50 S 950 70, 1200 50 S 1450 25, 1800 50 S 2150 70, 2400 50 V70 H0 Z"/></svg>\n    <svg class="o3" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="var(--bg)" d="M0 58 C 300 40, 500 40, 600 58 S 900 70, 1200 58 S 1500 40, 1800 58 S 2100 70, 2400 58 V70 H0 Z"/></svg>\n  </div>\n</header>\n<div class="wrap">\n\n  <div class="empresas">\n    <label><b>Emitindo por</b><select id="emp-sel" aria-label="Empresa que vai emitir"></select></label>\n    <button type="button" class="btn small" id="emp-nova">+ Nova empresa</button>\n    <span class="hint" id="emp-hint">Cada empresa tem o pr\xF3prio certificado, numera\xE7\xE3o e notas.</span>\n  </div>\n  <div id="aviso" class="banner info"><strong>Carregando\u2026</strong></div>\n  <div id="prodline" class="banner prodline" hidden><strong>Produ\xE7\xE3o: as notas emitidas aqui s\xE3o reais e t\xEAm valor fiscal.</strong><span>NF-e s\xF3 pode ser cancelada at\xE9 24 horas depois da autoriza\xE7\xE3o.</span></div>\n\n  <div class="layout">\n  <nav class="menu" role="tablist" aria-label="Menu">\n    <button type="button" role="tab" aria-selected="true" data-p="p-painel">Painel</button>\n    <span class="grupo">Emitir</span>\n    <button type="button" role="tab" aria-selected="false" data-p="p-nfse">Servi\xE7o (NFS-e)</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-lote">Lote do m\xEAs</button>\n    <span class="grupo">Consultar</span>\n    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-cli">Clientes</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-rel">Relat\xF3rios</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-lei">Base legal (LC 214)</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-preco">Calculadora de pre\xE7o</button>\n    <span class="grupo">Ajustes</span>\n    <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configura\xE7\xE3o</button>\n  </nav>\n  <div class="conteudo">\n\n  <!-- NFS-e -->\n  <!-- Painel -->\n  <section class="panel" id="p-painel">\n    <div class="filtros">\n      <label><b>Compet\xEAncia</b><input id="d-comp" type="month"></label>\n      <label><b>Ambiente</b><select id="d-amb"><option value="1">Produ\xE7\xE3o</option><option value="2">Homologa\xE7\xE3o (teste)</option></select></label>\n    </div>\n    <div class="kpis" id="d-kpis"></div>\n    <span class="hint" id="d-nota">Rejeitadas e n\xE3o enviadas nunca entram no total de autorizadas.</span>\n    <fieldset><legend>Clientes na compet\xEAncia</legend>\n      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Situa\xE7\xE3o</th><th>Autorizadas</th><th>Valor</th><th>\xDAltima nota</th></tr></thead><tbody id="d-cli"></tbody></table></div>\n      <span class="hint">"Pendente" aparece para clientes marcados como "emite todo m\xEAs" (em Configura\xE7\xE3o) que ainda n\xE3o t\xEAm nota autorizada na compet\xEAncia.</span>\n    </fieldset>\n    <fieldset><legend>\xDAltimas 6 compet\xEAncias</legend>\n      <div class="tablewrap"><table><thead><tr><th>Compet\xEAncia</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="d-hist"></tbody></table></div>\n    </fieldset>\n  </section>\n\n  <!-- Clientes -->\n  <section class="panel" id="p-cli" hidden>\n    <fieldset><legend>Empresas clientes do escrit\xF3rio (emitentes)</legend>\n      <div class="tablewrap"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th>Certificado</th><th>Emite todo m\xEAs</th><th></th></tr></thead><tbody id="k-emp"></tbody></table></div>\n      <span class="hint">Os dados fiscais de cada empresa ficam em Configura\xE7\xE3o, com a empresa selecionada no topo. Confira-os com o cadastro oficial: o EmiteJ\xE1 n\xE3o presume regime nem al\xEDquota.</span>\n    </fieldset>\n    <fieldset><legend>Tomadores da empresa selecionada</legend>\n      <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emiss\xE3o, escolha em "Tomador cadastrado".</span>\n      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>\xDAltima nota</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>\n    </fieldset>\n  </section>\n\n  <!-- Base legal: LC 214/2025 -->\n  <section class="panel" id="p-lei" hidden>\n    <div class="filtros">\n      <label style="flex:1 1 320px"><b>Pesquisar</b><input id="l2-q" placeholder="cClassTrib, NBS (9 d\xEDgitos), artigo ou palavra, ex.: 200052, 117010000, Art. 127, contabilistas, educa\xE7\xE3o"></label>\n      <label><b>Mostrar</b><select id="l2-f"><option value="red">S\xF3 com redu\xE7\xE3o ou al\xEDquota zero</option><option value="nfse">Tudo que vale na NFS-e</option><option value="">Toda a tabela</option></select></label>\n    </div>\n    <div class="row">\n      <a class="btn" id="l2-tudo" target="_blank">Abrir a LC 214/2025 inteira (PDF)</a>\n      <label style="display:flex;gap:6px;align-items:center"><b>Artigo</b><input id="l2-art" style="width:90px" placeholder="127"></label>\n      <button type="button" class="btn small" id="l2-ir">Abrir no artigo</button>\n    </div>\n    <span class="hint" id="l2-fonte">Funciona sem internet: o PDF oficial da lei vem dentro do EmiteJ\xE1. Ao abrir um item, o PDF vai direto \xE0 p\xE1gina e o trecho que fundamenta fica grifado em amarelo e sublinhado em vermelho.</span>\n    <div class="tablewrap"><table><thead><tr><th>cClassTrib</th><th>Tratamento</th><th>Redu\xE7\xE3o</th><th>Base legal</th><th></th></tr></thead><tbody id="l2-tab"></tbody></table></div>\n  </section>\n\n  <!-- Calculadora de pre\xE7o (reforma tribut\xE1ria) -->\n  <section class="panel" id="p-preco" hidden>\n    <span class="hint">Parte do pre\xE7o sem nenhum imposto sobre consumo (o valor que a empresa quer receber limpo) e monta o pre\xE7o de venda e o valor da nota. Ordem do c\xE1lculo: IS, depois IBS/CBS por fora e, por \xFAltimo, ICMS ou ISS por dentro. Come\xE7a com os dados da empresa selecionada no topo.</span>\n    <div class="filtros">\n      <label><b>Atividade</b><select id="pc-tipo"><option value="s">Servi\xE7o (ISS)</option><option value="c">Com\xE9rcio (ICMS)</option><option value="i">Ind\xFAstria (ICMS e IS)</option></select></label>\n      <label><b>Pre\xE7o sem impostos (R$)</b><input id="pc-base" class="num" placeholder="ex.: 2.000,00"></label>\n      <label><b>Ano</b><select id="pc-ano"></select></label>\n      <label><b>Regime do vendedor</b><select id="pc-reg"><option value="normal">Regime normal (Presumido/Real)</option><option value="sn1">Simples puro (IBS/CBS no DAS)</option><option value="sn3">Simples no regime regular do IBS/CBS</option><option value="sn2">Simples h\xEDbrido (CBS no DAS, IBS regular)</option><option value="mei">MEI</option></select></label>\n      <label><b>cClassTrib</b><input id="pc-cct" class="num" placeholder="ex.: 200052" list="pc-cct-lista"><datalist id="pc-cct-lista"></datalist></label>\n    </div>\n    <div class="filtros" style="margin-top:10px">\n      <label><b>CBS (%)</b><input id="pc-cbs" class="num"></label>\n      <label><b>IBS (%)</b><input id="pc-ibs" class="num"></label>\n      <label data-pc="dentro"><b id="pc-dentro-rot">ISS (%)</b><input id="pc-dentro" class="num"></label>\n      <label data-pc="is"><b>Imposto Seletivo (%)</b><input id="pc-is" class="num" placeholder="0"></label>\n      <label data-pc="pc"><b>PIS+COFINS (%)</b><input id="pc-pc" class="num"></label>\n      <label data-pc="das"><b>DAS, al\xEDquota efetiva (%)</b><input id="pc-das" class="num"></label>\n      <label data-pc="das"><b>Parte do DAS que \xE9 CBS/IBS (% do DAS)</b><input id="pc-dasp" class="num" placeholder="ex.: 15,6"></label>\n    </div>\n    <label style="display:flex;gap:8px;align-items:center;margin-top:8px" data-pc="dentro"><input type="checkbox" id="pc-incl"> <span id="pc-incl-rot">Somar a CBS/IBS na base do ISS</span></label>\n    <span class="hint" id="pc-aliq-hint"></span>\n    <div class="prev" id="pc-res"></div>\n    <div class="prev" id="pc-cmp" hidden></div>\n    <div class="prev" id="pc-lei"></div>\n  </section>\n\n  <!-- Relat\xF3rios -->\n  <section class="panel" id="p-rel" hidden>\n    <div class="filtros">\n      <label><b>Empresa</b><select id="r-emp"><option value="">Todas</option></select></label>\n      <label><b>Compet\xEAncia</b><input id="r-comp" type="month"></label>\n      <label><b>Ambiente</b><select id="r-amb"><option value="1">Produ\xE7\xE3o</option><option value="2">Homologa\xE7\xE3o</option></select></label>\n      <label><b>Situa\xE7\xE3o</b><select id="r-sit"><option value="">Todas</option><option value="autorizada">Autorizadas</option><option value="cancelada">Canceladas</option><option value="substituida">Substitu\xEDdas</option></select></label>\n    </div>\n    <div class="row">\n      <a class="btn" id="r-csv">Planilha das notas (CSV)</a>\n      <a class="btn" id="r-zip">XMLs e PDFs (ZIP)</a>\n    </div>\n    <span class="hint">A planilha abre direto no Excel. O ZIP traz os XMLs originais, sem nenhuma altera\xE7\xE3o, separados por CNPJ e compet\xEAncia, com os PDFs j\xE1 gerados e os eventos de cancelamento.</span>\n    <fieldset><legend>Totais por cliente</legend>\n      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="r-tab"></tbody></table></div>\n    </fieldset>\n  </section>\n\n  <section class="panel" id="p-nfse" hidden>\n    <div id="s-subst"></div>\n    <fieldset>\n      <legend>Cliente (tomador)</legend>\n      <div class="grid">\n        <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>\n        <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome e endere\xE7o v\xEAm sozinhos.</span></label>\n        <label class="wide"><b>Nome ou raz\xE3o social</b><input id="s-nome"></label>\n        <label><b>E-mail</b><input id="s-email" type="email"></label>\n        <label><b>Telefone</b><input id="s-fone" class="num"></label>\n        <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endere\xE7o"></label>\n        <label class="wide"><b>Logradouro</b><input id="s-log"></label>\n        <label><b>N\xFAmero</b><input id="s-num"></label>\n        <label><b>Complemento</b><input id="s-comp"></label>\n        <label><b>Bairro</b><input id="s-bairro"></label>\n        <label><b>C\xF3digo IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Servi\xE7o</legend>\n      <div class="grid">\n        <label class="wide"><b>Descri\xE7\xE3o do servi\xE7o</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gest\xE3o financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descri\xE7\xE3o para letras mai\xFAsculas">AA Tudo em mai\xFAsculas</button></span></label>\n        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>\n        <label><b>C\xF3d. tributa\xE7\xE3o nacional</b><input id="s-ctn" class="num" placeholder="6 d\xEDgitos"></label>\n        <label><b>Al\xEDquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>\n        <label><b>ISS</b><select id="s-ret"><option value="1">N\xE3o retido</option><option value="2">Retido pelo cliente</option></select></label>\n        <label><b>Compet\xEAncia</b><input id="s-comp-data" type="date"></label>\n        <label class="wide"><b>Informa\xE7\xF5es complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>\n      </div>\n      <span class="hint">O c\xF3digo de tributa\xE7\xE3o e a al\xEDquota v\xEAm da Configura\xE7\xE3o. Confirme com o contador.</span>\n      <span class="hint aviso" id="s-cad-hint"></span>\n      <div class="prev" id="s-prev"></div>\n    </fieldset>\n    <div class="row">\n      <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>\n      <button type="button" class="btn" id="s-clear">Limpar</button>\n    </div>\n    <div id="s-confirm"></div>\n    <div id="s-result"></div>\n  </section>\n\n  <!-- NF-e -->\n  <section class="panel" id="p-nfe" hidden>\n    <fieldset>\n      <legend>Cliente (destinat\xE1rio)</legend>\n      <div class="grid">\n        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome, endere\xE7o e IE v\xEAm sozinhos.</span></label>\n        <label class="wide"><b>Nome ou raz\xE3o social</b><input id="n-nome"></label>\n        <label><b>Inscri\xE7\xE3o estadual</b><input id="n-ie" class="num" placeholder="vazio se n\xE3o tiver"></label>\n        <label><b>E-mail</b><input id="n-email" type="email"></label>\n        <label><b>CEP</b><input id="n-cep" class="num" inputmode="numeric" placeholder="preenche o endere\xE7o"></label>\n        <label class="wide"><b>Logradouro</b><input id="n-log"></label>\n        <label><b>N\xFAmero</b><input id="n-num"></label>\n        <label><b>Complemento</b><input id="n-comp"></label>\n        <label><b>Bairro</b><input id="n-bairro"></label>\n        <label><b>Munic\xEDpio</b><input id="n-mun"></label>\n        <label><b>UF</b><input id="n-uf" maxlength="2"></label>\n        <label><b>C\xF3digo IBGE</b><input id="n-cmun" class="num" placeholder="vem do CEP"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Produtos</legend>\n      <div id="n-items" style="display:grid;gap:10px"></div>\n      <div class="row"><button type="button" class="btn small" id="n-add">Adicionar produto</button></div>\n    </fieldset>\n    <fieldset>\n      <legend>Pagamento e entrega</legend>\n      <div class="grid">\n        <label><b>Forma de pagamento</b>\n          <select id="n-pag"><option value="17">PIX</option><option value="01">Dinheiro</option><option value="03">Cart\xE3o de cr\xE9dito</option><option value="04">Cart\xE3o de d\xE9bito</option><option value="15">Boleto</option><option value="90">Sem pagamento</option><option value="99">Outros</option></select></label>\n        <label><b>Venda</b>\n          <select id="n-pres"><option value="1">Presencial</option><option value="2">Pela internet</option><option value="3">Por telefone</option><option value="9">Outros</option></select></label>\n        <label><b>Frete</b>\n          <select id="n-frete"><option value="9">Sem frete</option><option value="0">Por conta do emitente</option><option value="1">Por conta do destinat\xE1rio</option></select></label>\n        <label><b>Total da nota</b><span class="total" id="n-total">R$ 0,00</span></label>\n        <label class="wide"><b>Observa\xE7\xF5es na nota</b><textarea id="n-obs" placeholder="opcional"></textarea></label>\n      </div>\n      <div class="prev" id="n-prev"></div>\n    </fieldset>\n    <div class="row">\n      <button type="button" class="btn primary" id="n-go">Revisar e emitir NF-e</button>\n      <button type="button" class="btn" id="n-clear">Limpar</button>\n    </div>\n    <div id="n-confirm"></div>\n    <div id="n-result"></div>\n  </section>\n\n  <!-- Lote: copiar as notas de um m\xEAs e emitir de novo -->\n  <section class="panel" id="p-lote" hidden>\n    <fieldset>\n      <legend>Emitir de novo as notas de outro m\xEAs</legend>\n      <div class="grid">\n        <label><b>Notas emitidas em</b><input id="l-mes" type="month"></label>\n        <label><b>Tipo</b><select id="l-tipo"><option value="">NFS-e e NF-e</option><option value="nfse">S\xF3 NFS-e</option><option value="nfe">S\xF3 NF-e</option></select></label>\n        <label><b>Compet\xEAncia das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Vazio: avan\xE7a a da nota copiada (outubro vira novembro).</span></label>\n        <label class="marcar wide"><input type="checkbox" id="l-trocames" checked> Atualizar o m\xEAs escrito na descri\xE7\xE3o e nas observa\xE7\xF5es (ex.: outubro/2026 vira novembro/2026)</label>\n      </div>\n      <div class="row">\n        <button type="button" class="btn primary" id="l-buscar">Buscar notas do m\xEAs</button>\n        <label class="btn" for="l-xml">Importar PDF ou XML\u2026</label><input id="l-xml" type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple hidden>\n        <span id="l-msg" class="hint"></span>\n      </div>\n      <span class="hint">Copia cliente, servi\xE7o ou produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o pr\xF3ximo n\xFAmero, no ambiente escolhido l\xE1 em cima. Revise e desmarque o que n\xE3o for emitir.</span>\n    </fieldset>\n    <div id="l-lista" style="display:grid;gap:10px"></div>\n    <div id="l-rodape" style="display:grid;gap:10px"></div>\n  </section>\n\n  <!-- Hist\xF3rico -->\n  <section class="panel" id="p-hist" hidden>\n    <form class="filtros" id="h-filtros" onsubmit="return false">\n      <label class="busca"><b>Pesquisar</b><input id="h-q" type="search" placeholder="N\xFAmero da nota, CNPJ/CPF do tomador ou nome do cliente"></label>\n      <label><b>Empresa</b><select id="h-emp"><option value="">Todas</option></select></label>\n      <label><b>Compet\xEAncia</b><input id="h-comp" type="month"></label>\n      <label><b>Emitidas de</b><input id="h-de" type="date"></label>\n      <label><b>at\xE9</b><input id="h-ate" type="date"></label>\n      <label><b>Situa\xE7\xE3o</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="substituida">Substitu\xEDda</option><option value="pendente">Pendente (situa\xE7\xE3o incerta)</option><option value="falha">Rejeitada ou n\xE3o enviada</option></select></label>\n      <label><b>Ambiente</b><select id="h-amb"><option value="">Os dois</option><option value="1">Produ\xE7\xE3o</option><option value="2">Homologa\xE7\xE3o</option></select></label>\n    </form>\n    <div class="row"><span class="hint" id="h-total"></span><button type="button" class="btn small" id="h-validar">Validar NFS-e da empresa e compet\xEAncia escolhidas</button></div>\n    <span class="hint" id="h-pasta"></span>\n    <div class="tablewrap"><table>\n      <thead><tr><th>Emiss\xE3o</th><th>Nota</th><th>Empresa / cliente</th><th>Valor</th><th>Situa\xE7\xE3o</th><th></th></tr></thead>\n      <tbody id="h-body"></tbody>\n    </table></div>\n    <div id="h-cancel"></div>\n  </section>\n\n  <!-- Configura\xE7\xE3o -->\n  <section class="panel" id="p-cfg" hidden>\n    <fieldset>\n      <legend>Certificado digital A1</legend>\n      <div class="status-cert"><span id="c-status" class="hint"></span><button type="button" class="btn small" id="c-esquecer" hidden>Esquecer senha salva</button></div>\n      <div class="grid">\n        <label><b>Arquivo .pfx</b><input id="c-file" type="file" accept=".pfx,.p12"><span class="hint">S\xF3 na primeira vez. Ele fica guardado na pasta dados do EmiteJ\xE1.</span></label>\n        <label><b>Senha do certificado</b><input id="c-senha" type="password" autocomplete="off"><span class="hint">Se n\xE3o marcar "Lembrar", \xE9 pedida toda vez que abrir o EmiteJ\xE1.</span></label>\n        <label class="marcar wide" id="c-lembrar-box"><input type="checkbox" id="c-lembrar"> Lembrar a senha neste computador <span class="hint">(fica cifrada pelo Windows e s\xF3 funciona no seu login)</span></label>\n      </div>\n      <div class="row"><button type="button" class="btn primary" id="c-abrir">Abrir certificado</button>\n        <button type="button" class="btn" id="c-status-sefaz">Testar conex\xE3o com a SEFAZ</button><span id="c-msg" class="hint"></span></div>\n    </fieldset>\n    <fieldset>\n      <legend>NFS-e com procura\xE7\xE3o (certificado do escrit\xF3rio)</legend>\n      <span class="hint">Com procura\xE7\xE3o eletr\xF4nica, o escrit\xF3rio emite e cancela a NFS-e das empresas com o pr\xF3prio certificado A1 (e-CNPJ ou e-CPF). A empresa autoriza uma vez no Portal de Servi\xE7os da Receita (servicos.receitafederal.gov.br &gt; Controle de Acesso &gt; Nova Autoriza\xE7\xE3o, servi\xE7o NFS-e) e o escrit\xF3rio aceita em Recebidas. A nota continua saindo no CNPJ da empresa. A NF-e (produto) n\xE3o aceita isso: precisa do certificado da pr\xF3pria empresa.</span>\n      <div class="grid">\n        <label class="wide"><b>Para a NFS-e desta empresa, usar</b><select id="pr-modo"><option value="proprio">o certificado da pr\xF3pria empresa</option><option value="procurador">o certificado do escrit\xF3rio (procura\xE7\xE3o)</option></select></label>\n      </div>\n      <div class="status-cert"><span id="pr-status" class="hint"></span><button type="button" class="btn small" id="pr-esquecer" hidden>Esquecer senha salva</button></div>\n      <div class="grid">\n        <label><b>Arquivo .pfx do escrit\xF3rio</b><input id="pr-file" type="file" accept=".pfx,.p12"><span class="hint">Um s\xF3 para todas as empresas. Fica em dados\\procurador.</span></label>\n        <label><b>Senha</b><input id="pr-senha" type="password" autocomplete="off"></label>\n        <label class="marcar wide" id="pr-lembrar-box"><input type="checkbox" id="pr-lembrar"> Lembrar a senha neste computador <span class="hint">(cifrada pelo Windows, s\xF3 no seu login)</span></label>\n      </div>\n      <div class="row"><button type="button" class="btn primary" id="pr-abrir">Abrir certificado do escrit\xF3rio</button><span id="pr-msg" class="hint"></span></div>\n    </fieldset>\n    <fieldset>\n      <legend>Empresa (emitente)</legend>\n      <div class="grid">\n        <label class="wide"><b>Raz\xE3o social</b><input id="e-razao"></label>\n        <label><b>Nome fantasia</b><input id="e-fantasia"></label>\n        <label><b>CNPJ</b><input id="e-cnpj" class="num"><span class="hint">Digite e saia do campo: o resto \xE9 preenchido.</span></label>\n        <label><b>Inscri\xE7\xE3o estadual</b><input id="e-ie" class="num"></label>\n        <label><b>Regime (CRT)</b><select id="e-crt"><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>\n        <label><b>CEP</b><input id="e-cep" class="num"></label>\n        <label class="wide"><b>Logradouro</b><input id="e-logradouro"></label>\n        <label><b>N\xFAmero</b><input id="e-numero"></label>\n        <label><b>Complemento</b><input id="e-complemento"></label>\n        <label><b>Bairro</b><input id="e-bairro"></label>\n        <label><b>Telefone</b><input id="e-fone" class="num"></label>\n      </div>\n    </fieldset>\n    <fieldset id="e-rtc">\n      <legend>Reforma tribut\xE1ria: como a empresa paga o IBS e a CBS</legend>\n      <div class="grid" id="e-rtc-sn">\n        <label class="wide"><b>Regime do IBS/CBS (ME/EPP do Simples)</b><select id="e-regIbsCbs">\n          <option value="1">Simples puro: IBS e CBS dentro do DAS, s\xF3 destacados na nota</option>\n          <option value="3">Regime regular: IBS e CBS fora do DAS, cr\xE9dito integral para o cliente</option>\n          <option value="2">H\xEDbrido: CBS dentro do DAS e IBS no regime regular</option></select></label>\n        <label><b>Vale a partir de</b><input id="e-regIbsCbsDesde" type="month" min="2026-01" placeholder="2026-01"><span class="hint">Janeiro ou julho. Vazio: vale para todas as notas. Em 2026 serve para testar: pela lei a op\xE7\xE3o vale a partir de 2027.</span></label>\n        <label><b>Parte do DAS que \xE9 CBS/IBS (% do DAS)</b><input id="e-pDasIbsCbs" class="num" placeholder="ex.: 15,6"><span class="hint">Pela reparti\xE7\xE3o do anexo. Ex.: Anexo III, 1\xAA faixa: PIS 2,78% + COFINS 12,82% = 15,6% do DAS (viram CBS em 2027).</span></label>\n      </div>\n      <span class="hint" id="e-rtc-hint"></span>\n    </fieldset>\n    <fieldset>\n      <legend>NFS-e (Emissor Nacional)</legend>\n      <div class="grid">\n        <label><b>Inscri\xE7\xE3o municipal</b><input id="e-im" class="num"><span class="hint" id="e-im-hint">Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJ\xE1 passa a emitir sem ela.</span></label>\n        <label><b>C\xF3d. tributa\xE7\xE3o nacional</b><input id="e-cTribNac" class="num" placeholder="6 d\xEDgitos"></label>\n        <label><b>C\xF3d. tributa\xE7\xE3o municipal</b><input id="e-cTribMun" class="num" placeholder="opcional"><span class="hint">O da lista da prefeitura (aparece depois do c\xF3digo nacional na nota emitida no portal ou em outro emissor). \xC9 ele que faz a nota mostrar a descri\xE7\xE3o do servi\xE7o usada pelo munic\xEDpio. No ambiente de teste, se o governo recusar (E0314), a nota de teste sai sem ele.</span></label>\n        <label><b>C\xF3digo NBS</b><input id="e-cNBS" class="num" placeholder="opcional"></label>\n        <label><b>Al\xEDquota ISS (%)</b><input id="e-aliqIss" class="num"><span class="hint">Do anexo do Simples. Obrigat\xF3ria se o ISS for retido.</span></label>\n        <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num" placeholder="opcional"></label>\n        <label><b>E-mail da empresa</b><input id="e-email" type="email"><span class="hint">Sai no quadro do prestador da NFS-e, junto com o telefone. Vazio: sai em branco.</span></label>\n        <label><b>CST do IBS/CBS</b><input id="e-cstIbsCbs" class="num" placeholder="opcional, ex.: 200"><span class="hint">Reforma tribut\xE1ria. Vazio: a nota sai sem o grupo IBS/CBS.</span></label>\n        <label><b>cClassTrib</b><input id="e-cClassTrib" class="num" placeholder="opcional, ex.: 200052"></label>\n        <label><b>Indicador de opera\xE7\xE3o</b><input id="e-cIndOp" class="num" placeholder="opcional, ex.: 100301"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Impostos padr\xE3o da NF-e (confirme com o contador)</legend>\n      <div class="grid">\n        <label><b>Natureza da opera\xE7\xE3o</b><input id="e-natOp"></label>\n        <label><b>CFOP dentro do PA</b><input id="e-cfop" class="num"><span class="hint">Fora do PA troca o 5 por 6</span></label>\n        <label><b>CSOSN (Simples)</b><select id="e-csosn"><option>102</option><option>103</option><option>300</option><option>400</option></select></label>\n        <label><b>CST ICMS (regime normal)</b><select id="e-cstIcms"><option>00</option><option>40</option><option>41</option><option>50</option></select></label>\n        <label><b>Al\xEDquota ICMS (%)</b><input id="e-aliqIcms" class="num"></label>\n        <label><b>CST PIS</b><input id="e-cstPis" class="num"></label>\n        <label><b>Al\xEDquota PIS (%)</b><input id="e-aliqPis" class="num"></label>\n        <label><b>CST COFINS</b><input id="e-cstCofins" class="num"></label>\n        <label><b>Al\xEDquota COFINS (%)</b><input id="e-aliqCofins" class="num"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Numera\xE7\xE3o da NF-e</legend>\n      <p class="hint">Autom\xE1tica, em produ\xE7\xE3o e em homologa\xE7\xE3o: o EmiteJ\xE1 usa o pr\xF3ximo n\xFAmero livre e, se a SEFAZ avisar que ele j\xE1 foi usado (por outro sistema, por exemplo), pula para o seguinte e reenvia sozinho. N\xE3o precisa mexer aqui; o pr\xF3ximo n\xFAmero \xE9 s\xF3 um ajuste manual, se quiser come\xE7ar de outro ponto.</p>\n      <div class="grid">\n        <label><b>S\xE9rie (produ\xE7\xE3o)</b><input id="x-s1" class="num"></label>\n        <label><b>Pr\xF3ximo n\xFAmero (produ\xE7\xE3o)</b><input id="x-p1" class="num"></label>\n        <label><b>S\xE9rie (homologa\xE7\xE3o)</b><input id="x-s2" class="num"></label>\n        <label><b>Pr\xF3ximo n\xFAmero (homologa\xE7\xE3o)</b><input id="x-p2" class="num"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Numera\xE7\xE3o da NFS-e (DPS)</legend>\n      <p class="hint">Autom\xE1tica, em produ\xE7\xE3o e em teste: o EmiteJ\xE1 usa o pr\xF3ximo n\xFAmero de DPS livre e, se o Emissor Nacional avisar que ele j\xE1 existe (nota feita no portal, por exemplo), pula para o seguinte e reenvia sozinho. N\xE3o precisa mexer aqui; o pr\xF3ximo n\xFAmero \xE9 s\xF3 um ajuste manual.</p>\n      <div class="grid">\n        <label><b>S\xE9rie (produ\xE7\xE3o)</b><input id="y-s1" class="num"></label>\n        <label><b>Pr\xF3ximo n\xBA de DPS (produ\xE7\xE3o)</b><input id="y-p1" class="num"></label>\n        <label><b>S\xE9rie (teste)</b><input id="y-s2" class="num"></label>\n        <label><b>Pr\xF3ximo n\xBA de DPS (teste)</b><input id="y-p2" class="num"></label>\n      </div>\n    </fieldset>\n    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-todoMes"> Esta empresa emite todo m\xEAs (o Painel avisa se a compet\xEAncia ficar sem nota)</label>\n    <span class="hint" id="e-conferido"></span>\n    <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configura\xE7\xE3o</button><span id="e-msg" class="hint"></span></div>\n    <fieldset>\n      <legend>Excluir empresa</legend>\n      <span class="hint">Tira esta empresa da lista. As notas e o certificado n\xE3o s\xE3o apagados: v\xE3o para a pasta dados\\excluidas, porque a lei pede guardar os XMLs por 5 anos.</span>\n      <div class="row"><button type="button" class="btn danger" id="x-excluir">Excluir esta empresa</button></div>\n      <div id="x-confirma"></div>\n    </fieldset>\n    <fieldset>\n      <legend>Backup (todas as empresas)</legend>\n      <span class="hint">Copia a pasta de dados para outro lugar (outro disco, pendrive ou pasta sincronizada com a nuvem). S\xF3 copia o que \xE9 novo, nunca apaga nada no destino e confere cada XML copiado pelo SHA-256.</span>\n      <div class="grid">\n        <label><b>Pasta de destino</b><input id="b-dest" placeholder="ex.: D:\\Backups ou \\\\servidor2\\backup"></label>\n        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b-auto" checked> Fazer sozinho uma vez por dia, ao abrir o EmiteJ\xE1</label>\n      </div>\n      <div class="row"><button type="button" class="btn" id="b-salvar">Salvar destino</button><button type="button" class="btn primary" id="b-fazer">Fazer backup agora</button></div>\n      <div id="b-msg" class="hint"></div>\n    </fieldset>\n    <fieldset>\n      <legend>Usu\xE1rios</legend>\n      <span class="hint" id="u-atual"></span>\n      <span class="hint">Sem ningu\xE9m na lista, todos podem tudo. Com a lista preenchida, quem n\xE3o estiver nela s\xF3 consulta. Perfis: administrador (cadastros, certificados novos, usu\xE1rios), emissor (emitir, cancelar, consultar), consulta (ver e baixar). Para proteger de verdade, limite tamb\xE9m quem acessa a pasta do EmiteJ\xE1 no servidor pelas permiss\xF5es do Windows.</span>\n      <div class="tablewrap"><table><thead><tr><th>Login do Windows</th><th>Nome</th><th>Perfil</th><th>Ativo</th><th></th></tr></thead><tbody id="u-lista"></tbody></table></div>\n      <div class="row"><button type="button" class="btn" id="u-add">+ Usu\xE1rio</button><button type="button" class="btn primary" id="u-salvar">Salvar usu\xE1rios</button><span id="u-msg" class="hint"></span></div>\n    </fieldset>\n    <fieldset>\n      <legend>Registros</legend>\n      <div class="row"><input id="g-mes" type="month"><button type="button" class="btn small" id="g-op">Opera\xE7\xF5es</button><button type="button" class="btn small" id="g-err">Erros de comunica\xE7\xE3o</button></div>\n      <div class="tablewrap"><table><thead><tr><th>Quando</th><th>Quem</th><th>O qu\xEA</th><th>Resultado</th></tr></thead><tbody id="g-lista"></tbody></table></div>\n    </fieldset>\n  </section>\n  </div></div>\n  <footer class="rodape">EmiteJ\xE1 \xB7 Blois &amp; Oliveira Assessoria Cont\xE1bil</footer>\n</div>\n\n<script>\n(function(){\n  const TOKEN = new URLSearchParams(location.search).get("t") || "";\n  const $ = (id) => document.getElementById(id);\n  let tpAmb = 2, estado = null, lote = [], loteRodando = false;\n  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp","regIbsCbs","regIbsCbsDesde","pDasIbsCbs"];\n\n  // ---------- util ----------\n  const dig = (s) => String(s||"").replace(/\\D/g,"");\n  const udoc = (s) => String(s||"").toUpperCase().replace(/[^0-9A-Z]/g,""); // CPF/CNPJ, inclusive o CNPJ alfanum\xE9rico\n  const money = (s) => { s = String(s||"").trim(); if(!s) return NaN; if(s.includes(",")) s = s.replace(/\\./g,"").replace(",","."); return Math.round(parseFloat(s)*10000)/10000; };\n  const brl = (n) => isFinite(n) ? Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "R$ \u2014";\n  function el(tag, attrs, ...kids){ const e = document.createElement(tag); for(const [k,v] of Object.entries(attrs||{})){ if(k==="class") e.className=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v);} for(const k of kids){ if(k==null) continue; e.append(k.nodeType? k : document.createTextNode(String(k))); } return e; }\n  async function api(path, body){\n    const r = await fetch(path, { method: body===undefined ? "GET" : "POST", headers: { "Content-Type":"application/json", "X-EmiteJa-Token": TOKEN }, body: body===undefined ? undefined : JSON.stringify(body) });\n    let j = {}; try { j = await r.json(); } catch {}\n    if(!r.ok) throw new Error(j.erro || (r.status===403 ? "Sess\xE3o expirada. Feche esta aba e abra o EmiteJ\xE1 pelo atalho." : "Erro "+r.status));\n    return j;\n  }\n  const link = (p) => p + "?t=" + encodeURIComponent(TOKEN);\n\n  // ---------- ambiente ----------\n  function setAmb(t){\n    tpAmb = t;\n    $("env-h").setAttribute("aria-pressed", t===2); $("env-p").setAttribute("aria-pressed", t===1);\n    $("prodline").hidden = t!==1;\n    $("n-go").className = "btn primary" + (t===1 ? " prod" : "");\n    $("s-go").className = "btn primary" + (t===1 ? " prod" : "");\n    $("n-confirm").replaceChildren(); $("s-confirm").replaceChildren();\n    if(lote.length) renderLote();\n  }\n  $("env-h").onclick = () => setAmb(2);\n  $("env-p").onclick = () => setAmb(1);\n\n  // ---------- abas ----------\n  document.querySelectorAll("nav.menu button").forEach(b => b.onclick = () => {\n    document.querySelectorAll("nav.menu button").forEach(x => x.setAttribute("aria-selected", x===b));\n    document.querySelectorAll("section.panel").forEach(p => p.hidden = p.id !== b.dataset.p);\n    if(b.dataset.p==="p-hist") renderHist();\n    if(b.dataset.p==="p-painel") renderPainel();\n    if(b.dataset.p==="p-cli") renderClientes();\n    if(b.dataset.p==="p-rel") renderRel();\n    if(b.dataset.p==="p-lei") renderLei();\n    if(b.dataset.p==="p-preco") abrirPreco();\n    if(b.dataset.p==="p-cfg") renderAjustes();\n  });\n\n  // ---------- estado ----------\n  function aviso(cls, t, s){ const b=$("aviso"); b.className="banner "+cls; b.replaceChildren(el("strong",{},t), s?el("span",{},s):null); }\n  function fmtCnpj(c){ c = udoc(c); return c.length===14 ? c.replace(/^(\\w{2})(\\w{3})(\\w{3})(\\w{4})(\\d{2})$/, "$1.$2.$3/$4-$5") : c; }\n  function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "\u2014") + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : ""); }\n  function limparTelas(){\n    ["n-confirm","n-result","s-confirm","s-result","h-cancel","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];\n    $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";\n  }\n  async function trocarEmpresa(rota, body){\n    $("emp-sel").disabled = true; $("emp-nova").disabled = true;\n    try { await api(rota, body); limparTelas(); await carregar();\n      if($("emp-sel").value && rota.endsWith("nova")) { document.querySelector(\'nav.menu button[data-p="p-cfg"]\').click(); $("emp-hint").textContent = "Empresa nova criada. Envie o certificado dela e preencha os dados aqui embaixo."; }\n      else $("emp-hint").textContent = "Cada empresa tem o pr\xF3prio certificado, numera\xE7\xE3o e notas.";\n      if(!$("p-hist").hidden) renderHist();\n    } catch(e){ $("emp-hint").textContent = e.message; $("emp-sel").value = estado.ativa; }\n    finally { $("emp-sel").disabled = false; $("emp-nova").disabled = false; }\n  }\n  $("emp-sel").onchange = () => trocarEmpresa("/api/empresas/usar", { id: $("emp-sel").value });\n  $("emp-nova").onclick = () => trocarEmpresa("/api/empresas/nova", {});\n  async function carregar(){\n    try { estado = await api("/api/estado"); } catch(e){ aviso("bad","N\xE3o consegui falar com o EmiteJ\xE1.", e.message); return; }\n    const emp = estado.empresa || {};\n    const sel = $("emp-sel");\n    sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : e.nfseProcurador ? " (NFS-e por procura\xE7\xE3o)" : " (certificado fechado)"))));\n    sel.value = estado.ativa;\n    CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });\n    $("e-todoMes").checked = emp.emiteTodoMes === true;\n    if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";\n    rtcVer();\n    $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";\n    carregarTomadores();\n    const ativo = document.querySelector(\'nav.menu button[aria-selected="true"]\')?.dataset.p;\n    if(ativo==="p-painel") renderPainel(); else if(ativo==="p-cli") renderClientes(); else if(ativo==="p-rel") renderRel();\n    $("e-im-hint").textContent = emp.imNaDps === false ? "N\xE3o vai na NFS-e: o Emissor Nacional recusou a IM (E0120). Mude o n\xFAmero aqui para tentar de novo com ela." : "Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJ\xE1 passa a emitir sem ela.";\n    $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];\n    $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];\n    $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];\n    $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];\n    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); mostrarPrev("n");\n    { // Dados do prestador que saem na NFS-e e ficam em branco se a Configura\xE7\xE3o n\xE3o tiver (o EmiteJ\xE1 n\xE3o inventa).\n      const f = [!emp.fone && "telefone", !emp.email && "e-mail", !emp.cTribMun && "c\xF3digo de tributa\xE7\xE3o municipal"].filter(Boolean);\n      $("s-cad-hint").textContent = f.length ? "Configura\xE7\xE3o sem " + f.join(", ") + ": " + (f.length > 1 ? "esses campos saem" : "esse campo sai") + " em branco na NFS-e." + (!emp.cTribMun ? " Sem o c\xF3digo municipal, a nota mostra a descri\xE7\xE3o nacional do servi\xE7o em vez da usada pela prefeitura." : "") : ""; }\n    $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Fa\xE7a backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";\n    const c = estado.certificado;\n    $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;\n    $("c-esquecer").hidden = !c.lembrada;\n    if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva\u2026"); $("c-status").textContent = "Abrindo\u2026"; setTimeout(carregar, 800); return; }\n    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} \xB7 v\xE1lido at\xE9 ${new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");\n    const pr = estado.procurador, porProc = estado.nfse.certificado === "procurador";\n    $("pr-modo").value = porProc ? "procurador" : "proprio";\n    $("pr-lembrar-box").hidden = !c.podeLembrar; $("pr-lembrar").checked = !!pr.lembrada; $("pr-esquecer").hidden = !pr.lembrada;\n    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escrit\xF3rio aberto: ${pr.titular} \xB7 v\xE1lido at\xE9 ${new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escrit\xF3rio salvo. Digite a senha para abrir." : "Nenhum certificado do escrit\xF3rio ainda.");\n    if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configura\xE7\xE3o.", porProc ? "Preencha os dados da empresa uma vez." : "Envie o certificado A1 e preencha os dados da empresa uma vez.");\n    else if(porProc && !pr.aberto) aviso("warn","Abra o certificado do escrit\xF3rio para emitir a NFS-e desta empresa.","Em Configura\xE7\xE3o, no quadro NFS-e com procura\xE7\xE3o.");\n    else if(porProc && !c.aberto) aviso("info","Pronto para emitir NFS-e com procura\xE7\xE3o (certificado do escrit\xF3rio).","A NF-e de produto desta empresa ainda precisa do certificado dela.");\n    else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configura\xE7\xE3o, clique em Abrir certificado.");\n    else if(estado.pendentes.length) aviso("warn","H\xE1 nota com situa\xE7\xE3o incerta.","Abra Notas emitidas e clique em Consultar.");\n    else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologa\xE7\xE3o para testar."); }\n  }\n\n  // ---------- configura\xE7\xE3o ----------\n  $("c-abrir").onclick = async () => {\n    $("c-msg").textContent = "Abrindo\u2026";\n    try {\n      const body = { senha: $("c-senha").value, lembrar: $("c-lembrar").checked };\n      const f = $("c-file").files[0];\n      if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }\n      const r = await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";\n      $("c-msg").textContent = r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();\n    } catch(e){ $("c-msg").textContent = e.message; }\n  };\n  $("pr-abrir").onclick = async () => {\n    $("pr-msg").textContent = "Abrindo\u2026";\n    try {\n      const body = { senha: $("pr-senha").value, lembrar: $("pr-lembrar").checked };\n      const f = $("pr-file").files[0];\n      if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }\n      const r = await api("/api/procurador", body); $("pr-senha").value=""; $("pr-file").value="";\n      $("pr-msg").textContent = r.avisoSenha || "Certificado do escrit\xF3rio aberto."; carregar();\n    } catch(e){ $("pr-msg").textContent = e.message; }\n  };\n  $("pr-esquecer").onclick = async () => {\n    try { await api("/api/procurador/esquecer", {}); $("pr-msg").textContent = "Senha esquecida."; carregar(); }\n    catch(e){ $("pr-msg").textContent = e.message; }\n  };\n  $("pr-modo").onchange = async () => {\n    try { await api("/api/nfse/certificado", { modo: $("pr-modo").value }); $("pr-msg").textContent = $("pr-modo").value === "procurador" ? "Esta empresa passa a emitir NFS-e com o certificado do escrit\xF3rio." : "Esta empresa volta a emitir NFS-e com o pr\xF3prio certificado."; carregar(); }\n    catch(e){ $("pr-msg").textContent = e.message; carregar(); }\n  };\n  $("c-esquecer").onclick = async () => {\n    try { await api("/api/certificado/esquecer", {}); $("c-msg").textContent = "Senha esquecida. Na pr\xF3xima vez ela ser\xE1 pedida."; carregar(); }\n    catch(e){ $("c-msg").textContent = e.message; }\n  };\n  $("x-excluir").onclick = () => {\n    const e = estado.empresas.find(x => x.id === estado.ativa) || {};\n    const nome = e.nome + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : "");\n    $("x-confirma").replaceChildren(el("div",{class:"confirm isprod"},\n      el("strong",{}, "Excluir " + nome + "?"),\n      el("span",{class:"hint"}, "Ela sai da lista. Os arquivos ficam guardados em dados\\\\excluidas."),\n      el("div",{class:"row"},\n        el("button",{type:"button",class:"btn danger",onclick: async (ev) => {\n          ev.target.disabled = true;\n          try { const r = await api("/api/empresas/excluir", { id: estado.ativa, confirmar: true }); $("x-confirma").replaceChildren(); limparTelas(); await carregar();\n            $("emp-hint").textContent = nome + " foi exclu\xEDda. Os arquivos est\xE3o em " + r.guardadaEm + "."; }\n          catch(err){ $("x-confirma").replaceChildren(el("div",{class:"result err"}, err.message)); }\n        }}, "Sim, excluir"),\n        el("button",{type:"button",class:"btn",onclick:()=>$("x-confirma").replaceChildren()}, "Cancelar"))));\n  };\n  $("c-status-sefaz").onclick = async () => {\n    $("c-msg").textContent = `Consultando a SEFAZ (${tpAmb===1?"produ\xE7\xE3o":"homologa\xE7\xE3o"})\u2026`;\n    try { const r = await api("/api/sefaz/status", { tpAmb }); $("c-msg").textContent = `SEFAZ respondeu: ${r.cStat} ${r.xMotivo}`; }\n    catch(e){ $("c-msg").textContent = e.message; }\n  };\n  $("e-save").onclick = async () => {\n    const empresa = {};\n    CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());\n    empresa.emiteTodoMes = $("e-todoMes").checked;\n    empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);\n    try {\n      await api("/api/empresa", { empresa, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },\n        nfse: { serie: {1: $("y-s1").value, 2: $("y-s2").value}, proximo: {1: $("y-p1").value, 2: $("y-p2").value} } });\n      $("e-msg").textContent = "Salvo."; carregar();\n    } catch(e){ $("e-msg").textContent = e.message; }\n  };\n  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || $("e-logradouro").value) return; try { const r = await api("/api/cep/"+dig($("e-cep").value)); $("e-logradouro").value=r.logradouro||""; $("e-bairro").value=r.bairro||""; } catch {} };\n\n  // ---------- CEP do cliente ----------\n  $("n-cep").onblur = async () => {\n    if(dig($("n-cep").value).length!==8) return;\n    try { const r = await api("/api/cep/"+dig($("n-cep").value));\n      if(r.logradouro) $("n-log").value=r.logradouro; if(r.bairro) $("n-bairro").value=r.bairro;\n      $("n-mun").value=r.municipio||""; $("n-uf").value=r.uf||""; $("n-cmun").value=r.cMun||""; }\n    catch(e){ $("n-cmun").placeholder = e.message; }\n  };\n\n  // ---------- itens ----------\n  function addItem(){\n    const box = el("div",{class:"item"});\n    const inp = (key, label, cls, extra) => { const i = el("input", Object.assign({class:cls||"", "data-f":key}, extra||{})); i.oninput = calcTotal; return el("label",{}, el("b",{},label), i); };\n    box.append(el("div",{class:"grid"},\n      Object.assign(inp("descricao","Descri\xE7\xE3o"), {className:"wide"}),\n      inp("codigo","C\xF3digo","num"), inp("ncm","NCM","num",{inputmode:"numeric",placeholder:"8 d\xEDgitos"}),\n      inp("unidade","Unidade","",{value:"UN"}), inp("qtd","Quantidade","num",{inputmode:"decimal",value:"1"}),\n      inp("vu","Valor unit\xE1rio (R$)","num",{inputmode:"decimal",placeholder:"0,00"})),\n      el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ box.remove(); calcTotal(); }},"Remover produto")));\n    $("n-items").append(box); calcTotal();\n  }\n  function itens(){ return [...$("n-items").children].map(b => { const o={}; b.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f]=i.value.trim()); return o; }); }\n  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); mostrarPrev("n", t); return t; }\n  $("n-add").onclick = addItem;\n\n  // ---------- reforma tribut\xE1ria: al\xEDquotas por ano e regime do Simples ----------\n  // Al\xEDquotas cheias (antes de redu\xE7\xE3o). 2026: ano de teste, s\xF3 destacado (arts. 343 e 346 da LC 214).\n  // 2027: CBS = refer\xEAncia calculada pelo TCU (11,3%) menos 0,1 ponto (art. 347); o Senado fixa at\xE9 15/12/2026. IBS 0,1% (art. 344).\n  // 2028: mesma refer\xEAncia de 2027 (estimativa). 2029 a 2033: exemplo did\xE1tico da palestra do P\xEAgas, sem valor oficial.\n  // "dentro": quanto do ICMS/ISS ainda \xE9 cobrado (redu\xE7\xE3o de 10% ao ano de 2029 a 2032; extintos em 2033).\n  const ALIQ_ANO = {\n    2026: { cbs: 0.9, ibs: 0.1, dentro: 1, teste: true, fonte: "ano de teste: CBS 0,9% e IBS 0,1% s\xF3 destacados, n\xE3o pagos" },\n    2027: { cbs: 11.2, ibs: 0.1, dentro: 1, fonte: "CBS 11,2% = 11,3% calculados pelo TCU menos 0,1 ponto; o Senado fixa at\xE9 15/12/2026. IBS 0,1%" },\n    2028: { cbs: 11.2, ibs: 0.1, dentro: 1, est: true, fonte: "estimativa: mesma refer\xEAncia de 2027" },\n    2029: { cbs: 9.5, ibs: 1.75, dentro: 0.9, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 90%" },\n    2030: { cbs: 9.0, ibs: 3.5, dentro: 0.8, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 80%" },\n    2031: { cbs: 9.0, ibs: 5.25, dentro: 0.7, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 70%" },\n    2032: { cbs: 9.0, ibs: 7.0, dentro: 0.6, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 60%" },\n    2033: { cbs: 9.0, ibs: 17.5, dentro: 0, est: true, fonte: "exemplo did\xE1tico (P\xEAgas, 26,5% no total), sem valor oficial; ICMS e ISS extintos" },\n  };\n  const aliqAno = (ano) => ALIQ_ANO[Math.min(2033, Math.max(2026, ano))];\n  // Regime do IBS/CBS da ME/EPP na compet\xEAncia (igual ao regApIBSCBSSN da DPS): 1 Simples puro, 2 h\xEDbrido, 3 regular.\n  function regimeIbs(emp, mes){\n    const crt = Number(emp.crt||1); if(crt!==1 && crt!==2) return null;\n    const desde = String(emp.regIbsCbsDesde || "").slice(0,7), r = Number(emp.regIbsCbs||1);\n    return String(mes).slice(0,7) >= desde && [2,3].includes(r) ? r : 1;\n  }\n  const NOME_REG = { 1: "Simples puro (IBS e CBS dentro do DAS)", 2: "Simples h\xEDbrido (CBS no DAS, IBS por fora)", 3: "Simples no regime regular (IBS e CBS por fora do DAS)" };\n  // Trechos da lei (PDF grifado) usados aqui: carregados uma vez do servidor.\n  let TRECHOS = {};\n  api("/api/lc214/trechos").then(t => { TRECHOS = t || {}; rtcVer(); }).catch(() => {});\n  const linkTrecho = (k, texto) => TRECHOS[k] ? el("a",{href:TRECHOS[k].url, target:"_blank", rel:"noopener", title:"Abre a lei com o trecho grifado"}, texto || TRECHOS[k].rotulo) : el("span",{}, texto || k);\n  function rtcVer(){\n    const crt = Number($("e-crt").value||1), sn = crt===1 || crt===2;\n    $("e-rtc-sn").hidden = !sn;\n    const h = $("e-rtc-hint");\n    if(crt===4) h.replaceChildren("MEI fica sempre no Simples: n\xE3o destaca IBS/CBS e, na pr\xE1tica, o cliente n\xE3o tem cr\xE9dito.");\n    else if(crt===3) h.replaceChildren("Regime normal: IBS e CBS sempre no regime regular, por fora do pre\xE7o, com cr\xE9dito integral para o cliente. ", linkTrecho("regime-regular", "LC 214/2025, art. 41"));\n    else h.replaceChildren("A escolha vale por semestre (janeiro e julho), \xE9 feita em setembro e em mar\xE7o e n\xE3o pode ser desfeita dentro do semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, \xA7\xA7 9\xBA e 10"),\n      ". No Simples puro o cliente s\xF3 aproveita como cr\xE9dito o IBS/CBS destacado, que \xE9 a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, \xA7 3\xBA"), ". Pela lei a op\xE7\xE3o vale a partir de 2027; em notas de 2026 o EmiteJ\xE1 j\xE1 aplica o regime escolhido, para teste.");\n  }\n  $("e-crt").addEventListener("change", rtcVer);\n\n  // ---------- imposto previsto ----------\n  // Redu\xE7\xF5es do IBS/CBS pelo cClassTrib (CST 200), com o artigo da LC 214/2025 que fundamenta.\n  // "trecho" \xE9 o in\xEDcio e o fim do texto que o navegador sublinha ao abrir a lei.\n  const LC214 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm";\n  const REDUCOES = {\n    "200052": { pct: 30, motivo: "Servi\xE7o de profiss\xE3o intelectual regulamentada, fiscalizada por conselho profissional (ex.: contador, advogado, administrador)", art: "art. 127", trecho: ["Art. 127.", "profiss\xF5es intelectuais"] }\n  };\n  // Com a \xE1rea da LC 214 instalada, o servidor devolve o fundamento e o link do PDF oficial com o trecho grifado.\n  const linkLei = (r) => { if(!r.url) return LC214 + "#:~:text=" + r.trecho.map(encodeURIComponent).join(",");\n    const u = new URL(r.url, location.href); if(u.origin===location.origin && !u.searchParams.has("t")) u.searchParams.set("t", TOKEN); return u.href; };\n  const fundBuscado = {};\n  function buscarFundamento(c){\n    if(!c || fundBuscado[c]) return; fundBuscado[c] = true;\n    api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) : "")).then(f => {\n      const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;\n      REDUCOES[c] = { pct, motivo: String(f.descricao || f.motivo || "").replace(/\\.+$/, "") || (REDUCOES[c] && REDUCOES[c].motivo) || "Redu\xE7\xE3o prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };\n      mostrarPrev("s"); if(!$("p-preco").hidden) calcPreco();\n    }).catch(() => {});\n  }\n  const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";\n  const pnum = (v) => money(v);\n  const r2 = (x) => Math.round(x*100)/100;\n  function previsao(tipo, valor){\n    if(!(valor>0)) return null;\n    const emp = (estado && estado.empresa) || {}; const crt = Number(emp.crt||1);\n    const L = [], notas = []; let total = 0;\n    const add = (rot, v, obs, conta) => { L.push({rot, v, obs}); if(conta !== false && isFinite(v)) total += v; };\n    const ret = tipo==="s" && Number($("s-ret").value)===2;\n    const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();\n    const ano = Number(comp.slice(0,4));\n    const reg = regimeIbs(emp, comp);\n    const parteDas = Math.min(100, Math.max(0, pnum(emp.pDasIbsCbs) || 0));\n    if(crt===4) notas.push("MEI paga o DAS-MEI fixo por m\xEAs: esta nota n\xE3o aumenta o imposto.");\n    else if(crt===1 || crt===2){\n      const p = pnum(emp.pTotTribSN);\n      if(reg) notas.push("Regime do IBS/CBS: " + NOME_REG[reg] + ".");\n      if(p>0 && reg===3 && parteDas>0) add(`Simples Nacional (DAS) sem a parte de CBS/IBS, ${fmtP(p*(1-parteDas/100))}`, r2(valor*p*(1-parteDas/100)/100), "No regime regular essa parte sai do DAS e \xE9 paga por fora.");\n      else if(p>0) add(`Simples Nacional (DAS), al\xEDquota efetiva ${fmtP(p)}`, r2(valor*p/100));\n      if(p>0 && reg===1 && parteDas>0) add(`CBS/IBS destacados dentro do DAS`, r2(valor*p*parteDas/10000), "J\xE1 est\xE3o no DAS. \xC9 o cr\xE9dito que o cliente regular pode aproveitar.", false);\n      if(reg && reg!==1 && !(parteDas>0)) notas.push("Informe em Configura\xE7\xE3o a \u201CParte do DAS que \xE9 CBS/IBS\u201D para tirar essa parte do DAS na previs\xE3o.");\n      if(!(p>0)) notas.push("Para prever o DAS, informe o \u201C% total de tributos (Simples)\u201D (al\xEDquota efetiva) em Configura\xE7\xE3o.");\n      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido: o cliente desconta do pagamento e essa parte sai do DAS." : "J\xE1 est\xE1 dentro do DAS.", p>0 ? false : true); }\n      else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"102"}).`, false);\n    } else {\n      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido pelo cliente." : ""); }\n      else if(String(emp.cstIcms||"00")==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }\n      if(ano<=2026) for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }\n      notas.push("IRPJ e CSLL n\xE3o entram nesta previs\xE3o.");\n    }\n    let reducao = null;\n    const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);\n    buscarFundamento(cct);\n    const regular = (ano>=2027 && crt===3) || reg===2 || reg===3;\n    if(tipo==="s" && cst.length===3 && !regular){\n      const red = cst==="200" ? REDUCOES[cct] : null;\n      if(ano===2026){\n        const f = red ? 1 - red.pct/100 : 1;\n        add(`CBS ${fmtP(0.9*f)}`, r2(valor*0.009*f), "Ano de teste (2026): s\xF3 aparece na nota, n\xE3o \xE9 pago.", false);\n        add(`IBS ${fmtP(0.1*f)}`, r2(valor*0.001*f), "", false);\n        if(red) reducao = { ...red, v: r2(valor*0.01) - r2(valor*0.009*f) - r2(valor*0.001*f) };\n      } else if(red) reducao = { ...red, v: NaN };\n      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem al\xEDquota reduzida: confira o percentual com o contador.`);\n    }\n    // A partir de 2027: IBS/CBS por fora do pre\xE7o no regime regular (empresa normal ou Simples que optou), NFS-e e NF-e.\n    if(regular){\n      const red = cst==="200" ? REDUCOES[cct] : null, f = red ? 1 - red.pct/100 : 1, A = aliqAno(ano);\n      const obs = "Por fora: soma ao pre\xE7o e vira cr\xE9dito integral do cliente regular.";\n      if(reg!==2) add(`CBS ${fmtP(A.cbs*f)}`, r2(valor*A.cbs*f/100), obs);\n      add(`IBS ${fmtP(A.ibs*f)}`, r2(valor*A.ibs*f/100), reg===2 ? obs : "");\n      if(red) reducao = { ...red, v: r2(valor*((reg!==2 ? A.cbs : 0) + A.ibs)*(1-f)/100) };\n      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem al\xEDquota reduzida: confira o percentual com o contador.`);\n      notas.push(`Al\xEDquotas de ${ano}: ${A.fonte}.`);\n      if(ano<2027) notas.push("Teste: em 2026 a CBS/IBS n\xE3o \xE9 paga e a op\xE7\xE3o do Simples pelo regime regular s\xF3 vale de verdade a partir de 2027. Os valores simulam o regime escolhido.");\n      if(crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS.");\n    }\n    return { L, notas, total: r2(total), pct: total/valor*100, reducao };\n  }\n  function mostrarPrev(tipo, valor){\n    const box = $(tipo+"-prev"); if(!box) return null;\n    if(valor===undefined) valor = tipo==="s" ? money($("s-valor").value) : calcTotal();\n    const r = previsao(tipo, valor);\n    if(!r){ box.replaceChildren(el("b",{},"Imposto previsto"), el("span",{class:"hint"}, tipo==="s" ? "Digite o valor do servi\xE7o para ver o imposto previsto." : "Preencha os produtos para ver o imposto previsto.")); return null; }\n    const tb = el("table",{});\n    for(const l of r.L) tb.append(el("tr",{}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "\u2014")));\n    if(r.reducao){\n      const a = el("a",{href:linkLei(r.reducao), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho sublinhado"}, `LC 214/2025, ${r.reducao.art}`);\n      tb.append(el("tr",{class:"red"}, el("td",{}, `Redu\xE7\xE3o de ${r.reducao.pct}% no IBS/CBS`, el("div",{class:"hint"}, r.reducao.motivo + ". Fundamento: ", a)), el("td",{class:"v"}, isFinite(r.reducao.v) ? "\u2212 " + brl(r.reducao.v) : "")));\n    }\n    tb.append(el("tr",{class:"tot"}, el("td",{}, "Total aproximado de tributos (Lei 12.741/2012)"), el("td",{class:"v"}, `${brl(r.total)} (${fmtP(r.pct)})`)));\n    box.replaceChildren(el("b",{},"Imposto previsto"), tb, ...r.notas.map(n => el("span",{class:"hint"}, n)), el("span",{class:"hint"},"Estimativa para confer\xEAncia. O valor oficial \xE9 o da apura\xE7\xE3o do m\xEAs."));\n    return r;\n  }\n  ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });\n\n  // ---------- calculadora de pre\xE7o (reforma tribut\xE1ria) ----------\n  // Parte do pre\xE7o sem impostos sobre consumo (P). Regular: IS sobre P; IBS/CBS por fora sobre P+IS (ICMS, ISS e PIS/COFINS\n  // ficam fora da base at\xE9 2032, art. 12, \xA7 2\xBA); ICMS/ISS por dentro, com ou sem a CBS/IBS na base (tema em discuss\xE3o).\n  // Simples puro: DAS por dentro e IBS/CBS s\xF3 destacados (parte do DAS). MEI: sem destaque.\n  let precoIniciado = false;\n  function abrirPreco(){\n    const emp = (estado && estado.empresa) || {};\n    if(!precoIniciado){\n      precoIniciado = true;\n      $("pc-ano").replaceChildren(...Object.keys(ALIQ_ANO).map(a => el("option",{value:a}, a + (ALIQ_ANO[a].teste ? " (teste)" : ALIQ_ANO[a].est ? " (estimativa)" : ""))));\n      $("pc-ano").value = "2027";\n      ["pc-base","pc-cbs","pc-ibs","pc-dentro","pc-is","pc-pc","pc-das","pc-dasp"].forEach(i => $(i).addEventListener("input", calcPreco));\n      $("pc-incl").addEventListener("change", calcPreco);\n      $("pc-cct").addEventListener("change", () => { buscarFundamento(dig($("pc-cct").value)); calcPreco(); });\n      $("pc-ano").addEventListener("change", () => { aliqDoAno(); calcPreco(); });\n      $("pc-tipo").addEventListener("change", () => { dentroPadrao(); calcPreco(); });\n      $("pc-reg").addEventListener("change", calcPreco);\n      api("/api/lc214/pesquisa?q=").then(r => $("pc-cct-lista").replaceChildren(...r.itens.filter(f => f.temReducao).map(f => el("option",{value:f.cClassTrib}, `${f.reducao}: ${f.descricao}`.slice(0,120))))).catch(() => {});\n    }\n    // Sempre recome\xE7a com os dados da empresa selecionada no topo.\n    const crt = Number(emp.crt||1), r = regimeIbs(emp, $("pc-ano").value + "-01");\n    $("pc-reg").value = crt===4 ? "mei" : crt===3 ? "normal" : "sn" + (r || Number(emp.regIbsCbs||1));\n    $("pc-cct").value = emp.cClassTrib || "";\n    $("pc-das").value = emp.pTotTribSN || ""; $("pc-dasp").value = emp.pDasIbsCbs || "";\n    $("pc-pc").value = String((pnum(emp.aliqPis)||0) + (pnum(emp.aliqCofins)||0) || 9.25).replace(".",",");\n    $("pc-tipo").value = emp.cTribNac || emp.aliqIss ? "s" : "c";\n    buscarFundamento(dig(emp.cClassTrib));\n    aliqDoAno(); dentroPadrao(); calcPreco();\n  }\n  const fmtV = (n) => String(Math.round(n*100)/100).replace(".",",");\n  function aliqDoAno(){ const A = aliqAno(Number($("pc-ano").value)); $("pc-cbs").value = fmtV(A.cbs); $("pc-ibs").value = fmtV(A.ibs);\n    $("pc-aliq-hint").textContent = `Al\xEDquotas de ${$("pc-ano").value}: ${A.fonte}. Pode mudar os campos \xE0 vontade.` + (A.dentro < 1 ? ` O ICMS/ISS digitado \xE9 cobrado a ${A.dentro*100}% neste ano.` : ""); }\n  function dentroPadrao(){ const emp = (estado && estado.empresa) || {}, s = $("pc-tipo").value==="s";\n    $("pc-dentro-rot").textContent = s ? "ISS (%)" : "ICMS (%)"; $("pc-dentro").value = (s ? emp.aliqIss : emp.aliqIcms) || (s ? "5" : "19");\n    $("pc-incl-rot").textContent = `Somar a CBS/IBS na base do ${s ? "ISS" : "ICMS"} (tema em discuss\xE3o: ${s ? "algumas prefeituras, como SP, querem incluir" : "estados como SP, RS e PR querem incluir"})`;\n    $("pc-incl").checked = !s; }\n\n  /** Um cen\xE1rio. o: { P, ano, reg, tipo, cbs, ibs, dentro, is, pc, das, dasp, incl, red } (percentuais em %). */\n  function cenario(o){\n    const A = aliqAno(o.ano), pos = o.ano >= 2027, fr = o.red ? 1 - o.red.pct/100 : 1;\n    const d = (o.dentro||0)/100 * A.dentro, L = [];\n    const linha = (rot, v, obs, cls) => L.push({ rot, v, obs, cls });\n    let rb, fb, cbs = 0, ibs = 0, dentroV = 0, credito = 0, pagoEmp = 0;\n    const isV = o.tipo==="i" ? o.P * (o.is||0)/100 : 0;\n    linha("Pre\xE7o sem impostos sobre consumo", o.P, "Custos, despesas e lucro: o que a empresa quer receber limpo.");\n    if(isV) linha(`Imposto Seletivo ${fmtP(o.is)}`, isV, "Primeiro da fila: entra na base do IBS/CBS.");\n    const nomeD = o.tipo==="s" ? "ISS" : "ICMS";\n    if(o.reg==="mei"){\n      rb = fb = o.P + isV;\n      linha("IBS/CBS", 0, "MEI n\xE3o destaca IBS/CBS; o DAS-MEI \xE9 fixo por m\xEAs. O cliente n\xE3o tem cr\xE9dito.");\n    } else if(o.reg==="sn1"){\n      // Simples puro (ou Simples antes de 2027): DAS por dentro; IBS/CBS destacados fazem parte do DAS.\n      const das = (o.das||0)/100;\n      rb = fb = (o.P + isV) / (1 - das); pagoEmp = fb * das;\n      linha(`DAS ${fmtP(o.das||0)} (por dentro)`, pagoEmp, `Inclui ${nomeD}, PIS/COFINS ou CBS/IBS, IRPJ, CSLL e CPP.`);\n      if(pos){ credito = pagoEmp * (o.dasp||0)/100;\n        linha("CBS/IBS destacados (parte do DAS)", o.dasp>0 ? credito : NaN, o.dasp>0 ? "J\xE1 est\xE3o no DAS; \xE9 o \xFAnico cr\xE9dito do cliente regular." : "Informe a \u201CParte do DAS que \xE9 CBS/IBS\u201D para ver o cr\xE9dito do cliente.", "info"); }\n      else linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: s\xF3 aparecem na nota, n\xE3o s\xE3o pagos.", "info");\n    } else if(!pos && o.reg==="normal"){\n      // 2026, regime normal: tudo por dentro (como hoje). CBS/IBS de teste n\xE3o mudam o pre\xE7o.\n      const pc = (o.pc||0)/100;\n      rb = fb = (o.P + isV) / (1 - d - pc*(1-d));\n      dentroV = rb*d; const pcV = (rb - dentroV)*pc; pagoEmp = dentroV + pcV; credito = 0;\n      if(d) linha(`${nomeD} ${fmtP(d*100)} (por dentro)`, dentroV);\n      linha(`PIS+COFINS ${fmtP(o.pc||0)} (sobre a receita sem ${nomeD})`, pcV);\n      linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: s\xF3 aparecem na nota, n\xE3o s\xE3o pagos.", "info");\n    } else {\n      // Regime regular (empresa normal, Simples regular ou h\xEDbrido).\n      let dd = d, das = 0;\n      if(o.reg!=="normal"){ // Simples: o DAS fica por dentro, sem a parte de CBS/IBS (regular) ou sem a parte de IBS (h\xEDbrido, aproximado).\n        das = (o.das||0)/100 * (o.reg==="sn3" ? 1 - (o.dasp||0)/100 : 1); dd = 0; }\n      const baseIva = o.reg==="normal" ? o.P + isV : (o.P + isV) / (1 - das);\n      cbs = o.reg==="sn2" ? 0 : baseIva * o.cbs/100 * fr; ibs = baseIva * o.ibs/100 * fr;\n      if(o.reg==="normal"){\n        if(o.incl){ fb = (o.P + isV + cbs + ibs) / (1 - dd); dentroV = fb*dd; rb = fb - cbs - ibs; }\n        else { rb = (o.P + isV) / (1 - dd); dentroV = rb*dd; fb = rb + cbs + ibs; }\n        if(dd) linha(`${nomeD} ${fmtP(dd*100)} (por dentro, ${o.incl ? "com" : "sem"} CBS/IBS na base)`, dentroV);\n      } else {\n        rb = baseIva; fb = rb + cbs + ibs; dentroV = rb*das;\n        linha(`DAS ${fmtP(das*100)} (por dentro${o.reg==="sn3" ? ", sem a parte de CBS/IBS" : ""})`, dentroV, o.reg==="sn3" && !(o.dasp>0) ? "Informe a \u201CParte do DAS que \xE9 CBS/IBS\u201D: no regime regular ela sai do DAS." : o.reg==="sn2" ? "A CBS continua dentro do DAS." : "");\n      }\n      if(o.reg!=="sn2") linha(`CBS ${fmtP(o.cbs*fr)} (por fora)`, cbs, o.reg==="normal" ? `Sobre ${brl(baseIva)}: ${nomeD} fica fora da base.` : `Sobre ${brl(baseIva)}, o pre\xE7o com o DAS (simplificado: o DAS mistura ISS/ICMS com IRPJ, CSLL e CPP).`);\n      linha(`IBS ${fmtP(o.ibs*fr)} (por fora)`, ibs);\n      credito = cbs + ibs + (o.reg==="sn2" ? dentroV * (o.dasp||0)/100 : 0); pagoEmp = dentroV + cbs + ibs;\n      if(!pos) linha("Teste de 2026", NaN, "Em 2026 a CBS/IBS n\xE3o \xE9 paga e a op\xE7\xE3o do Simples pelo regime regular s\xF3 vale a partir de 2027: aqui \xE9 simula\xE7\xE3o.", "info");\n    }\n    linha("Pre\xE7o de venda (receita bruta, sem CBS/IBS por fora)", rb, "", "sub");\n    linha("Valor total da nota (o cliente paga)", fb, "", "tot");\n    linha("Cr\xE9dito do cliente regular", credito, "O cliente que apura IBS/CBS no regime regular desconta esse valor do que paga ao governo.", "info");\n    linha("Custo l\xEDquido para o cliente regular", fb - credito, "Valor da nota menos o cr\xE9dito. Para consumidor final e MEI o custo \xE9 o valor da nota.", "sub");\n    return { L, fb, rb, credito, pagoEmp, liquido: fb - credito };\n  }\n  function lerPreco(){\n    const cct = dig($("pc-cct").value);\n    const red = REDUCOES[cct] || null;\n    return { P: money($("pc-base").value), ano: Number($("pc-ano").value), reg: $("pc-reg").value, tipo: $("pc-tipo").value,\n      cbs: pnum($("pc-cbs").value)||0, ibs: pnum($("pc-ibs").value)||0, dentro: pnum($("pc-dentro").value)||0, is: pnum($("pc-is").value)||0,\n      pc: pnum($("pc-pc").value)||0, das: pnum($("pc-das").value)||0, dasp: pnum($("pc-dasp").value)||0, incl: $("pc-incl").checked, red, cct };\n  }\n  function tabelaPreco(r){\n    const tb = el("table",{});\n    for(const l of r.L) tb.append(el("tr",{class: l.cls||""}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "\u2014")));\n    return tb;\n  }\n  function calcPreco(){\n    const o = lerPreco(), sn = o.reg.startsWith("sn");\n    document.querySelectorAll("[data-pc]").forEach(e => { const k = e.dataset.pc;\n      e.hidden = k==="is" ? o.tipo!=="i" : k==="pc" ? !(o.reg==="normal" && o.ano<=2026) : k==="das" ? !sn : k==="dentro" ? o.reg!=="normal" : false; });\n    const res = $("pc-res"), cmp = $("pc-cmp"), lei = $("pc-lei");\n    if(!(o.P > 0)){ res.replaceChildren(el("b",{},"Pre\xE7o"), el("span",{class:"hint"},"Digite o pre\xE7o sem impostos para montar o pre\xE7o de venda.")); cmp.hidden = true; lei.replaceChildren(); return; }\n    const r = cenario(o);\n    const kids = [el("b",{}, `Pre\xE7o em ${o.ano}: ${$("pc-reg").selectedOptions[0].textContent}`), tabelaPreco(r)];\n    if(o.red) kids.push(el("span",{class:"hint red"}, `Redu\xE7\xE3o de ${o.red.pct}% no IBS/CBS (cClassTrib ${o.cct}): ${o.red.motivo}. Fundamento: `, el("a",{href:linkLei(o.red), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, `LC 214/2025, ${o.red.art}`)));\n    else if(o.cct) kids.push(el("span",{class:"hint"}, `cClassTrib ${o.cct}: sem redu\xE7\xE3o cadastrada no EmiteJ\xE1, usei a al\xEDquota cheia.`));\n    if(aliqAno(o.ano).est) kids.push(el("span",{class:"hint"}, "Al\xEDquotas estimadas: confira quando forem publicadas."));\n    res.replaceChildren(...kids);\n    // Compara\xE7\xE3o para a escolha semestral do Simples: puro x regular, com o mesmo pre\xE7o sem impostos.\n    if(sn){\n      const a = cenario({ ...o, reg: "sn1" }), b = cenario({ ...o, reg: "sn3" });\n      const tb = el("table",{}, el("tr",{}, el("td",{}), el("td",{class:"v"}, el("b",{},"Simples puro")), el("td",{class:"v"}, el("b",{},"Regime regular"))));\n      for(const [rot, k, obs] of [["Valor da nota", "fb"], ["Imposto pago pela empresa", "pagoEmp", "DAS e, no regular, CBS/IBS por fora (antes dos cr\xE9ditos das compras)."], ["Cr\xE9dito do cliente regular", "credito"], ["Custo l\xEDquido para o cliente regular", "liquido", "Quanto menor, mais competitivo para clientes empresas."], ["Custo para consumidor final ou MEI", "fb"]])\n        tb.append(el("tr",{}, el("td",{}, rot, obs ? el("div",{class:"hint"}, obs) : null), el("td",{class:"v"}, brl(a[k])), el("td",{class:"v"}, brl(b[k]))));\n      cmp.replaceChildren(el("b",{},"Simples puro ou regime regular?"), tb,\n        el("span",{class:"hint"}, "Cliente empresa no regime regular tende a preferir o regime regular (cr\xE9dito integral). Cliente consumidor final s\xF3 v\xEA o valor da nota. No regular a empresa tamb\xE9m toma cr\xE9dito do que compra, o que esta conta n\xE3o mostra. A escolha vale por semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, \xA7\xA7 9\xBA e 10"), "."));\n      cmp.hidden = false;\n    } else cmp.hidden = true;\n    const ls = [el("b",{},"Base legal (abre o PDF da lei com o trecho grifado)")];\n    const item = (k, txt) => TRECHOS[k] ? ls.push(el("span",{class:"hint"}, txt + " ", linkTrecho(k))) : null;\n    item("base-fora", "ICMS, ISS e PIS/COFINS n\xE3o entram na base do IBS/CBS:");\n    if(o.ano >= 2027 && o.ano <= 2028){ item("cbs-2027", "CBS de 2027 e 2028:"); item("ibs-2027", "IBS de 2027 e 2028:"); }\n    if(sn){ item("regime-regular", "Simples pode apurar IBS/CBS no regime regular:"); item("credito-simples", "Cr\xE9dito na compra de optante do Simples:"); }\n    lei.replaceChildren(...ls); lei.hidden = ls.length < 2;\n  }\n\n  // ---------- emiss\xE3o ----------\n  function dados(){\n    return {\n      dest: { doc: udoc($("n-doc").value), nome: $("n-nome").value.trim(), ie: dig($("n-ie").value), email: $("n-email").value.trim(),\n        cep: dig($("n-cep").value), logradouro: $("n-log").value.trim(), numero: $("n-num").value.trim(), complemento: $("n-comp").value.trim(),\n        bairro: $("n-bairro").value.trim(), municipio: $("n-mun").value.trim(), uf: $("n-uf").value.trim().toUpperCase(), cMun: dig($("n-cmun").value) },\n      itens: itens().map(i => ({ ...i, ncm: dig(i.ncm), qtd: money(i.qtd), vu: money(i.vu) })),\n      pagamento: $("n-pag").value, presenca: Number($("n-pres").value), frete: Number($("n-frete").value), observacoes: $("n-obs").value.trim()\n    };\n  }\n  $("n-go").onclick = () => {\n    const d = dados(); const prod = tpAmb===1; const box = $("n-confirm"); $("n-result").replaceChildren();\n    const dl = el("dl",{});\n    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "\u2014"],["Documento", d.dest.doc || "\u2014"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` \xB7 redu\xE7\xE3o de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "\u2014")(mostrarPrev("n"))],["Pr\xF3ximo n\xFAmero", estado ? estado.nfe.proximo[tpAmb] : "\u2014"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));\n    const chk = el("input",{type:"checkbox"});\n    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologa\xE7\xE3o");\n    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }\n    go.onclick = async () => {\n      go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando \xE0 SEFAZ\u2026";\n      try { const r = await api("/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrar(r); carregar(); }\n      catch(e){ $("n-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }\n    };\n    box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},\n      el("strong",{}, prod ? "NF-e em PRODU\xC7\xC3O" : "NF-e em homologa\xE7\xE3o (sem valor fiscal)"), dl,\n      prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));\n  };\n  function checkSvg(){\n    const ns="http://www.w3.org/2000/svg", sv=document.createElementNS(ns,"svg"); sv.setAttribute("viewBox","0 0 24 24"); sv.setAttribute("class","check");\n    const c=document.createElementNS(ns,"circle"); c.setAttribute("cx","12"); c.setAttribute("cy","12"); c.setAttribute("r","11"); c.setAttribute("fill","var(--good)");\n    const pa=document.createElementNS(ns,"path"); pa.setAttribute("d","M6.5 12.5l3.5 3.5 7.5-8"); pa.setAttribute("fill","none"); pa.setAttribute("stroke","#fff"); pa.setAttribute("stroke-width","2.4"); pa.setAttribute("stroke-linecap","round"); pa.setAttribute("stroke-linejoin","round");\n    sv.append(c,pa); return sv;\n  }\n  function mostrar(r){ mostrarEm($("n-result"), r); }\n  function mostrarEm(alvo, r){\n    const cls = r.status==="autorizada" ? "ok" : r.status==="pendente" ? "wait" : "err";\n    let titulo = { autorizada:"NF-e autorizada", pendente:"Situa\xE7\xE3o incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota n\xE3o foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;\n    const nome = r.tipo==="nfse" ? (r.nNFSe ? `NFS-e n\xBA ${r.nNFSe}` : `DPS n\xBA ${r.numero}`) : `n\xBA ${r.numero}`;\n    if(r.tipo==="nfse" && r.status==="rejeitada") titulo = "O Emissor Nacional recusou a nota";\n    alvo.replaceChildren(el("div",{class:"result "+cls},\n      el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} \xB7 ${nome}`)),\n      r.motivo ? el("span",{}, (r.cStat ? r.cStat+" \xB7 " : "") + r.motivo) : null,\n      r.mensagem ? el("span",{}, r.mensagem) : null,\n      r.tpAmb ? el("span",{class:"hint"}, "Enviada para: " + (r.tipo==="nfse"\n        ? (r.tpAmb===1 ? "Emissor Nacional, PRODU\xC7\xC3O (nota real) \xB7 sefin.nfse.gov.br" : "Emissor Nacional, Produ\xE7\xE3o Restrita (teste, sem valor fiscal) \xB7 sefin.producaorestrita.nfse.gov.br")\n        : (r.tpAmb===1 ? "SEFAZ, PRODU\xC7\xC3O (nota real)" : "SEFAZ, homologa\xE7\xE3o (teste, sem valor fiscal)"))) : null,\n      el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),\n      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)"), botaoConsultaPublica(r)) : null));\n  }\n  $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };\n\n  // ---------- tema ----------\n  const TEMAS = ["auto","light","dark"], NOMES = {auto:"autom\xE1tico", light:"claro", dark:"escuro"};\n  function aplicarTema(t){ if(t==="auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); $("tema-txt").textContent = "Tema: " + NOMES[t]; }\n  let tema = "auto"; try { tema = localStorage.getItem("emiteja:tema") || "auto"; } catch {}\n  aplicarTema(tema);\n  $("tema").onclick = () => { tema = TEMAS[(TEMAS.indexOf(tema)+1) % 3]; aplicarTema(tema); try { localStorage.setItem("emiteja:tema", tema); } catch {} };\n\n  // ---------- preenchimento pelo CNPJ ----------\n  function preencher(mapa){\n    for(const [id, v] of Object.entries(mapa)){ if(v===undefined || v===null || v==="") continue; const e=$(id); if(!e) continue; e.value = v; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }\n  }\n  async function viaCnpj(campo, montar){\n    const c = udoc($(campo).value); if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;\n    const el0 = $(campo); el0.classList.add("buscando");\n    try { const r = await api("/api/cnpj/"+c); preencher(montar(r)); if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo(campo, "Situa\xE7\xE3o na Receita: "+r.situacao); else alertaCampo(campo, ""); }\n    catch(e){ alertaCampo(campo, e.message); }\n    finally { el0.classList.remove("buscando"); }\n  }\n  function alertaCampo(campo, msg){ const h = $(campo).parentElement.querySelector(".hint"); if(h){ h.dataset.orig = h.dataset.orig || h.textContent; h.textContent = msg || h.dataset.orig; } }\n  $("s-doc").addEventListener("blur", () => viaCnpj("s-doc", r => ({ "s-nome": r.razao, "s-email": r.email, "s-fone": r.fone, "s-cep": r.cep, "s-log": r.logradouro, "s-num": r.numero, "s-comp": r.complemento, "s-bairro": r.bairro, "s-cmun": r.cMun })));\n  $("n-doc").addEventListener("blur", () => viaCnpj("n-doc", r => ({ "n-nome": r.razao, "n-ie": r.ie, "n-email": r.email, "n-cep": r.cep, "n-log": r.logradouro, "n-num": r.numero, "n-comp": r.complemento, "n-bairro": r.bairro, "n-mun": r.municipio, "n-uf": r.uf, "n-cmun": r.cMun })));\n  $("e-cnpj").addEventListener("blur", () => viaCnpj("e-cnpj", r => ({ "e-razao": r.razao, "e-fantasia": r.fantasia, "e-ie": r.ie, "e-cep": r.cep, "e-logradouro": r.logradouro, "e-numero": r.numero, "e-complemento": r.complemento, "e-bairro": r.bairro, "e-fone": r.fone, "e-email": r.email })));\n\n  // ---------- NFS-e ----------\n  $("s-cep").onblur = async () => {\n    if(dig($("s-cep").value).length!==8) return;\n    try { const r = await api("/api/cep/"+dig($("s-cep").value));\n      if(r.logradouro) $("s-log").value=r.logradouro; if(r.bairro) $("s-bairro").value=r.bairro; $("s-cmun").value=r.cMun||""; }\n    catch(e){ $("s-cmun").placeholder = e.message; }\n  };\n  // ---------- substitui\xE7\xE3o de NFS-e ----------\n  // A NFS-e substituta \xE9 uma DPS nova com a chave da original; o Sistema Nacional cancela a original por substitui\xE7\xE3o (evento 105102).\n  let substituindo = null;\n  const MOTIVOS_SUBST = { "01":"Desenquadramento do Simples Nacional", "02":"Enquadramento no Simples Nacional", "03":"Inclus\xE3o retroativa de imunidade/isen\xE7\xE3o", "04":"Exclus\xE3o retroativa de imunidade/isen\xE7\xE3o", "05":"Rejei\xE7\xE3o pelo tomador ou intermedi\xE1rio respons\xE1vel pelo recolhimento", "99":"Outros" };\n  async function iniciarSubst(r){\n    let reg; try { reg = (await api("/api/notas")).find(n => n.chave === r.chave); } catch {}\n    const d = reg && reg.dados;\n    if(d){\n      const t = d.toma || {};\n      const m = { "s-doc":t.doc, "s-nome":t.nome, "s-email":t.email, "s-fone":t.fone, "s-cep":t.cep, "s-log":t.logradouro, "s-num":t.numero, "s-comp":t.complemento, "s-bairro":t.bairro, "s-cmun":t.cMun,\n        "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };\n      for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";\n      if(d.retencao) $("s-ret").value = String(d.retencao);\n      mostrarPrev("s");\n    }\n    substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };\n    if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);\n    const mot = el("select",{id:"s-subst-mot"}, el("option",{value:""},"Escolha o motivo"), ...Object.entries(MOTIVOS_SUBST).map(([k,v]) => el("option",{value:k}, k+" - "+v)));\n    $("s-subst").replaceChildren(el("div",{class:"confirm isprod"},\n      el("strong",{}, `Substituindo a NFS-e n\xBA ${r.nNFSe} de ${r.cliente} (${brl(r.total)})`),\n      el("span",{class:"hint"}, "Corrija os dados abaixo e emita. Se o Emissor Nacional aceitar, ele mesmo cancela a nota original por substitui\xE7\xE3o e o EmiteJ\xE1 guarda o evento oficial. A original continua guardada no hist\xF3rico."),\n      el("label",{}, el("b",{},"Motivo da substitui\xE7\xE3o"), mot),\n      el("label",{}, el("b",{},"Descri\xE7\xE3o do motivo (opcional, 15 a 255 caracteres)"), el("textarea",{id:"s-subst-txt"})),\n      el("div",{class:"row"}, el("button",{type:"button",class:"btn",onclick:pararSubst},"Desistir da substitui\xE7\xE3o"))));\n    document.querySelector(\'nav.menu button[data-p="p-nfse"]\').click();\n    $("s-subst").scrollIntoView({ block:"start" });\n  }\n  function pararSubst(){ substituindo = null; $("s-subst").replaceChildren(); }\n\n  function dadosNfse(){\n    return { toma: { doc: udoc($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),\n        cep: dig($("s-cep").value), logradouro: $("s-log").value.trim(), numero: $("s-num").value.trim(), complemento: $("s-comp").value.trim(),\n        bairro: $("s-bairro").value.trim(), cMun: dig($("s-cmun").value) },\n      descricao: $("s-desc").value.trim(), valor: money($("s-valor").value), cTribNac: dig($("s-ctn").value),\n      aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),\n      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim() };\n  }\n  $("s-go").onclick = () => {\n    const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();\n    let substituir;\n    if(substituindo){\n      const cm = $("s-subst-mot").value, xm = $("s-subst-txt").value.replace(/\\s+/g," ").trim();\n      if(!cm){ $("s-subst-mot").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"Escolha o motivo da substitui\xE7\xE3o.")); return; }\n      if(xm && (xm.length<15 || xm.length>255)){ $("s-subst-txt").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"A descri\xE7\xE3o do motivo precisa ter de 15 a 255 caracteres (ou fique vazia).")); return; }\n      substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };\n    }\n    const dl = el("dl",{});\n    [["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "N\xE3o identificado"],["Documento", d.toma.doc || "\u2014"],["Servi\xE7o", d.descricao || "\u2014"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` \xB7 redu\xE7\xE3o de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "\u2014")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "N\xE3o retido"],["Pr\xF3xima DPS", estado ? estado.nfse.proximo[tpAmb] : "\u2014"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));\n    const chk = el("input",{type:"checkbox"});\n    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produ\xE7\xE3o restrita)");\n    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }\n    go.onclick = async () => {\n      go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional\u2026";\n      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); carregar(); }\n      catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }\n    };\n    box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},\n      el("strong",{}, (substituir ? `SUBSTITUI\xC7\xC3O da NFS-e n\xBA ${substituindo.numero} \xB7 ` : "") + (prod ? "NFS-e em PRODU\xC7\xC3O" : "NFS-e em teste (sem valor fiscal)")), dl,\n      prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));\n  };\n  $("s-clear").onclick = () => { $("s-tomador").value = ""; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); };\n\n  // ---------- painel ----------\n  const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);\n  $("d-comp").value = mesAtual(); $("r-comp").value = mesAtual();\n  const fmtComp = (c) => c ? c.slice(5,7) + "/" + c.slice(0,4) : "";\n  const fmtDia = (d) => d ? `${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}` : "\u2014";\n  $("d-comp").onchange = () => renderPainel(); $("d-amb").onchange = () => renderPainel();\n  async function renderPainel(){\n    let p; try { p = await api(`/api/painel?comp=${$("d-comp").value}&amb=${$("d-amb").value}`); } catch(e){ $("d-kpis").replaceChildren(el("div",{class:"result err"}, e.message)); return; }\n    const c = p.porCompetencia, m = p.noMesDeEmissao;\n    const kpi = (v, t, cls) => el("div",{class:"kpi"+(cls?" "+cls:"")}, el("b",{}, v), el("span",{}, t));\n    const pend = p.clientes.filter(x => x.situacao==="pendente");\n    $("d-kpis").replaceChildren(\n      kpi(String(m.autorizadas), "autorizadas emitidas no m\xEAs " + fmtComp(p.competencia)),\n      kpi(String(c.autorizadas), "autorizadas da compet\xEAncia " + fmtComp(p.competencia)),\n      kpi(brl(c.valor), "valor dos servi\xE7os autorizados na compet\xEAncia"),\n      kpi(String(c.canceladas), "canceladas na compet\xEAncia"),\n      kpi(String(c.pendentes + c.falhas), "pendentes ou com falha", c.pendentes + c.falhas ? "aviso" : ""),\n      p.ambiente===1 ? kpi(String(pend.length), "clientes com emiss\xE3o pendente", pend.length ? "ruim" : "") : null);\n    const cli = [...p.clientes].sort((a,b) => (a.situacao==="pendente"?0:a.situacao==="emitida"?1:2) - (b.situacao==="pendente"?0:b.situacao==="emitida"?1:2) || a.nome.localeCompare(b.nome,"pt-BR"));\n    $("d-cli").replaceChildren(...(p.ambiente!==1 ? [el("tr",{}, el("td",{colspan:"5",class:"empty"},"A situa\xE7\xE3o dos clientes considera s\xF3 notas de produ\xE7\xE3o."))] :\n      cli.length ? cli.map(x => el("tr",{}, el("td",{}, x.nome, el("div",{class:"hint"}, fmtCnpj(x.cnpj))),\n        el("td",{}, el("span",{class:"pill "+(x.situacao==="emitida"?"emitida":x.situacao==="pendente"?"pendente":"semprev")}, x.situacao)),\n        el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, fmtDia(x.ultimaNota)))) : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhuma empresa cadastrada."))]));\n    $("d-hist").replaceChildren(...p.historico.slice().reverse().map(h => el("tr",{}, el("td",{class:"val"}, fmtComp(h.competencia)), el("td",{class:"val"}, String(h.autorizadas)), el("td",{class:"val"}, brl(h.valor)), el("td",{class:"val"}, String(h.canceladas)), el("td",{class:"val"}, String(h.pendentes)), el("td",{class:"val"}, String(h.falhas)))));\n  }\n\n  // ---------- clientes e tomadores ----------\n  let tomadores = [];\n  async function carregarTomadores(){\n    try { tomadores = await api("/api/tomadores"); } catch { tomadores = []; }\n    $("s-tomador").replaceChildren(el("option",{value:""},"Digitar um novo"), ...tomadores.map(t => el("option",{value:t.doc}, `${t.nome || "(sem nome)"} \xB7 ${fmtCnpj(t.doc)}`)));\n  }\n  $("s-tomador").onchange = () => {\n    const t = tomadores.find(x => x.doc === $("s-tomador").value); if(!t) return;\n    const m = { "s-doc": t.doc, "s-nome": t.nome, "s-email": t.email, "s-fone": t.fone, "s-cep": t.cep, "s-log": t.logradouro, "s-num": t.numero, "s-comp": t.complemento, "s-bairro": t.bairro, "s-cmun": t.cMun };\n    for(const [k,v] of Object.entries(m)) $(k).value = v || "";\n  };\n  async function renderClientes(){\n    let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }\n    $("k-emp").replaceChildren(...r.clientes.map(x => el("tr",{},\n      el("td",{}, x.nome, x.razao && x.razao!==x.nome ? el("div",{class:"hint"}, x.razao) : null), el("td",{class:"val"}, fmtCnpj(x.cnpj) || "\u2014"),\n      el("td",{}, (x.aberto ? "aberto" : x.certificado ? "fechado" : "n\xE3o enviado") + (x.nfseProcurador ? " \xB7 NFS-e por procura\xE7\xE3o" : "")), el("td",{}, x.emiteTodoMes ? "sim" : "n\xE3o"),\n      el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));\n    await carregarTomadores();\n    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),\n      el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :\n      [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));\n  }\n\n  // ---------- relat\xF3rios ----------\n  ["r-emp","r-comp","r-amb","r-sit"].forEach(i => $(i).onchange = renderRel);\n  async function renderRel(){\n    const sel = $("r-emp"), atual = sel.value;\n    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome))); sel.value = atual;\n    const q = new URLSearchParams({ emp: sel.value, comp: $("r-comp").value, amb: $("r-amb").value, sit: $("r-sit").value });\n    $("r-csv").href = link("/relatorio/notas.csv") + "&" + q; $("r-zip").href = link("/relatorio/notas.zip") + "&" + q;\n    let p; try { p = await api(`/api/painel?comp=${$("r-comp").value || mesAtual()}&amb=${$("r-amb").value}`); } catch(e){ return; }\n    let lin = p.ambiente===1 ? p.clientes : [];\n    if(sel.value) lin = lin.filter(x => x.id === sel.value);\n    $("r-tab").replaceChildren(...(lin.length ? lin.map(x => el("tr",{}, el("td",{}, x.nome), el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, String(x.canceladas)), el("td",{class:"val"}, String(x.pendentes)), el("td",{class:"val"}, String(x.falhas)))) :\n      [el("tr",{}, el("td",{colspan:"6",class:"empty"}, p.ambiente===1 ? "Nenhuma empresa." : "Totais por cliente consideram s\xF3 produ\xE7\xE3o. Use a planilha para as notas de teste."))]));\n  }\n\n  // ---------- backup, usu\xE1rios e registros ----------\n  async function renderAjustes(){\n    try { const c = await api("/api/backup"); $("b-dest").value = c.destino || ""; $("b-auto").checked = c.automatico !== false; mostrarBackup(c.ultimo); } catch {}\n    try { const u = await api("/api/usuarios"); usuariosLista = u.lista; desenharUsuarios(); $("u-atual").textContent = `Voc\xEA est\xE1 como ${u.atual.login} (perfil ${u.atual.perfil}${u.atual.semCadastro ? ", ningu\xE9m cadastrado ainda" : u.atual.naoCadastrado ? ", fora da lista" : ""}).`; } catch {}\n    $("g-mes").value ||= mesAtual();\n  }\n  function mostrarBackup(r){\n    if(!r){ $("b-msg").textContent = "Nenhum backup feito ainda."; return; }\n    $("b-msg").textContent = `\xDAltimo backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.");\n  }\n  $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };\n  $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup\u2026"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };\n  let usuariosLista = [];\n  function desenharUsuarios(){\n    $("u-lista").replaceChildren(...usuariosLista.map((u,i) => {\n      const per = el("select",{}, ...["administrador","emissor","consulta"].map(p => el("option",{value:p}, p))); per.value = u.perfil || "consulta"; per.onchange = () => u.perfil = per.value;\n      const lg = el("input",{value:u.login||""}); lg.oninput = () => u.login = lg.value;\n      const nm = el("input",{value:u.nome||""}); nm.oninput = () => u.nome = nm.value;\n      const at = el("input",{type:"checkbox"}); at.checked = u.ativo !== false; at.onchange = () => u.ativo = at.checked;\n      return el("tr",{}, el("td",{}, lg), el("td",{}, nm), el("td",{}, per), el("td",{}, at), el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ usuariosLista.splice(i,1); desenharUsuarios(); }},"Remover")));\n    }));\n  }\n  $("u-add").onclick = () => { usuariosLista.push({ login: usuariosLista.length ? "" : (estado.usuario?.login || ""), perfil: usuariosLista.length ? "emissor" : "administrador", ativo: true }); desenharUsuarios(); };\n  $("u-salvar").onclick = async () => { try { const r = await api("/api/usuarios", { lista: usuariosLista }); usuariosLista = r.lista; desenharUsuarios(); $("u-msg").textContent = "Salvo."; carregar(); } catch(e){ $("u-msg").textContent = e.message; } };\n  async function verRegistros(tipo){\n    let l; try { l = await api(`/api/registros/ver?tipo=${tipo}&mes=${$("g-mes").value}`); } catch(e){ $("g-lista").replaceChildren(el("tr",{}, el("td",{colspan:"4"}, e.message))); return; }\n    $("g-lista").replaceChildren(...(l.length ? l.map(r => el("tr",{}, el("td",{class:"val"}, new Date(r.quando).toLocaleString("pt-BR")), el("td",{}, `${r.usuario} (${r.computador})`),\n      el("td",{}, (r.acao || r.servico || "") + (r.numero ? ` \xB7 n\xBA ${r.nNFSe || r.numero}` : "") + (r.empresa ? ` \xB7 ${r.empresa}` : "")), el("td",{}, r.resultado || r.erro || "", r.motivo ? el("div",{class:"hint"}, r.motivo) : null))) :\n      [el("tr",{}, el("td",{colspan:"4",class:"empty"},"Nada registrado neste m\xEAs."))]));\n  }\n  $("g-op").onclick = () => verRegistros("operacoes"); $("g-err").onclick = () => verRegistros("erros");\n\n  // ---------- base legal (LC 214) ----------\n  let leiTimer = null;\n  ["l2-q","l2-f"].forEach(i => $(i).addEventListener(i==="l2-q"?"input":"change", () => { clearTimeout(leiTimer); leiTimer = setTimeout(renderLei, 200); }));\n  $("l2-tudo").href = link("/api/lc214/pdf");\n  $("l2-ir").onclick = () => { const a = $("l2-art").value.replace(/[^0-9A-Za-z-]/g,""); if(a) window.open(link("/api/lc214/pdf") + "&art=" + encodeURIComponent(a), "_blank"); };\n  $("l2-art").onkeydown = (ev) => { if(ev.key==="Enter") $("l2-ir").click(); };\n  async function renderLei(){\n    const tb = $("l2-tab"); let r;\n    const q = $("l2-q").value.trim().replace(/^art(igo)?\\.?\\s*/i, "Art. ");\n    try { r = await api("/api/lc214/pesquisa?" + new URLSearchParams({ q, nfse: $("l2-f").value==="nfse" ? "1" : "" })); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }\n    $("l2-fonte").title = `${r.fonte.pdf}. ${r.fonte.tabela}.`;\n    const itens = r.itens.filter(f => $("l2-f").value!=="red" || f.temReducao || /^4/.test(f.cst));\n    const red = (f) => f.temReducao ? (f.pRedCBS===f.pRedIBSUF ? `${f.pRedCBS}% IBS e CBS` : `${f.pRedCBS}% CBS / ${f.pRedIBSUF}% IBS`) : (f.cstDescricao || "\u2014");\n    tb.replaceChildren(...(itens.length ? itens.slice(0, 300).map(f => el("tr",{},\n      el("td",{}, el("strong",{}, f.cClassTrib), el("div",{class:"hint"}, "CST " + f.cst)),\n      el("td",{}, f.descricao, f.itemAnexo ? el("div",{class:"hint"}, `Anexo ${f.itemAnexo.replace("/", ", item ")}: ${f.textoItemAnexo}`) : null, el("div",{class:"hint"}, [f.nfse ? "NFS-e" : "", f.nfe ? "NF-e" : ""].filter(Boolean).join(" \xB7 "))),\n      el("td",{}, red(f)),\n      el("td",{}, f.lc214),\n      el("td",{}, f.pagina || f.itemAnexo ? botaoLeiCurto(f) : null)))\n      : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nada encontrado."))]));\n  }\n  const botaoLeiCurto = (f) => el("a",{class:"btn small",style:"white-space:nowrap",href:f.url,target:"_blank",title:f.motivo}, "Abrir no PDF");\n\n  // ---------- hist\xF3rico ----------\n  $("h-validar").onclick = () => {\n    if(!$("h-emp").value || !$("h-comp").value){ $("h-cancel").replaceChildren(el("div",{class:"result err"},"Escolha a empresa e a compet\xEAncia nos filtros acima.")); return; }\n    validar({ empresa:$("h-emp").value, competencia:$("h-comp").value, tpAmb: $("h-amb").value ? Number($("h-amb").value) : undefined });\n  };\n  const TIPO_ERRO = { dados:"inconsist\xEAncia de dados", apresentacao:"erro de apresenta\xE7\xE3o", comunicacao:"falha de comunica\xE7\xE3o", tributario:"ponto tribut\xE1rio" };\n  // Link para o PDF da LC 214 j\xE1 no artigo, com o trecho grifado (a url vem pronta do servidor).\n  const botaoLei = (f) => el("a",{class:"btn small",href:f.url,target:"_blank",title:f.motivo||""}, `Ver base legal: ${f.cClassTrib}${f.artigo ? " \xB7 " + f.artigo : ""}`);\n  async function validar(pedido){\n    const box = $("h-cancel");\n    box.replaceChildren(el("div",{class:"result wait"},"Validando\u2026 (gera o PDF e confere com o XML" + (pedido.empresa===estado.ativa && estado.certificado.aberto ? " e com a consulta oficial" : "") + ")"));\n    box.scrollIntoView({ block:"nearest" });\n    let r; try { r = await api("/api/validar", { ...pedido, consultar: true }); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }\n    const blocos = r.notas.map(n => el("div",{class:"result "+(n.ok?"ok":"err")},\n      el("strong",{}, `NFS-e ${n.numero} \xB7 ${n.cliente||""}: ` + (n.ok ? "tudo confere" : Object.entries(n.porTipo).filter(([,v])=>v).map(([k,v]) => `${v} ${TIPO_ERRO[k]}`).join(", "))),\n      el("ul",{style:"margin:6px 0 0 18px;padding:0"}, ...n.itens.map(i => el("li",{}, (i.ok ? "\u2713 " : "\u2717 ") + i.conferencia + (i.ok ? "" : ` (${TIPO_ERRO[i.tipo]})`) + ": " + i.detalhe,\n        i.fundamentos ? el("div",{class:"row",style:"margin:4px 0 2px"}, ...i.fundamentos.map(botaoLei)) : null)))));\n    box.replaceChildren(r.consultouOficial ? null : el("span",{class:"hint"},"Sem consulta ao Emissor Nacional: para isso, selecione a empresa no topo e abra o certificado dela."), ...blocos);\n    renderHist();\n  }\n  // Consulta P\xFAblica: copia a chave e abre a p\xE1gina oficial (a p\xE1gina exige captcha e n\xE3o aceita a chave pela URL; basta colar com Ctrl+V).\n  const URL_CONSULTA = {\n    nfse: { 1:"https://www.nfse.gov.br/ConsultaPublica", 2:"https://www.producaorestrita.nfse.gov.br/ConsultaPublica" },\n    nfe: { 1:"https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=", 2:"https://hom.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=" }\n  };\n  const chavePublica = (r) => r.tipo==="nfse" ? r.chaveNfse : r.chave;\n  async function copiarTexto(t){\n    try { await navigator.clipboard.writeText(t); return true; } catch {}\n    const ta = el("textarea",{style:"position:fixed;opacity:0"}); ta.value = t; document.body.append(ta); ta.select();\n    let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok;\n  }\n  function botaoConsultaPublica(r){\n    const chave = chavePublica(r);\n    if(!chave || !["autorizada","cancelada","substituida"].includes(r.status)) return null;\n    const url = URL_CONSULTA[r.tipo==="nfse"?"nfse":"nfe"][r.tpAmb===1?1:2];\n    const b = el("button",{type:"button",class:"btn small",title:"Copia a chave de acesso e abre a Consulta P\xFAblica "+(r.tpAmb===1?"oficial":"de teste")+". Na p\xE1gina, cole a chave com Ctrl+V."},"Consulta p\xFAblica");\n    b.onclick = async () => {\n      const ok = await copiarTexto(chave);\n      window.open(url, "_blank", "noopener");\n      const txt = b.textContent; b.textContent = ok ? "Chave copiada \u2713" : "Copie: " + chave;\n      setTimeout(() => { b.textContent = txt; }, ok ? 2500 : 15000);\n    };\n    return b;\n  }\n  let histTimer = null;\n  ["h-q","h-emp","h-comp","h-de","h-ate","h-sit","h-amb"].forEach(i => $(i).addEventListener(i==="h-q"?"input":"change", () => { clearTimeout(histTimer); histTimer = setTimeout(renderHist, 250); }));\n  async function renderHist(){\n    const tb = $("h-body"); let res;\n    const sel = $("h-emp"), atual = sel.value;\n    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : ""))));\n    sel.value = atual;\n    const q = new URLSearchParams({ q:$("h-q").value, emp:sel.value, comp:$("h-comp").value, de:$("h-de").value, ate:$("h-ate").value, sit:$("h-sit").value, amb:$("h-amb").value });\n    try { res = await api("/api/notas/busca?" + q); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }\n    const h = res.notas;\n    $("h-total").textContent = res.total ? `${res.total} nota${res.total>1?"s":""}` + (res.total>h.length ? ` (mostrando as ${h.length} mais recentes)` : "") : "";\n    tb.replaceChildren();\n    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"}, q.toString().replace(/[^=&]+=(&|$)/g,"") ? "Nenhuma nota encontrada com esses filtros." : "Nenhuma nota ainda."))); return; }\n    for(const r of h){\n      const acoes = el("div",{class:"row"});\n      const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);\n      const cp = botaoConsultaPublica(r); if(cp) acoes.append(cp);\n      if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));\n      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));\n      if(r.empresa === estado.ativa){\n        acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));\n        if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));\n        if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>avisoCancel(r)},"Cancelar"));\n      } else {\n        acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));\n      }\n      tb.append(el("tr",{},\n        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)}/${r.dhEmi.slice(2,4)} ${r.dhEmi.slice(11,16)}` : "", el("div",{class:"hint"}, "Comp. " + r.competencia.slice(5,7) + "/" + r.competencia.slice(0,4))),\n        el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),\n        el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " \xB7 " : "") + "por " + r.empresaNome)),\n        el("td",{class:"val"}, brl(r.total)),\n        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "n\xFAmero j\xE1 usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"\xDAltima valida\xE7\xE3o: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),\n        el("td",{}, acoes)));\n    }\n  }\n\n  // Aviso antes de cancelar: multas da LC 214/2025 (inclu\xEDdas pela LC 227/2026), prazos e como corrigir sem cancelar.\n  // S\xF3 entra aqui o que foi conferido na lei e nas normas da NF-e/NFS-e; cada multa tem o link do PDF grifado.\n  function avisoCancel(r){\n    const nfse = r.tipo === "nfse", teste = r.tpAmb !== 1, total = Number(r.total) || 0;\n    const ano = Number(String(nfse ? (r.competencia || r.dhEmi) : (r.dhEmi || r.competencia) || "").slice(0,4)) || new Date().getFullYear();\n    const lei = (k) => TRECHOS[k] ? el("span",{class:"lei"}, "(", linkTrecho(k, TRECHOS[k].rotulo.split(" (")[0]), ")") : null;\n    const li = (k, ...txt) => el("li",{}, ...txt, " ", lei(k));\n    const horas = r.dhEmi ? (Date.now() - new Date(r.dhEmi).getTime()) / 36e5 : null;\n    const corpo = el("div",{class:"corpo"});\n    corpo.append(el("h3",{}, `Antes de cancelar a ${nfse ? "NFS-e n\xBA " + (r.nNFSe || "") : "NF-e n\xBA " + r.numero}`),\n      el("div",{class:"hint"}, `${r.cliente || ""} \xB7 ${brl(total)}`));\n    if(teste) corpo.append(el("div",{class:"banner info"}, "Esta \xE9 uma nota de teste (homologa\xE7\xE3o), sem valor fiscal: cancelar n\xE3o gera multa. O aviso abaixo \xE9 o que vale para as notas reais."));\n\n    // Multas\n    const multas = el("ul",{},\n      li("multa-cancelamento", el("b",{}, "66% do tributo de refer\xEAncia"), nfse ? " se cancelar depois que o servi\xE7o foi prestado (o fato gerador j\xE1 ocorreu)." : " se cancelar depois que a mercadoria saiu (o fato gerador j\xE1 ocorreu)."),\n      li("multa-cancelamento", el("b",{}, "33% do tributo de refer\xEAncia"), " se cancelar depois do prazo de cancelamento."),\n      li("multa-reincidencia", "Repetir a mesma infra\xE7\xE3o em at\xE9 3 anos aumenta a multa em ", el("b",{}, "50%"), "."),\n      li("multa-involuntaria", "Vale mesmo sem m\xE1-f\xE9: erro de digita\xE7\xE3o tamb\xE9m \xE9 infra\xE7\xE3o."));\n    corpo.append(el("h4",{}, "Cancelar pode gerar multa"), multas);\n\n    // Quanto seria nesta nota\n    if(ano <= 2026){\n      const ref = total * 0.18;\n      corpo.append(el("div",{class:"banner warn"},\n        el("div",{}, el("b",{}, "Nesta nota (2026): "), `o tributo de refer\xEAncia \xE9 18% do valor (6% CBS + 12% IBS), ou seja ${brl(ref)}. A multa seria de at\xE9 `, el("b",{}, brl(ref*0.66)), ` (66%) ou `, el("b",{}, brl(ref*0.33)), ` (33%). `, lei("tributo-referencia")),\n        el("div",{class:"hint"}, "Em 2026, se houver auto de infra\xE7\xE3o, a empresa \xE9 intimada e tem 60 dias para regularizar; atendendo, a multa \xE9 extinta. Essa folga vale s\xF3 para fatos geradores de 2026. ", lei("multa-2026-60dias"))));\n    } else {\n      corpo.append(el("div",{class:"banner warn"},\n        el("div",{}, el("b",{}, `Nesta nota (${ano}): `), "o tributo de refer\xEAncia \xE9 a al\xEDquota de refer\xEAncia da CBS fixada pelo Senado vezes o valor da nota, mais o dobro dela para o IBS (at\xE9 2032). Vale mesmo para optante do Simples, nota isenta ou com redu\xE7\xE3o. ", lei("tributo-referencia")),\n        el("div",{class:"hint"}, "A folga de 60 dias para regularizar depois da intima\xE7\xE3o valia s\xF3 para 2026. ", lei("multa-2026-60dias"))));\n    }\n    corpo.append(el("div",{class:"hint"}, "Se a multa for aplicada, pagar no prazo de impugna\xE7\xE3o d\xE1 50% de desconto (parcelar, 40%). ", lei("multa-reducoes")));\n\n    // Prazo\n    const prazo = el("ul",{});\n    if(nfse){\n      prazo.append(el("li",{}, "O prazo para cancelar a NFS-e \xE9 definido pela prefeitura no Emissor Nacional. Passou do prazo, o Emissor Nacional recusa o cancelamento (erro E0822)."));\n    } else {\n      prazo.append(el("li",{}, el("b",{}, "NF-e: at\xE9 24 horas depois da autoriza\xE7\xE3o"), " e s\xF3 se a mercadoria ainda n\xE3o saiu. ", el("span",{class:"hint"}, "(Ajuste SINIEF 07/05, cl\xE1usula 12\xAA; no Par\xE1, RICMS-PA art. 182-N)")));\n      if(horas != null) prazo.append(el("li",{}, horas > 24 ? el("b",{style:"color:var(--bad)"}, `Esta nota foi emitida h\xE1 ${Math.floor(horas)} horas: o prazo normal j\xE1 passou.`) : `Esta nota foi emitida h\xE1 ${horas < 1 ? "menos de 1 hora" : Math.floor(horas) + " hora" + (Math.floor(horas) > 1 ? "s" : "")}.`));\n    }\n    corpo.append(el("h4",{}, "Prazo"), prazo);\n\n    // Como corrigir sem cancelar\n    const alt = el("ul",{});\n    if(nfse){\n      alt.append(\n        el("li",{}, el("b",{}, "Dado errado (tomador, descri\xE7\xE3o, c\xF3digo do servi\xE7o, valor): "), "use ", el("b",{}, "Substituir"), ". O EmiteJ\xE1 emite a nota corrigida e o Emissor Nacional cancela a original por substitui\xE7\xE3o, ligando uma \xE0 outra."),\n        el("li",{}, "A NFS-e do Emissor Nacional n\xE3o tem carta de corre\xE7\xE3o: a corre\xE7\xE3o \xE9 feita pela substitui\xE7\xE3o."),\n        el("li",{class:"hint"}, "A LC 214 n\xE3o fala da substitui\xE7\xE3o. At\xE9 sair o regulamento, n\xE3o d\xE1 para garantir que ela fique fora da multa; na d\xFAvida, confirme com o contador."));\n    } else {\n      alt.append(\n        el("li",{}, el("b",{}, "Erro simples"), " (descri\xE7\xE3o, endere\xE7o, dados que n\xE3o mudam valor, imposto, quem compra ou vende, nem a data): ", el("b",{}, "carta de corre\xE7\xE3o (CC-e)"), ". ", el("span",{class:"hint"}, "(Conv\xEAnio SINIEF s/n\xBA de 1970, art. 7\xBA, \xA7 1\xBA-A)")),\n        el("li",{}, el("b",{}, "Valor a menos: "), "NF-e complementar."),\n        el("li",{}, el("b",{}, "Mercadoria devolvida: "), "NF-e de devolu\xE7\xE3o. ", el("b",{}, "Valor a mais"), " ou abatimento: quem apura IBS/CBS por fora do DAS (Simples h\xEDbrido ou regime regular) usa a nota de cr\xE9dito. ", el("span",{class:"hint"}, "(NT 2025.002-RTC, finalidades 4 e 5)")),\n        el("li",{class:"hint"}, "O EmiteJ\xE1 ainda n\xE3o emite CC-e, complementar, devolu\xE7\xE3o nem nota de cr\xE9dito: use o sistema da SEFAZ ou fale com o contador."));\n    }\n    corpo.append(el("h4",{}, "Como corrigir sem cancelar"), alt,\n      el("div",{class:"hint"}, "Para n\xE3o precisar cancelar: antes de emitir, confira o cliente, o valor e o c\xF3digo do servi\xE7o."));\n\n    const dlg = el("dialog",{class:"aviso"});\n    const fechar = () => { dlg.close(); dlg.remove(); };\n    const pe = el("div",{class:"pe"});\n    if(nfse && r.chaveNfse) pe.append(el("button",{type:"button",class:"btn"}, "Corrigir com substitui\xE7\xE3o"));\n    pe.append(el("button",{type:"button",class:"btn primary"}, "N\xE3o cancelar"), el("button",{type:"button",class:"btn danger"}, "Entendi, quero cancelar"));\n    const bts = pe.querySelectorAll("button");\n    if(nfse && r.chaveNfse) bts[0].onclick = () => { fechar(); iniciarSubst(r); };\n    bts[bts.length-2].onclick = fechar;\n    bts[bts.length-1].onclick = () => { fechar(); pedirCancel(r); $("h-cancel").scrollIntoView({behavior:"smooth", block:"center"}); };\n    dlg.addEventListener("cancel", () => dlg.remove());\n    dlg.append(corpo, pe);\n    document.body.append(dlg);\n    dlg.showModal();\n    bts[bts.length-2].focus();\n  }\n\n  function pedirCancel(r){\n    const j = el("textarea",{placeholder:"Motivo do cancelamento (15 a 255 caracteres)"});\n    const mot = el("select",{}, el("option",{value:"1"},"Erro na emiss\xE3o"), el("option",{value:"2"},"Servi\xE7o n\xE3o prestado"), el("option",{value:"9"},"Outros"));\n    const chk = el("input",{type:"checkbox"});\n    const go = el("button",{type:"button",class:"btn danger"},"Confirmar cancelamento");\n    if(r.tpAmb===1){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }\n    go.onclick = async () => {\n      const t = j.value.trim(); if(t.length<15 || t.length>255){ j.focus(); return; }\n      go.disabled = true; go.textContent = "Cancelando\u2026";\n      try { await api("/api/nfe/cancelar", { chave:r.chave, justificativa:t, motivo: Number(mot.value), confirmarProducao: r.tpAmb===1 }); $("h-cancel").replaceChildren(el("div",{class:"result ok"},"Nota cancelada.")); renderHist(); }\n      catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"}, e.message)); }\n    };\n    $("h-cancel").replaceChildren(el("div",{class:"confirm isprod"},\n      el("strong",{}, `Cancelar a ${r.tipo==="nfse" ? "NFS-e n\xBA "+(r.nNFSe||"") : "NF-e n\xBA "+r.numero} de ${r.cliente} (${brl(r.total)})`),\n      r.tipo==="nfse" ? el("label",{}, el("b",{},"Motivo"), mot) : null,\n      el("label",{}, el("b",{},"Justificativa"), j),\n      r.tpAmb===1 ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Quero cancelar esta nota real.") : null,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"N\xE3o cancelar"))));\n  }\n\n  // ---------- lote do m\xEAs ----------\n  const MESES = ["janeiro","fevereiro","mar\xE7o","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];\n  const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };\n  (function(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); $("l-mes").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"); })();\n  // Avan\xE7a "passo" meses toda refer\xEAncia a m\xEAs escrita no texto: "outubro/2026", "outubro de 2026", "10/2026", "out/26" e "outubro" sozinho.\n  function trocaMes(t, passo){\n    if(!t || !passo) return t;\n    const caso = (o, n) => o===o.toUpperCase() ? n.toUpperCase() : o[0]===o[0].toUpperCase() ? n[0].toUpperCase()+n.slice(1) : n;\n    const sem = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036F]/g,"");\n    const idx = (nome) => MESES.findIndex(m => nome.length===3 ? sem(m).startsWith(sem(nome)) : sem(m)===sem(nome));\n    const mais = (m, a) => { const n = a*12 + m + passo; return [n%12, Math.floor(n/12)]; };\n    const nomes = MESES.map(m => m.replace("\xE7","[\xE7c]")).join("|"), abrevs = MESES.map(m => m.slice(0,3).replace("\xE7","[\xE7c]")).join("|");\n    const usados = []; // o que j\xE1 foi trocado fica guardado, para n\xE3o trocar duas vezes\n    const guarda = (x) => { usados.push(x); return "\\u0000" + (usados.length-1) + "\\u0001"; };\n    t = t.replace(new RegExp(`(?<![\\\\p{L}])(${nomes})(\\\\s*(?:/|de|-)\\\\s*)(\\\\d{4})(?!\\\\d)`,"giu"), (m,n,sep,a) => { const [nm,na] = mais(idx(n), Number(a)); return guarda(caso(n, MESES[nm]) + sep + na); });\n    t = t.replace(new RegExp(`(?<![\\\\p{L}])(${abrevs})(\\\\s*[/.-]\\\\s*)(\\\\d{4}|\\\\d{2})(?!\\\\d)`,"giu"), (m,n,sep,a) => { const y = a.length===2 ? 2000+Number(a) : Number(a); const [nm,na] = mais(idx(n), y); return guarda(caso(n, MESES[nm].slice(0,3)) + sep + (a.length===2 ? String(na%100).padStart(2,"0") : na)); });\n    t = t.replace(/(?<![\\d/])(0?[1-9]|1[0-2])([/.-])(20\\d{2})(?!\\d)/g, (m,mm,sep,a) => { const [nm,na] = mais(Number(mm)-1, Number(a)); return guarda(String(nm+1).padStart(2,"0") + sep + na); });\n    t = t.replace(new RegExp(`(?<![\\\\p{L}])(${nomes})(?![\\\\p{L}])`,"giu"), (m,n) => guarda(caso(n, MESES[mais(idx(n), 2000)[0]])));\n    return t.replace(/\\u0000(\\d+)\\u0001/g, (m,k) => usados[Number(k)]);\n  }\n  const nMes = (ym) => { const [a,m] = ym.split("-").map(Number); return a*12 + m - 1; };\n  const ymDe = (n) => Math.floor(n/12) + "-" + String(n%12 + 1).padStart(2,"0");\n  // Avan\xE7a uma data AAAA-MM-DD em "k" meses, sem passar do fim do m\xEAs nem de hoje.\n  function avancar(data, k){\n    const ym = ymDe(nMes(data.slice(0,7)) + k), fim = new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0).getDate();\n    const r = ym + "-" + String(Math.min(Number(data.slice(8,10)) || 1, fim)).padStart(2,"0"), hoje = hojeLocal();\n    return r > hoje ? hoje : r;\n  }\n  function prepararItem(o){\n    const d = JSON.parse(JSON.stringify(o.dados || {}));\n    // Quantos meses entre a nota copiada e hoje: a compet\xEAncia e o texto andam o mesmo tanto.\n    const passo = o.dhEmi ? Math.max(0, nMes(hojeLocal().slice(0,7)) - nMes(o.dhEmi.slice(0,7))) : 0;\n    if(o.tipo==="nfse") d.competencia = $("l-comp").value || (d.competencia ? avancar(d.competencia, passo) : undefined);\n    if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, passo); d.observacoes = trocaMes(d.observacoes, passo); }\n    const jaAqui = (o.copias||[]).filter(c => c.tpAmb===tpAmb);\n    return { o, d, sel: !o.erro && !jaAqui.length, res: null };\n  }\n  function carregarLote(lista, origem){\n    const tipo = $("l-tipo").value;\n    lote = lista.filter(o => !tipo || o.tipo===tipo || o.erro).map(prepararItem);\n    const ok = lote.filter(i => !i.o.erro).length;\n    $("l-msg").textContent = ok ? `${ok} nota(s) ${origem}.` : `Nenhuma nota ${origem}.`;\n    renderLote();\n  }\n  $("l-buscar").onclick = async () => {\n    if(loteRodando) return;\n    $("l-msg").textContent = "Buscando\u2026";\n    try { carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }\n    catch(e){ $("l-msg").textContent = e.message; }\n  };\n  $("l-xml").onchange = async () => {\n    if(loteRodando) return;\n    const fs_ = [...$("l-xml").files]; $("l-xml").value = ""; if(!fs_.length) return;\n    $("l-msg").textContent = "Lendo os arquivos\u2026";\n    const b64 = async (f) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for(let i=0;i<u.length;i+=32768) s += String.fromCharCode.apply(null, u.subarray(i, i+32768)); return btoa(s); };\n    try { const arquivos = await Promise.all(fs_.map(async f => /\\.pdf$/i.test(f.name) || f.type==="application/pdf" ? { nome: f.name, pdfBase64: await b64(f) } : { nome: f.name, xml: await f.text() }));\n      carregarLote(await api("/api/lote/importar", { arquivos }), "lidas dos arquivos"); }\n    catch(e){ $("l-msg").textContent = e.message; }\n  };\n  const refazer = () => { if(!loteRodando && lote.length){ lote = lote.map(i => i.res ? i : Object.assign(prepararItem(i.o), { sel: i.sel })); renderLote(); } };\n  $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;\n  const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);\n  // Bot\xE3o que passa o texto inteiro (inclusive o j\xE1 digitado) para MAI\xDASCULAS.\n  function botaoMaiusculas(inp){\n    const b = el("button",{type:"button", class:"btn small", title:"Passa todo o texto da descri\xE7\xE3o para letras mai\xFAsculas"}, "AA Tudo em mai\xFAsculas");\n    b.onclick = (ev) => { ev.preventDefault(); inp.value = inp.value.toLocaleUpperCase("pt-BR"); inp.dispatchEvent(new Event("input", {bubbles:true})); inp.focus(); };\n    return b;\n  }\n  document.querySelectorAll("[data-maiusculas]").forEach(b => { const inp = document.getElementById(b.dataset.maiusculas); const n = botaoMaiusculas(inp); b.replaceWith(n); });\n  function campo(label, valor, onv, opts){\n    opts = opts || {};\n    const inp = opts.area ? el("textarea",{}) : el("input",{class: opts.num ? "num" : "", inputmode: opts.num ? "decimal" : undefined});\n    inp.value = valor==null ? "" : (opts.num && typeof valor==="number" ? (opts.dec ? valor.toFixed(opts.dec) : String(valor)).replace(".",",") : valor);\n    inp.oninput = () => { onv(inp.value); rodapeLote(); };\n    const extra = opts.maiusculas ? el("span",{}, botaoMaiusculas(inp)) : null;\n    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp, extra);\n  }\n  // Bloco com o resto dos dados da nota, tudo edit\xE1vel. Abre sozinho quando a nota veio de PDF ou tem aviso.\n  function maisCampos(o, titulo, ...campos){\n    const det = el("details",{class:"wide"}, el("summary",{style:"cursor:pointer;font-weight:600;color:var(--accent)"}, "Editar " + titulo.toLowerCase()), el("div",{class:"grid", style:"margin-top:10px"}, ...campos));\n    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length)) det.open = true;\n    return det;\n  }\n  function renderLote(){\n    const box = $("l-lista"); box.replaceChildren();\n    for(const i of lote){\n      const o = i.o, card = el("div",{class:"item lote-item"+(i.sel || i.res ? "" : " off")});\n      if(o.erro){ card.append(el("div",{class:"lote-topo"}, el("strong",{}, o.arquivo || o.numero || "Nota"), el("span",{class:"pill rejeitada"},"n\xE3o d\xE1 para copiar")), el("span",{class:"hint"}, o.erro)); box.append(card); continue; }\n      const chk = el("input",{type:"checkbox"}); chk.checked = i.sel; chk.disabled = !!i.res || loteRodando;\n      chk.onchange = () => { i.sel = chk.checked; card.classList.toggle("off", !i.sel); rodapeLote(); };\n      const copias = (o.copias||[]).filter(c => c.tpAmb===tpAmb);\n      card.append(el("div",{class:"lote-topo"},\n        el("label",{class:"marcar"}, chk, `${o.tipo==="nfse" ? "NFS-e" : "NF-e"} \xB7 ${o.cliente || "Cliente n\xE3o identificado"}`),\n        el("span",{class:"hint"}, `copiada da ${o.numero}${o.dhEmi ? " de " + o.dhEmi.slice(8,10)+"/"+o.dhEmi.slice(5,7)+"/"+o.dhEmi.slice(0,4) : ""}`),\n        o.tpAmb ? el("span",{class:"pill "+(o.tpAmb===1?"p":"h")}, o.tpAmb===1?"real":"teste") : null));\n      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "J\xE1 emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."));\n      if(o.aviso) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, o.aviso));\n      const g = el("div",{class:"grid"});\n      if(o.tipo==="nfse"){\n        const ret = el("select",{}, el("option",{value:"1"},"N\xE3o retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);\n        ret.onchange = () => { i.d.retencao = Number(ret.value); };\n        g.append(campo("Descri\xE7\xE3o do servi\xE7o", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),\n          campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),\n          el("label",{}, el("b",{},"ISS"), ret),\n          (() => { const c = el("input",{type:"date"}); c.value = i.d.competencia || ""; c.onchange = () => { i.d.competencia = c.value || undefined; };\n            return el("label",{}, el("b",{},"Compet\xEAncia"), c); })(),\n          campo("Informa\xE7\xF5es complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));\n        const t = i.d.toma = i.d.toma || {};\n        g.append(maisCampos(o, "Cliente, endere\xE7o e c\xF3digos do servi\xE7o",\n          campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou raz\xE3o social", t.nome, v => t.nome = v, { cls:"wide" }),\n          campo("E-mail", t.email, v => t.email = v), campo("Telefone", t.fone, v => t.fone = v),\n          campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),\n          campo("N\xFAmero", t.numero, v => t.numero = v), campo("Complemento", t.complemento, v => t.complemento = v),\n          campo("Bairro", t.bairro, v => t.bairro = v), campo("C\xF3digo IBGE da cidade", t.cMun, v => t.cMun = v),\n          campo("C\xF3d. tributa\xE7\xE3o nacional", i.d.cTribNac, v => i.d.cTribNac = v), campo("C\xF3d. tributa\xE7\xE3o municipal", i.d.cTribMun, v => i.d.cTribMun = v),\n          campo("C\xF3digo NBS", i.d.cNBS, v => i.d.cNBS = v), campo("Al\xEDquota ISS (%)", i.d.aliquota, v => i.d.aliquota = v, { num:true })));\n      } else {\n        const lista = el("div",{class:"wide", style:"display:grid;gap:8px"});\n        (i.d.itens||[]).forEach(p => lista.append(el("div",{class:"item"}, el("div",{class:"grid"},\n          campo("Produto", p.descricao, v => p.descricao = v, { cls:"wide" }), campo("NCM", p.ncm, v => p.ncm = v), campo("Unidade", p.unidade, v => p.unidade = v),\n          campo("Qtd.", p.qtd, v => p.qtd = v, { num:true }), campo("Valor unit. (R$)", p.vu, v => p.vu = v, { num:true })))));\n        const t = i.d.dest = i.d.dest || {};\n        g.append(lista, campo("Observa\xE7\xF5es na nota", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }),\n          maisCampos(o, "Cliente e endere\xE7o",\n            campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou raz\xE3o social", t.nome, v => t.nome = v, { cls:"wide" }),\n            campo("Inscri\xE7\xE3o estadual", t.ie, v => t.ie = v), campo("E-mail", t.email, v => t.email = v),\n            campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),\n            campo("N\xFAmero", t.numero, v => t.numero = v), campo("Complemento", t.complemento, v => t.complemento = v),\n            campo("Bairro", t.bairro, v => t.bairro = v), campo("Munic\xEDpio", t.municipio, v => t.municipio = v),\n            campo("UF", t.uf, v => t.uf = v), campo("C\xF3digo IBGE da cidade", t.cMun, v => t.cMun = v)));\n      }\n      if(!i.res) card.append(g);\n      const st = el("div",{}); i.st = st;\n      if(i.res || i.ultimo) mostrarEm(st, i.res || i.ultimo); else if(i.erroEnvio) st.append(el("div",{class:"result err"}, i.erroEnvio));\n      card.append(st);\n      box.append(card);\n    }\n    rodapeLote();\n  }\n  function dadosLote(i){\n    const d = JSON.parse(JSON.stringify(i.d));\n    const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });\n    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = d.competencia || undefined; d.retencao = Number(d.retencao || 1); limpa(d.toma);\n      d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }\n    else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }\n    return d;\n  }\n  function rodapeLote(){\n    const box = $("l-rodape"); box.replaceChildren();\n    if(!lote.length) return;\n    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro);\n    const total = sel.reduce((t,i) => t + (totalItem(i)||0), 0);\n    const prod = tpAmb===1;\n    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, sel.length ? `Revisar e emitir ${sel.length} nota(s)` : "Nenhuma nota marcada");\n    go.disabled = !sel.length || loteRodando;\n    go.onclick = () => {\n      const chk = el("input",{type:"checkbox"});\n      const ok = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? `Emitir ${sel.length} nota(s) reais` : `Emitir ${sel.length} nota(s) em teste`);\n      if(prod){ ok.disabled = true; chk.onchange = () => ok.disabled = !chk.checked; }\n      const nf = sel.filter(i => i.o.tipo==="nfse").length;\n      ok.onclick = () => emitirLote(sel, prod);\n      box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},\n        el("strong",{}, prod ? "Lote em PRODU\xC7\xC3O" : "Lote em teste (sem valor fiscal)"),\n        el("dl",{}, ...[["Emitente", nomeEmpresa()],["Notas", `${nf} NFS-e e ${sel.length-nf} NF-e`],["Total", brl(total)],["Numera\xE7\xE3o", "a pr\xF3xima de cada tipo, uma depois da outra"]].flatMap(([k,v]) => [el("dt",{},k), el("dd",{},v)])),\n        prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi as notas. Elas t\xEAm valor fiscal.") : null,\n        el("div",{class:"row"}, ok, el("button",{type:"button",class:"btn",onclick:rodapeLote},"Voltar e editar"))));\n    };\n    box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));\n  }\n  async function emitirLote(sel, prod){\n    loteRodando = true; renderLote();\n    const info = el("div",{class:"result wait"}, "Emitindo uma nota de cada vez. N\xE3o feche o EmiteJ\xE1."); $("l-rodape").replaceChildren(info);\n    let feitas = 0, erros = 0, parou = "";\n    for(const i of sel){\n      i.ultimo = null; i.erroEnvio = null;\n      i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando\u2026"));\n      try {\n        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave });\n        mostrarEm(i.st, r); i.ultimo = r;\n        if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;\n        if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situa\xE7\xE3o incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }\n      } catch(e){\n        erros++; i.erroEnvio = e.message; i.st.replaceChildren(el("div",{class:"result err"}, e.message));\n        if(/certificado|empresa selecionada|situa\xE7\xE3o incerta|Confirme/i.test(e.message)){ parou = e.message; break; }\n      }\n    }\n    loteRodando = false; carregar();\n    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro).length;\n    renderLote();\n    $("l-rodape").prepend(el("div",{class:"result "+(erros||parou ? "err" : "ok")},\n      el("strong",{}, `${feitas} nota(s) emitida(s)` + (erros ? `, ${erros} com problema` : "") + "."),\n      parou ? el("span",{}, "Parei: " + parou) : null,\n      resto ? el("span",{}, `${resto} nota(s) continuam marcadas. Corrija e clique em emitir de novo.`) : null));\n  }\n\n  $("sair").onclick = async () => { try { await api("/api/sair", {}); } catch {} document.body.replaceChildren(el("div",{class:"wrap"}, el("h1",{},"EmiteJ\xE1 fechado"), el("p",{},"Pode fechar esta aba."))); };\n\n  addItem(); carregar();\n})();\n</script>\n</body>\n</html>\n';
+var ui_default = '<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>EmiteJ\xE1</title>\n<style>\n:root{\n  /* Identidade Blois & Oliveira: azul-marinho, azul-c\xE9u e azul-petr\xF3leo das ondas */\n  --navy:#1b3a86; --navy-2:#2b3c89; --sky:#67b9e4; --teal:#0b93c0;\n  --bg:#f3f7fc; --surface:#ffffff; --sunken:#eef3fa; --line:#d6e0ee;\n  --fg:#16244a; --muted:#5b6886; --accent:#1b3a86; --accent-fg:#ffffff; --accent-soft:#e2ecfa;\n  --warn:#9a5a00; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe4e1; --good:#16794a; --good-soft:#dcf3e6; --prod:#c2410c;\n  --hero-fg:#ffffff;\n  --font:"Segoe UI", system-ui, -apple-system, sans-serif; --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; --r:12px;\n  color-scheme:light;\n}\n@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){\n  --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;\n  --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;\n  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}}\n:root[data-theme="dark"]{\n  --bg:#0c1530; --surface:#132045; --sunken:#0f1a3a; --line:#26365f;\n  --fg:#e7eefb; --muted:#9fb0d3; --accent:#67b9e4; --accent-fg:#07152f; --accent-soft:#16305a;\n  --warn:#f0b45a; --warn-soft:#3a2c14; --bad:#f28b82; --bad-soft:#3d1e1b; --good:#7fd39a; --good-soft:#163524; --prod:#fb923c; color-scheme:dark}\n*{box-sizing:border-box}\n[hidden]{display:none!important}\nbody{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font)}\n.wrap{max-width:1180px;margin:0 auto;padding:0 16px 64px;display:grid;gap:18px}\n.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}\n.conteudo{display:grid;gap:18px;min-width:0}\nnav.menu{position:sticky;top:12px;display:grid;gap:2px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card, transparent)}\nnav.menu .grupo{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}\nnav.menu button{border:0;background:none;color:var(--fg);font:500 14px var(--font);padding:9px 10px;border-radius:8px;text-align:left;cursor:pointer}\nnav.menu button:hover{background:var(--line)}\nnav.menu button[aria-selected="true"]{background:var(--accent);color:#fff}\n@media (max-width:760px){.layout{grid-template-columns:1fr}nav.menu{position:static;display:flex;overflow-x:auto}nav.menu .grupo{display:none}nav.menu button{white-space:nowrap}}\n.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}\n.filtros .busca{grid-column:1/-1}\n.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}\n.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}\n.kpi b{font:700 22px var(--font);font-variant-numeric:tabular-nums}\n.kpi span{color:var(--muted);font-size:13px}\n.kpi.ruim b{color:var(--bad)} .kpi.aviso b{color:var(--warn)}\n.pill.emitida{background:var(--good-soft);color:var(--good)} .pill.semprev{background:var(--line);color:var(--muted)}\n/* Faixa de topo com as ondas do escrit\xF3rio */\n.hero{position:relative;background:linear-gradient(160deg,var(--navy-2),var(--navy) 60%,#102a66);color:var(--hero-fg);overflow:hidden;padding:22px 0 64px}\n.hero-in{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}\n.marca{display:flex;align-items:center;gap:14px;animation:entra .7s ease-out both}\n.marca svg.logo{width:52px;height:52px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}\n.marca .nome{display:grid;line-height:1.15}\n.marca .nome b{font-size:20px;letter-spacing:.01em}\n.marca .nome i{font-style:normal;font-size:12px;letter-spacing:.16em;color:var(--sky);text-transform:uppercase}\n.produto{display:grid;gap:2px;margin-top:14px;animation:entra .7s .15s ease-out both}\n.produto h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em}\n.produto span{font-size:13px;opacity:.85}\n.ondas{position:absolute;left:0;right:0;bottom:-2px;height:70px;z-index:1;pointer-events:none}\n.ondas svg{position:absolute;bottom:0;left:0;width:200%;height:100%}\n.ondas .o1{animation:onda 18s linear infinite;opacity:.55}\n.ondas .o2{animation:onda 11s linear infinite reverse;opacity:.8}\n.ondas .o3{animation:onda 26s linear infinite}\n@keyframes onda{from{transform:translateX(0)}to{transform:translateX(-50%)}}\n@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}\n@keyframes sobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}\n@keyframes pop{0%{transform:scale(.96);opacity:0}60%{transform:scale(1.01);opacity:1}100%{transform:scale(1)}}\n@keyframes gira{to{transform:rotate(360deg)}}\n@keyframes risca{to{stroke-dashoffset:0}}\n.hero .env{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3)}\n.hero .env button{color:#dbe8fb}\n.hero .env button[aria-pressed="true"]{background:#fff;color:var(--navy)}\n.hero .env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}\n.tema{display:inline-flex;align-items:center;gap:6px}\n.empresas{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:var(--r);background:var(--surface);padding:10px 14px}\n.empresas label{display:flex;align-items:center;gap:8px;flex:1 1 260px;font-size:13px}\n.empresas select{flex:1;min-width:0;font-weight:600}\n.empresas .hint{flex-basis:100%}\nlabel.marcar{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);cursor:pointer}\nlabel.marcar input{width:18px;height:18px;flex:none;accent-color:var(--teal)}\n.status-cert{display:flex;flex-wrap:wrap;align-items:center;gap:8px}\n.tema svg{width:16px;height:16px}\n.buscando{background-image:linear-gradient(90deg,transparent,rgba(103,185,228,.25),transparent);background-size:200% 100%;animation:brilho 1s linear infinite}\n@keyframes brilho{from{background-position:200% 0}to{background-position:-200% 0}}\n.preenchido{animation:destaque 1.2s ease-out}\n@keyframes destaque{from{box-shadow:0 0 0 3px rgba(11,147,192,.45)}to{box-shadow:0 0 0 0 rgba(11,147,192,0)}}\n.hero .btn.small{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}\n.hero .btn.small:hover{background:rgba(255,255,255,.12)}\nsection.panel:not([hidden]) > *{animation:sobe .45s ease-out both}\nsection.panel:not([hidden]) > *:nth-child(2){animation-delay:.06s}\nsection.panel:not([hidden]) > *:nth-child(3){animation-delay:.12s}\nsection.panel:not([hidden]) > *:nth-child(4){animation-delay:.18s}\n.result,.confirm{animation:pop .35s ease-out both}\n.check{width:22px;height:22px;flex:none}\n.check path{stroke-dasharray:30;stroke-dashoffset:30;animation:risca .5s .15s ease-out forwards}\n.titulo-res{display:flex;align-items:center;gap:8px}\n.btn.enviando{position:relative;padding-left:40px}\n.btn.enviando::before{content:"";position:absolute;left:14px;top:50%;width:16px;height:16px;margin-top:-8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}\n.btn{transition:transform .15s ease, box-shadow .15s ease, background .15s ease}\n.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(27,58,134,.15)}\n.btn.primary{background:linear-gradient(135deg,var(--navy),var(--teal));border:0}\n.btn.primary{color:#fff}\nfieldset{transition:box-shadow .2s ease, border-color .2s ease}\nfieldset:focus-within{border-color:var(--sky);box-shadow:0 0 0 3px rgba(103,185,228,.18)}\nnav.tabs button{transition:color .2s ease, border-color .2s ease}\nfooter.rodape{text-align:center;font-size:12px;color:var(--muted);padding-top:8px}\n@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}\n.env{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}\n.env button{border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:6px 12px;border-radius:999px;cursor:pointer}\n.env button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}\n.env button.prod[aria-pressed="true"]{background:var(--prod);color:#fff}\n.banner{border-radius:var(--r);padding:12px 14px;font-size:14px;display:grid;gap:4px}\n.banner.info{background:var(--accent-soft)} .banner.warn{background:var(--warn-soft)} .banner.bad{background:var(--bad-soft)}\n.banner.prodline{background:var(--bad-soft);border:1px solid var(--prod)}\nnav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}\nnav.tabs button{border:0;background:none;color:var(--muted);font:600 14px var(--font);padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}\nnav.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}\nsection.panel{display:grid;gap:18px}\nfieldset{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:14px 16px 16px;margin:0;display:grid;gap:12px;min-width:0}\nlegend{font-weight:600;font-size:15px;padding:0 6px}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}\n.grid .wide{grid-column:1/-1}\n.secao{border:1px solid var(--line,#d7dde4);border-radius:var(--r);margin:10px 0;background:var(--card,transparent)}\n.secao>summary{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 36px 10px 14px;list-style:none;flex-wrap:wrap;position:relative}\n.secao>summary::-webkit-details-marker{display:none}\n.secao>summary::after{content:"\u25B8";position:absolute;right:14px;top:10px;transition:transform .15s}.secao[open]>summary::after{transform:rotate(90deg)}\n.secao .sn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700}\n.secao .resumo{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}\n.secao>:not(summary){margin-left:14px;margin-right:14px}.secao>:last-child{margin-bottom:12px}\n.secao fieldset{margin-top:6px}\n.so-ver{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin-top:10px;font-size:13px}.so-ver dt{color:var(--muted)}.so-ver dd{margin:0}\n@media (max-width:560px){.secao .resumo{max-width:100%;flex-basis:100%;white-space:normal}.so-ver{grid-template-columns:1fr}.so-ver dd{margin-bottom:6px}}\nlabel{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}\nlabel b{color:var(--fg);font-weight:500}\ninput,select,textarea{font:15px var(--font);color:var(--fg);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}\ntextarea{min-height:64px;resize:vertical}\n.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}\n:focus-visible{outline:2px solid var(--accent);outline-offset:2px}\n.hint{font-size:12px;color:var(--muted)}\n.origem{display:block;font-size:11px;color:var(--muted)}\n.sugestoes{border:1px solid var(--line, #ccc);border-radius:8px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px}\n.sugestoes .linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n.sugestoes .linha > span:first-child{flex-basis:100%}\n.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}\n.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 14px var(--font);padding:9px 14px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}\n.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-size:15px;padding:12px 20px}\n.btn.prod{background:var(--prod);border-color:var(--prod);color:#fff}\n.btn.danger{color:var(--bad);border-color:var(--bad)}\n.btn:disabled{opacity:.5;cursor:not-allowed}\n.btn.small{padding:6px 10px;font-size:13px}\n.item{border:1px dashed var(--line);border-radius:8px;padding:10px;display:grid;gap:10px}\n.item .grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}\n.total{font-family:var(--mono);font-size:20px}\n.prev{border:1px dashed var(--muted);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px;margin-top:10px}\n.prev table{border-collapse:collapse;width:100%} .prev td{padding:3px 6px;vertical-align:top} .prev td.v{text-align:right;font-family:var(--mono);white-space:nowrap}\n.hint.aviso{color:var(--warn)}\n.rtc .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;margin-right:6px}\n.rtc .tag.ausente{background:#fde2e1;color:#8a1c14}.rtc .tag.incerto{background:#fff1c2;color:#6b4e00}.rtc .tag.contabil{background:#e3e8ff;color:#1f3a93}.rtc .tag.divergente{background:#fde2e1;color:#8a1c14}.rtc .tag.informativo{background:#e8eef3;color:#33414d}\n.rtc li{font-size:13px}.rtc .tag.ok{background:#dff3e4;color:#1d5b2c}.rtc.conf th{text-align:left;font-size:12px;color:var(--muted)}.rtc.conf tr.dif td{color:#8a1c14;font-weight:600}.rtc.conf .row{justify-content:space-between}.rtc .sit{font-weight:600}.rtc ul{margin:0;padding-left:0;list-style:none;display:grid;gap:4px}\n.prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}\n.confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}\n.confirm.isprod{border-color:var(--prod)}\ndialog.aviso{max-width:680px;width:calc(100% - 32px);border:2px solid var(--prod);border-radius:var(--r);background:var(--surface);color:var(--fg);padding:0}\ndialog.aviso::backdrop{background:rgba(8,15,35,.55)}\ndialog.aviso .corpo{padding:16px 18px;display:grid;gap:12px;max-height:78vh;overflow:auto}\ndialog.aviso h3{margin:0;font-size:18px} dialog.aviso h4{margin:4px 0 0;font-size:14px}\ndialog.aviso ul{margin:0;padding-left:20px;display:grid;gap:6px} dialog.aviso li{line-height:1.4}\ndialog.aviso .lei{font-size:12px;margin-left:4px}\ndialog.aviso .pe{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--sunken)}\n.confirm dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}\n.confirm dt{color:var(--muted);font-size:13px} .confirm dd{margin:0;overflow-wrap:anywhere}\n.result{border-radius:var(--r);padding:12px 14px;display:grid;gap:6px;overflow-wrap:anywhere}\n.result.ok{background:var(--good-soft)} .result.wait{background:var(--warn-soft)} .result.err{background:var(--bad-soft)}\n.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}\ntable{border-collapse:collapse;width:100%;font-size:14px}\nth,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}\nth{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-transform:uppercase}\ntd.val{font-family:var(--mono);white-space:nowrap}\n.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}\n.pill.autorizada{background:var(--good-soft);color:var(--good)} .pill.pendente{background:var(--warn-soft);color:var(--warn)}\n.pill.rejeitada,.pill.denegada,.pill.nao_enviada{background:var(--bad-soft);color:var(--bad)} .pill.cancelada,.pill.substituida{text-decoration:line-through}\n.pill.h{background:var(--accent-soft);color:var(--accent)} .pill.p{background:var(--bad-soft);color:var(--prod)}\n.lote-item{background:var(--surface)}\n.lote-item.off{opacity:.6}\n.lote-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n.lote-topo label.marcar{font-weight:600}\n.lote-prod{display:grid;grid-template-columns:1fr 90px 120px;gap:8px;align-items:end}\n@media (max-width:560px){.lote-prod{grid-template-columns:1fr 1fr}.lote-prod .desc{grid-column:1/-1}}\n.empty{padding:24px;text-align:center;color:var(--muted)}\na{color:var(--accent)}\n</style>\n</head>\n<body>\n<header class="hero">\n  <div class="hero-in">\n    <div>\n      <div class="marca">\n        <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">\n          <circle cx="50" cy="50" r="48" fill="#ffffff"/>\n          <circle cx="50" cy="50" r="42" fill="#2b3c89"/>\n          <path d="M78 34 C 66 18, 34 16, 24 38 C 16 56, 30 76, 54 74 C 40 70, 30 58, 36 44 C 44 28, 66 26, 78 34 Z" fill="#ffffff"/>\n          <path d="M30 70 C 46 82, 70 78, 80 60" fill="none" stroke="#67b9e4" stroke-width="5" stroke-linecap="round"/>\n        </svg>\n        <div class="nome"><b>Blois &amp; Oliveira</b><i>Assessoria Cont\xE1bil</i></div>\n      </div>\n      <div class="produto"><h1>EmiteJ\xE1</h1><span>Notas de servi\xE7o e de produto, direto no governo \xB7 Bel\xE9m/PA</span></div>\n    </div>\n    <div class="row">\n      <div class="env" role="group" aria-label="Ambiente">\n        <button type="button" id="env-h" aria-pressed="true">Homologa\xE7\xE3o (teste)</button>\n        <button type="button" id="env-p" class="prod" aria-pressed="false">Produ\xE7\xE3o</button>\n      </div>\n      <button type="button" class="btn small tema" id="tema" title="Alternar entre claro, escuro e autom\xE1tico"><span id="tema-txt">Tema: autom\xE1tico</span></button>\n      <button type="button" class="btn small" id="sair">Fechar EmiteJ\xE1</button>\n    </div>\n  </div>\n  <div class="ondas" aria-hidden="true">\n    <svg class="o1" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="#67b9e4" d="M0 40 C 200 10, 400 10, 600 40 S 1000 70, 1200 40 S 1600 10, 1800 40 S 2200 70, 2400 40 V70 H0 Z"/></svg>\n    <svg class="o2" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="#0b93c0" d="M0 50 C 250 25, 350 25, 600 50 S 950 70, 1200 50 S 1450 25, 1800 50 S 2150 70, 2400 50 V70 H0 Z"/></svg>\n    <svg class="o3" viewBox="0 0 2400 70" preserveAspectRatio="none"><path fill="var(--bg)" d="M0 58 C 300 40, 500 40, 600 58 S 900 70, 1200 58 S 1500 40, 1800 58 S 2100 70, 2400 58 V70 H0 Z"/></svg>\n  </div>\n</header>\n<div class="wrap">\n\n  <div class="empresas">\n    <label><b>Emitindo por</b><select id="emp-sel" aria-label="Empresa que vai emitir"></select></label>\n    <button type="button" class="btn small" id="emp-nova">+ Nova empresa</button>\n    <span class="hint" id="emp-hint">Cada empresa tem o pr\xF3prio certificado, numera\xE7\xE3o e notas.</span>\n  </div>\n  <div id="aviso" class="banner info"><strong>Carregando\u2026</strong></div>\n  <div id="prodline" class="banner prodline" hidden><strong>Produ\xE7\xE3o: as notas emitidas aqui s\xE3o reais e t\xEAm valor fiscal.</strong><span>NF-e s\xF3 pode ser cancelada at\xE9 24 horas depois da autoriza\xE7\xE3o.</span></div>\n\n  <div class="layout">\n  <nav class="menu" role="tablist" aria-label="Menu">\n    <button type="button" role="tab" aria-selected="true" data-p="p-painel">Painel</button>\n    <span class="grupo">Emitir</span>\n    <button type="button" role="tab" aria-selected="false" data-p="p-nfse">Servi\xE7o (NFS-e)</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-nfe">Produto (NF-e)</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-lote">Lote do m\xEAs</button>\n    <span class="grupo">Consultar</span>\n    <button type="button" role="tab" aria-selected="false" data-p="p-hist">Notas</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-cli">Clientes</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-rel">Relat\xF3rios</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-lei">Base legal (LC 214)</button>\n    <button type="button" role="tab" aria-selected="false" data-p="p-preco">Calculadora de pre\xE7o</button>\n    <span class="grupo">Ajustes</span>\n    <button type="button" role="tab" aria-selected="false" data-p="p-cfg">Configura\xE7\xE3o</button>\n  </nav>\n  <div class="conteudo">\n\n  <!-- NFS-e -->\n  <!-- Painel -->\n  <section class="panel" id="p-painel">\n    <div class="filtros">\n      <label><b>Compet\xEAncia</b><input id="d-comp" type="month"></label>\n      <label><b>Ambiente</b><select id="d-amb"><option value="1">Produ\xE7\xE3o</option><option value="2">Homologa\xE7\xE3o (teste)</option></select></label>\n    </div>\n    <div class="kpis" id="d-kpis"></div>\n    <span class="hint" id="d-nota">Rejeitadas e n\xE3o enviadas nunca entram no total de autorizadas.</span>\n    <fieldset><legend>Clientes na compet\xEAncia</legend>\n      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Situa\xE7\xE3o</th><th>Autorizadas</th><th>Valor</th><th>\xDAltima nota</th></tr></thead><tbody id="d-cli"></tbody></table></div>\n      <span class="hint">"Pendente" aparece para clientes marcados como "emite todo m\xEAs" (em Configura\xE7\xE3o) que ainda n\xE3o t\xEAm nota autorizada na compet\xEAncia.</span>\n    </fieldset>\n    <fieldset><legend>\xDAltimas 6 compet\xEAncias</legend>\n      <div class="tablewrap"><table><thead><tr><th>Compet\xEAncia</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="d-hist"></tbody></table></div>\n    </fieldset>\n  </section>\n\n  <!-- Clientes -->\n  <section class="panel" id="p-cli" hidden>\n    <fieldset><legend>Empresas clientes do escrit\xF3rio (emitentes)</legend>\n      <div class="tablewrap"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th>Certificado</th><th>Emite todo m\xEAs</th><th></th></tr></thead><tbody id="k-emp"></tbody></table></div>\n      <span class="hint">Os dados fiscais de cada empresa ficam em Configura\xE7\xE3o, com a empresa selecionada no topo. Confira-os com o cadastro oficial: o EmiteJ\xE1 n\xE3o presume regime nem al\xEDquota.</span>\n    </fieldset>\n    <fieldset><legend>Tomadores da empresa selecionada</legend>\n      <span class="hint">Cada tomador de uma NFS-e autorizada entra aqui sozinho. Na emiss\xE3o, escolha em "Tomador cadastrado".</span>\n      <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>E-mail</th><th>\xDAltima nota</th><th>Conferir</th><th></th></tr></thead><tbody id="k-tom"></tbody></table></div>\n    </fieldset>\n    <fieldset id="k-tom-det" hidden><legend>Tomador</legend>\n      <div id="t-sugestoes" hidden></div>\n      <div id="t-consulta-dif" hidden></div>\n      <div class="grid">\n        <label><b>CPF ou CNPJ</b><input id="t-doc" class="num" readonly></label>\n        <label class="wide"><b>Nome ou raz\xE3o social</b><input id="t-nome"></label>\n        <label><b>E-mail</b><input id="t-email" type="email"></label>\n        <label><b>Telefone</b><input id="t-fone" class="num"></label>\n        <label><b>CEP</b><input id="t-cep" class="num"></label>\n        <label class="wide"><b>Logradouro</b><input id="t-logradouro"></label>\n        <label><b>N\xFAmero</b><input id="t-numero"></label>\n        <label><b>Complemento</b><input id="t-complemento"></label>\n        <label><b>Bairro</b><input id="t-bairro"></label>\n        <label><b>C\xF3digo IBGE</b><input id="t-cMun" class="num"></label>\n      </div>\n      <div class="row"><button type="button" class="btn primary" id="t-save">Salvar tomador</button><button type="button" class="btn" id="t-consultar">Consultar CNPJ</button><button type="button" class="btn" id="t-fechar">Fechar</button><span id="t-msg" class="hint"></span></div>\n    </fieldset>\n  </section>\n\n  <!-- Base legal: LC 214/2025 -->\n  <section class="panel" id="p-lei" hidden>\n    <div class="filtros">\n      <label style="flex:1 1 320px"><b>Pesquisar</b><input id="l2-q" placeholder="cClassTrib, NBS (9 d\xEDgitos), artigo ou palavra, ex.: 200052, 117010000, Art. 127, contabilistas, educa\xE7\xE3o"></label>\n      <label><b>Mostrar</b><select id="l2-f"><option value="red">S\xF3 com redu\xE7\xE3o ou al\xEDquota zero</option><option value="nfse">Tudo que vale na NFS-e</option><option value="">Toda a tabela</option></select></label>\n    </div>\n    <div class="row">\n      <a class="btn" id="l2-tudo" target="_blank">Abrir a LC 214/2025 inteira (PDF)</a>\n      <label style="display:flex;gap:6px;align-items:center"><b>Artigo</b><input id="l2-art" style="width:90px" placeholder="127"></label>\n      <button type="button" class="btn small" id="l2-ir">Abrir no artigo</button>\n    </div>\n    <span class="hint" id="l2-fonte">Funciona sem internet: o PDF oficial da lei vem dentro do EmiteJ\xE1. Ao abrir um item, o PDF vai direto \xE0 p\xE1gina e o trecho que fundamenta fica grifado em amarelo e sublinhado em vermelho.</span>\n    <div class="tablewrap"><table><thead><tr><th>cClassTrib</th><th>Tratamento</th><th>Redu\xE7\xE3o</th><th>Base legal</th><th></th></tr></thead><tbody id="l2-tab"></tbody></table></div>\n  </section>\n\n  <!-- Calculadora de pre\xE7o (reforma tribut\xE1ria) -->\n  <section class="panel" id="p-preco" hidden>\n    <span class="hint">Parte do pre\xE7o sem nenhum imposto sobre consumo (o valor que a empresa quer receber limpo) e monta o pre\xE7o de venda e o valor da nota. Ordem do c\xE1lculo: IS, depois IBS/CBS por fora e, por \xFAltimo, ICMS ou ISS por dentro. Come\xE7a com os dados da empresa selecionada no topo.</span>\n    <div class="filtros">\n      <label><b>Atividade</b><select id="pc-tipo"><option value="s">Servi\xE7o (ISS)</option><option value="c">Com\xE9rcio (ICMS)</option><option value="i">Ind\xFAstria (ICMS e IS)</option></select></label>\n      <label><b>Pre\xE7o sem impostos (R$)</b><input id="pc-base" class="num" placeholder="ex.: 2.000,00"></label>\n      <label><b>Ano</b><select id="pc-ano"></select></label>\n      <label><b>Regime do vendedor</b><select id="pc-reg"><option value="normal">Regime normal (Presumido/Real)</option><option value="sn1">Simples puro (IBS/CBS no DAS)</option><option value="sn3">Simples no regime regular do IBS/CBS</option><option value="sn2">Simples h\xEDbrido (CBS no DAS, IBS regular)</option><option value="mei">MEI</option></select></label>\n      <label><b>cClassTrib</b><input id="pc-cct" class="num" placeholder="ex.: 200052" list="pc-cct-lista"><datalist id="pc-cct-lista"></datalist></label>\n    </div>\n    <div class="filtros" style="margin-top:10px">\n      <label><b>CBS (%)</b><input id="pc-cbs" class="num"></label>\n      <label><b>IBS (%)</b><input id="pc-ibs" class="num"></label>\n      <label data-pc="dentro"><b id="pc-dentro-rot">ISS (%)</b><input id="pc-dentro" class="num"></label>\n      <label data-pc="is"><b>Imposto Seletivo (%)</b><input id="pc-is" class="num" placeholder="0"></label>\n      <label data-pc="pc"><b>PIS+COFINS (%)</b><input id="pc-pc" class="num"></label>\n      <label data-pc="das"><b>DAS, al\xEDquota efetiva (%)</b><input id="pc-das" class="num"></label>\n      <label data-pc="das"><b>Parte do DAS que \xE9 CBS/IBS (% do DAS)</b><input id="pc-dasp" class="num" placeholder="ex.: 15,6"></label>\n    </div>\n    <label style="display:flex;gap:8px;align-items:center;margin-top:8px" data-pc="dentro"><input type="checkbox" id="pc-incl"> <span id="pc-incl-rot">Somar a CBS/IBS na base do ISS</span></label>\n    <span class="hint" id="pc-aliq-hint"></span>\n    <div class="prev" id="pc-res"></div>\n    <div class="prev" id="pc-cmp" hidden></div>\n    <div class="prev" id="pc-lei"></div>\n  </section>\n\n  <!-- Relat\xF3rios -->\n  <section class="panel" id="p-rel" hidden>\n    <div class="filtros">\n      <label><b>Empresa</b><select id="r-emp"><option value="">Todas</option></select></label>\n      <label><b>Compet\xEAncia</b><input id="r-comp" type="month"></label>\n      <label><b>Ambiente</b><select id="r-amb"><option value="1">Produ\xE7\xE3o</option><option value="2">Homologa\xE7\xE3o</option></select></label>\n      <label><b>Situa\xE7\xE3o</b><select id="r-sit"><option value="">Todas</option><option value="autorizada">Autorizadas</option><option value="cancelada">Canceladas</option><option value="substituida">Substitu\xEDdas</option></select></label>\n    </div>\n    <div class="row">\n      <a class="btn" id="r-csv">Planilha das notas (CSV)</a>\n      <a class="btn" id="r-zip">XMLs e PDFs (ZIP)</a>\n    </div>\n    <span class="hint">A planilha abre direto no Excel. O ZIP traz os XMLs originais, sem nenhuma altera\xE7\xE3o, separados por CNPJ e compet\xEAncia, com os PDFs j\xE1 gerados e os eventos de cancelamento.</span>\n    <fieldset><legend>Totais por cliente</legend>\n      <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Autorizadas</th><th>Valor</th><th>Canceladas</th><th>Pendentes</th><th>Falhas</th></tr></thead><tbody id="r-tab"></tbody></table></div>\n    </fieldset>\n  </section>\n\n  <section class="panel" id="p-nfse" hidden>\n    <div id="s-subst"></div>\n    <div id="s-copia"></div>\n    <!-- Emiss\xE3o em cinco se\xE7\xF5es (etapa 7, plano v2). Os campos e ids s\xE3o os mesmos de antes; s\xF3 mudaram de lugar. -->\n    <p class="hint secoes-dica">A emiss\xE3o est\xE1 em cinco se\xE7\xF5es. Toque no t\xEDtulo para abrir ou fechar; o resumo ao lado mostra o que j\xE1 est\xE1 preenchido.</p>\n    <details class="secao" data-secao="1" open>\n      <summary><span class="sn">1</span><b>Dados da opera\xE7\xE3o</b><span class="resumo" id="s-res-1"></span></summary>\n      <div class="grid">\n        <label><b>Compet\xEAncia</b><input id="s-comp-data" type="date"></label>\n        <label><b>Valor (R$)</b><input id="s-valor" class="num" inputmode="decimal" placeholder="0,00"></label>\n        <label class="wide"><b>Descri\xE7\xE3o do servi\xE7o</b><textarea id="s-desc" placeholder="Ex.: Consultoria em gest\xE3o financeira, referente a novembro/2026"></textarea><span><button type="button" class="btn small" data-maiusculas="s-desc" title="Passa todo o texto da descri\xE7\xE3o para letras mai\xFAsculas">AA Tudo em mai\xFAsculas</button></span></label>\n        <label class="wide"><b>Informa\xE7\xF5es complementares</b><textarea id="s-obs" placeholder="opcional"></textarea></label>\n      </div>\n      <dl class="so-ver"><dt>Data de emiss\xE3o</dt><dd id="s-ver-emissao">Na hora do envio (hor\xE1rio de Bel\xE9m).</dd></dl>\n    </details>\n    <details class="secao" data-secao="2">\n      <summary><span class="sn">2</span><b>Tomador e servi\xE7o</b><span class="resumo" id="s-res-2"></span></summary>\n      <fieldset>\n        <legend>Cliente (tomador)</legend>\n        <div class="grid">\n          <label style="grid-column:1/-1"><b>Tomador cadastrado</b><select id="s-tomador"><option value="">Digitar um novo</option></select></label>\n          <label><b>CPF ou CNPJ</b><input id="s-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, o que estiver vazio vem da consulta p\xFAblica.</span></label>\n          <label class="wide"><b>Nome ou raz\xE3o social</b><input id="s-nome"></label>\n          <label><b>E-mail</b><input id="s-email" type="email"></label>\n          <label><b>Telefone</b><input id="s-fone" class="num"></label>\n          <label><b>CEP</b><input id="s-cep" class="num" inputmode="numeric" placeholder="preenche o endere\xE7o"></label>\n          <label class="wide"><b>Logradouro</b><input id="s-log"></label>\n          <label><b>N\xFAmero</b><input id="s-num"></label>\n          <label><b>Complemento</b><input id="s-comp"></label>\n          <label><b>Bairro</b><input id="s-bairro"></label>\n          <label><b>C\xF3digo IBGE</b><input id="s-cmun" class="num" placeholder="vem do CEP"></label>\n        </div>\n        <div id="s-toma-dif" hidden></div>\n      </fieldset>\n      <fieldset>\n        <legend>Servi\xE7o</legend>\n        <div class="grid">\n          <label><b>C\xF3d. tributa\xE7\xE3o nacional</b><input id="s-ctn" class="num" placeholder="6 d\xEDgitos"></label>\n        </div>\n        <dl class="so-ver"><dt>C\xF3d. tributa\xE7\xE3o municipal</dt><dd id="s-ver-ctm">\u2014</dd><dt>C\xF3digo NBS</dt><dd id="s-ver-nbs">\u2014</dd></dl>\n        <span class="hint">O c\xF3digo municipal e o NBS v\xEAm da Configura\xE7\xE3o (ou da nota copiada).</span>\n        <span class="hint aviso" id="s-cad-hint"></span>\n      </fieldset>\n    </details>\n    <details class="secao" data-secao="3">\n      <summary><span class="sn">3</span><b>Tributa\xE7\xE3o municipal e federal</b><span class="resumo" id="s-res-3"></span></summary>\n      <div class="grid">\n        <label><b>Al\xEDquota ISS (%)</b><input id="s-aliq" class="num" inputmode="decimal"></label>\n        <label><b>ISS</b><select id="s-ret"><option value="1">N\xE3o retido</option><option value="2">Retido pelo cliente</option></select></label>\n      </div>\n      <span class="hint">O c\xF3digo de tributa\xE7\xE3o e a al\xEDquota v\xEAm da Configura\xE7\xE3o. Confirme com o contador.</span>\n      <dl class="so-ver"><dt>PIS, COFINS e CSLL</dt><dd id="s-ver-piscofins">\u2014</dd><dt>IRRF, CP e CSLL retidos</dt><dd>N\xE3o informados nesta vers\xE3o. As reten\xE7\xF5es federais s\xE3o uma etapa separada, com aprova\xE7\xE3o do respons\xE1vel cont\xE1bil.</dd><dt>Total de reten\xE7\xF5es</dt><dd id="s-ver-ret">\u2014</dd></dl>\n    </details>\n    <details class="secao" data-secao="4">\n      <summary><span class="sn">4</span><b>IBS/CBS</b><span class="resumo" id="s-res-4"></span></summary>\n      <span class="hint">CST, cClassTrib e indicador da opera\xE7\xE3o v\xEAm da Configura\xE7\xE3o da empresa (ou da nota copiada). Trocar s\xF3 para esta nota \xE9 a etapa 4b, ainda n\xE3o feita.</span>\n      <div class="prev" id="s-prev"></div>\n      <div class="prev rtc" id="s-rtc" data-previa-ibscbs></div>\n    </details>\n    <details class="secao" data-secao="5">\n      <summary><span class="sn">5</span><b>Destinat\xE1rio e local</b><span class="resumo" id="s-res-5"></span></summary>\n      <dl class="so-ver"><dt>Destinat\xE1rio</dt><dd id="s-ver-dest">O pr\xF3prio tomador (indicador 0).</dd><dt>Local da presta\xE7\xE3o</dt><dd id="s-ver-local">\u2014</dd><dt>Munic\xEDpio de incid\xEAncia</dt><dd>Definido pelo Sistema Nacional na nota autorizada.</dd><dt>Intermedi\xE1rio</dt><dd>N\xE3o inclu\xEDdo nesta vers\xE3o (o grupo nunca foi testado no governo).</dd></dl>\n    </details>\n    <div class="row">\n      <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>\n      <button type="button" class="btn" id="s-clear">Limpar</button>\n    </div>\n    <div id="s-confirm"></div>\n    <div id="s-result"></div>\n  </section>\n\n  <!-- NF-e -->\n  <section class="panel" id="p-nfe" hidden>\n    <fieldset>\n      <legend>Cliente (destinat\xE1rio)</legend>\n      <div class="grid">\n        <label><b>CPF ou CNPJ</b><input id="n-doc" class="num" autocapitalize="characters"><span class="hint">Com CNPJ, nome, endere\xE7o e IE v\xEAm sozinhos.</span></label>\n        <label class="wide"><b>Nome ou raz\xE3o social</b><input id="n-nome"></label>\n        <label><b>Inscri\xE7\xE3o estadual</b><input id="n-ie" class="num" placeholder="vazio se n\xE3o tiver"></label>\n        <label><b>E-mail</b><input id="n-email" type="email"></label>\n        <label><b>CEP</b><input id="n-cep" class="num" inputmode="numeric" placeholder="preenche o endere\xE7o"></label>\n        <label class="wide"><b>Logradouro</b><input id="n-log"></label>\n        <label><b>N\xFAmero</b><input id="n-num"></label>\n        <label><b>Complemento</b><input id="n-comp"></label>\n        <label><b>Bairro</b><input id="n-bairro"></label>\n        <label><b>Munic\xEDpio</b><input id="n-mun"></label>\n        <label><b>UF</b><input id="n-uf" maxlength="2"></label>\n        <label><b>C\xF3digo IBGE</b><input id="n-cmun" class="num" placeholder="vem do CEP"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Produtos</legend>\n      <div id="n-items" style="display:grid;gap:10px"></div>\n      <div class="row"><button type="button" class="btn small" id="n-add">Adicionar produto</button></div>\n    </fieldset>\n    <fieldset>\n      <legend>Pagamento e entrega</legend>\n      <div class="grid">\n        <label><b>Forma de pagamento</b>\n          <select id="n-pag"><option value="17">PIX</option><option value="01">Dinheiro</option><option value="03">Cart\xE3o de cr\xE9dito</option><option value="04">Cart\xE3o de d\xE9bito</option><option value="15">Boleto</option><option value="90">Sem pagamento</option><option value="99">Outros</option></select></label>\n        <label><b>Venda</b>\n          <select id="n-pres"><option value="1">Presencial</option><option value="2">Pela internet</option><option value="3">Por telefone</option><option value="9">Outros</option></select></label>\n        <label><b>Frete</b>\n          <select id="n-frete"><option value="9">Sem frete</option><option value="0">Por conta do emitente</option><option value="1">Por conta do destinat\xE1rio</option></select></label>\n        <label><b>Total da nota</b><span class="total" id="n-total">R$ 0,00</span></label>\n        <label class="wide"><b>Observa\xE7\xF5es na nota</b><textarea id="n-obs" placeholder="opcional"></textarea></label>\n      </div>\n      <div class="prev" id="n-prev"></div>\n    </fieldset>\n    <div class="row">\n      <button type="button" class="btn primary" id="n-go">Revisar e emitir NF-e</button>\n      <button type="button" class="btn" id="n-clear">Limpar</button>\n    </div>\n    <div id="n-confirm"></div>\n    <div id="n-result"></div>\n  </section>\n\n  <!-- Lote: copiar as notas de um m\xEAs e emitir de novo -->\n  <section class="panel" id="p-lote" hidden>\n    <fieldset>\n      <legend>Emitir de novo as notas de outro m\xEAs</legend>\n      <div class="grid">\n        <label><b>Notas emitidas em</b><input id="l-mes" type="month"></label>\n        <label><b>Tipo</b><select id="l-tipo"><option value="">NFS-e e NF-e</option><option value="nfse">S\xF3 NFS-e</option><option value="nfe">S\xF3 NF-e</option></select></label>\n        <label><b>Compet\xEAncia das novas NFS-e</b><input id="l-comp" type="date"><span class="hint">Obrigat\xF3ria: a da nova opera\xE7\xE3o. N\xE3o \xE9 tirada da nota antiga.</span></label>\n        <label class="marcar wide"><input type="checkbox" id="l-trocames" checked> Atualizar o m\xEAs escrito na descri\xE7\xE3o e nas observa\xE7\xF5es (ex.: outubro/2026 vira novembro/2026)</label>\n      </div>\n      <div id="l-grupos"></div>\n      <div class="row">\n        <button type="button" class="btn primary" id="l-buscar">Buscar notas do m\xEAs</button>\n        <label class="btn" for="l-xml">Importar PDF ou XML\u2026</label><input id="l-xml" type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple hidden>\n        <span id="l-msg" class="hint"></span>\n      </div>\n      <span class="hint">Nas NFS-e, copia s\xF3 o que estiver marcado em "Escolher o que copiar". Nas NF-e, copia cliente, produtos e valores. Aceita o PDF do DANFSe (notas do Emissor Nacional) e XML de NFS-e ou NF-e. Cada nota nova sai com a data de hoje e o pr\xF3ximo n\xFAmero, no ambiente escolhido l\xE1 em cima. Revise e desmarque o que n\xE3o for emitir.</span>\n    </fieldset>\n    <div id="l-lista" style="display:grid;gap:10px"></div>\n    <div id="l-rodape" style="display:grid;gap:10px"></div>\n  </section>\n\n  <!-- Hist\xF3rico -->\n  <section class="panel" id="p-hist" hidden>\n    <form class="filtros" id="h-filtros" onsubmit="return false">\n      <label class="busca"><b>Pesquisar</b><input id="h-q" type="search" placeholder="N\xFAmero da nota, CNPJ/CPF do tomador ou nome do cliente"></label>\n      <label><b>Empresa</b><select id="h-emp"><option value="">Todas</option></select></label>\n      <label><b>Compet\xEAncia</b><input id="h-comp" type="month"></label>\n      <label><b>Emitidas de</b><input id="h-de" type="date"></label>\n      <label><b>at\xE9</b><input id="h-ate" type="date"></label>\n      <label><b>Situa\xE7\xE3o</b><select id="h-sit"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="cancelada">Cancelada</option><option value="substituida">Substitu\xEDda</option><option value="pendente">Pendente (situa\xE7\xE3o incerta)</option><option value="falha">Rejeitada ou n\xE3o enviada</option></select></label>\n      <label><b>Ambiente</b><select id="h-amb"><option value="">Os dois</option><option value="1">Produ\xE7\xE3o</option><option value="2">Homologa\xE7\xE3o</option></select></label>\n    </form>\n    <div class="row"><span class="hint" id="h-total"></span><button type="button" class="btn small" id="h-validar">Validar NFS-e da empresa e compet\xEAncia escolhidas</button></div>\n    <span class="hint" id="h-pasta"></span>\n    <div class="tablewrap"><table>\n      <thead><tr><th>Emiss\xE3o</th><th>Nota</th><th>Empresa / cliente</th><th>Valor</th><th>Situa\xE7\xE3o</th><th></th></tr></thead>\n      <tbody id="h-body"></tbody>\n    </table></div>\n    <div id="h-cancel"></div>\n    <div id="h-ibscbs" data-conferencia-ibscbs></div>\n  </section>\n\n  <!-- Configura\xE7\xE3o -->\n  <section class="panel" id="p-cfg" hidden>\n    <fieldset>\n      <legend>Certificado digital A1</legend>\n      <div class="status-cert"><span id="c-status" class="hint"></span><button type="button" class="btn small" id="c-esquecer" hidden>Esquecer senha salva</button></div>\n      <div class="grid">\n        <label><b>Arquivo .pfx</b><input id="c-file" type="file" accept=".pfx,.p12"><span class="hint">S\xF3 na primeira vez. Ele fica guardado na pasta dados do EmiteJ\xE1.</span></label>\n        <label><b>Senha do certificado</b><input id="c-senha" type="password" autocomplete="off"><span class="hint">Se n\xE3o marcar "Lembrar", \xE9 pedida toda vez que abrir o EmiteJ\xE1.</span></label>\n        <label class="marcar wide" id="c-lembrar-box"><input type="checkbox" id="c-lembrar"> Lembrar a senha neste computador <span class="hint">(fica cifrada pelo Windows e s\xF3 funciona no seu login)</span></label>\n      </div>\n      <div class="row"><button type="button" class="btn primary" id="c-abrir">Abrir certificado</button>\n        <button type="button" class="btn" id="c-status-sefaz">Testar conex\xE3o com a SEFAZ</button><span id="c-msg" class="hint"></span></div>\n    </fieldset>\n    <fieldset>\n      <legend>NFS-e com procura\xE7\xE3o (certificado do escrit\xF3rio)</legend>\n      <span class="hint">Com procura\xE7\xE3o eletr\xF4nica, o escrit\xF3rio emite e cancela a NFS-e das empresas com o pr\xF3prio certificado A1 (e-CNPJ ou e-CPF). A empresa autoriza uma vez no Portal de Servi\xE7os da Receita (servicos.receitafederal.gov.br &gt; Controle de Acesso &gt; Nova Autoriza\xE7\xE3o, servi\xE7o NFS-e) e o escrit\xF3rio aceita em Recebidas. A nota continua saindo no CNPJ da empresa. A NF-e (produto) n\xE3o aceita isso: precisa do certificado da pr\xF3pria empresa.</span>\n      <div class="grid">\n        <label class="wide"><b>Para a NFS-e desta empresa, usar</b><select id="pr-modo"><option value="proprio">o certificado da pr\xF3pria empresa</option><option value="procurador">o certificado do escrit\xF3rio (procura\xE7\xE3o)</option></select></label>\n      </div>\n      <div class="status-cert"><span id="pr-status" class="hint"></span><button type="button" class="btn small" id="pr-esquecer" hidden>Esquecer senha salva</button></div>\n      <div class="grid">\n        <label><b>Arquivo .pfx do escrit\xF3rio</b><input id="pr-file" type="file" accept=".pfx,.p12"><span class="hint">Um s\xF3 para todas as empresas. Fica em dados\\procurador.</span></label>\n        <label><b>Senha</b><input id="pr-senha" type="password" autocomplete="off"></label>\n        <label class="marcar wide" id="pr-lembrar-box"><input type="checkbox" id="pr-lembrar"> Lembrar a senha neste computador <span class="hint">(cifrada pelo Windows, s\xF3 no seu login)</span></label>\n      </div>\n      <div class="row"><button type="button" class="btn primary" id="pr-abrir">Abrir certificado do escrit\xF3rio</button><span id="pr-msg" class="hint"></span></div>\n    </fieldset>\n    <fieldset>\n      <legend>Empresa (emitente)</legend>\n      <div id="e-sugestoes" hidden></div>\n      <div id="e-cnpj-dif" hidden></div>\n      <div class="grid">\n        <label class="wide"><b>Raz\xE3o social</b><input id="e-razao"></label>\n        <label><b>Nome fantasia</b><input id="e-fantasia"></label>\n        <label><b>CNPJ</b><input id="e-cnpj" class="num"><span class="hint">Digite e saia do campo: o que estiver vazio \xE9 preenchido pela consulta p\xFAblica.</span></label>\n        <label><b>Inscri\xE7\xE3o estadual</b><input id="e-ie" class="num"></label>\n        <label><b>Regime (CRT)</b><select id="e-crt"><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>\n        <label><b>CEP</b><input id="e-cep" class="num"></label>\n        <label class="wide"><b>Logradouro</b><input id="e-logradouro"></label>\n        <label><b>N\xFAmero</b><input id="e-numero"></label>\n        <label><b>Complemento</b><input id="e-complemento"></label>\n        <label><b>Bairro</b><input id="e-bairro"></label>\n        <label><b>Telefone</b><input id="e-fone" class="num"></label>\n      </div>\n    </fieldset>\n    <fieldset id="e-rtc">\n      <legend>Reforma tribut\xE1ria: como a empresa paga o IBS e a CBS</legend>\n      <div class="grid" id="e-rtc-sn">\n        <label class="wide"><b>Regime do IBS/CBS (ME/EPP do Simples)</b><select id="e-regIbsCbs">\n          <option value="1">Simples puro: IBS e CBS dentro do DAS, s\xF3 destacados na nota</option>\n          <option value="3">Regime regular: IBS e CBS fora do DAS, cr\xE9dito integral para o cliente</option>\n          <option value="2">H\xEDbrido: CBS dentro do DAS e IBS no regime regular</option></select></label>\n        <label><b>Vale a partir de</b><input id="e-regIbsCbsDesde" type="month" min="2026-01" placeholder="2026-01"><span class="hint">Janeiro ou julho. Vazio: vale para todas as notas. Em 2026 serve para testar: pela lei a op\xE7\xE3o vale a partir de 2027.</span></label>\n        <label><b>Parte do DAS que \xE9 CBS/IBS (% do DAS)</b><input id="e-pDasIbsCbs" class="num" placeholder="ex.: 15,6"><span class="hint">Pela reparti\xE7\xE3o do anexo. Ex.: Anexo III, 1\xAA faixa: PIS 2,78% + COFINS 12,82% = 15,6% do DAS (viram CBS em 2027).</span></label>\n      </div>\n      <span class="hint" id="e-rtc-hint"></span>\n    </fieldset>\n    <fieldset>\n      <legend>NFS-e (Emissor Nacional)</legend>\n      <div class="grid">\n        <label><b>Inscri\xE7\xE3o municipal</b><input id="e-im" class="num"><span class="hint" id="e-im-hint">Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJ\xE1 passa a emitir sem ela.</span></label>\n        <label><b>C\xF3d. tributa\xE7\xE3o nacional</b><input id="e-cTribNac" class="num" placeholder="6 d\xEDgitos"></label>\n        <label><b>C\xF3d. tributa\xE7\xE3o municipal</b><input id="e-cTribMun" class="num" placeholder="opcional"><span class="hint">O da lista da prefeitura (aparece depois do c\xF3digo nacional na nota emitida no portal ou em outro emissor). \xC9 ele que faz a nota mostrar a descri\xE7\xE3o do servi\xE7o usada pelo munic\xEDpio. No ambiente de teste, se o governo recusar (E0314), a nota de teste sai sem ele.</span></label>\n        <label><b>C\xF3digo NBS</b><input id="e-cNBS" class="num" placeholder="opcional"></label>\n        <label><b>Al\xEDquota ISS (%)</b><input id="e-aliqIss" class="num"><span class="hint">Do anexo do Simples. Obrigat\xF3ria se o ISS for retido.</span></label>\n        <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num" placeholder="opcional"></label>\n        <label><b>E-mail da empresa</b><input id="e-email" type="email"><span class="hint">Sai no quadro do prestador da NFS-e, junto com o telefone. Vazio: sai em branco.</span></label>\n        <label><b>CST do IBS/CBS</b><input id="e-cstIbsCbs" class="num" placeholder="opcional, ex.: 200"><span class="hint">Reforma tribut\xE1ria. Vazio: a nota sai sem o grupo IBS/CBS.</span></label>\n        <label><b>cClassTrib</b><input id="e-cClassTrib" class="num" placeholder="opcional, ex.: 200052"></label>\n        <label><b>Indicador de opera\xE7\xE3o</b><input id="e-cIndOp" class="num" placeholder="opcional, ex.: 100301"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Impostos padr\xE3o da NF-e (confirme com o contador)</legend>\n      <div class="grid">\n        <label><b>Natureza da opera\xE7\xE3o</b><input id="e-natOp"></label>\n        <label><b>CFOP dentro do PA</b><input id="e-cfop" class="num"><span class="hint">Fora do PA troca o 5 por 6</span></label>\n        <label><b>CSOSN (Simples)</b><select id="e-csosn"><option>102</option><option>103</option><option>300</option><option>400</option></select></label>\n        <label><b>CST ICMS (regime normal)</b><select id="e-cstIcms"><option>00</option><option>40</option><option>41</option><option>50</option></select></label>\n        <label><b>Al\xEDquota ICMS (%)</b><input id="e-aliqIcms" class="num"></label>\n        <label><b>CST PIS</b><input id="e-cstPis" class="num"></label>\n        <label><b>Al\xEDquota PIS (%)</b><input id="e-aliqPis" class="num"></label>\n        <label><b>CST COFINS</b><input id="e-cstCofins" class="num"></label>\n        <label><b>Al\xEDquota COFINS (%)</b><input id="e-aliqCofins" class="num"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Numera\xE7\xE3o da NF-e</legend>\n      <p class="hint">Autom\xE1tica, em produ\xE7\xE3o e em homologa\xE7\xE3o: o EmiteJ\xE1 usa o pr\xF3ximo n\xFAmero livre e, se a SEFAZ avisar que ele j\xE1 foi usado (por outro sistema, por exemplo), pula para o seguinte e reenvia sozinho. N\xE3o precisa mexer aqui; o pr\xF3ximo n\xFAmero \xE9 s\xF3 um ajuste manual, se quiser come\xE7ar de outro ponto.</p>\n      <div class="grid">\n        <label><b>S\xE9rie (produ\xE7\xE3o)</b><input id="x-s1" class="num"></label>\n        <label><b>Pr\xF3ximo n\xFAmero (produ\xE7\xE3o)</b><input id="x-p1" class="num"></label>\n        <label><b>S\xE9rie (homologa\xE7\xE3o)</b><input id="x-s2" class="num"></label>\n        <label><b>Pr\xF3ximo n\xFAmero (homologa\xE7\xE3o)</b><input id="x-p2" class="num"></label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Numera\xE7\xE3o da NFS-e (DPS)</legend>\n      <p class="hint">Autom\xE1tica, em produ\xE7\xE3o e em teste: o EmiteJ\xE1 usa o pr\xF3ximo n\xFAmero de DPS livre e, se o Emissor Nacional avisar que ele j\xE1 existe (nota feita no portal, por exemplo), pula para o seguinte e reenvia sozinho. N\xE3o precisa mexer aqui; o pr\xF3ximo n\xFAmero \xE9 s\xF3 um ajuste manual.</p>\n      <div class="grid">\n        <label><b>S\xE9rie (produ\xE7\xE3o)</b><input id="y-s1" class="num"></label>\n        <label><b>Pr\xF3ximo n\xBA de DPS (produ\xE7\xE3o)</b><input id="y-p1" class="num"></label>\n        <label><b>S\xE9rie (teste)</b><input id="y-s2" class="num"></label>\n        <label><b>Pr\xF3ximo n\xBA de DPS (teste)</b><input id="y-p2" class="num"></label>\n      </div>\n      <div id="y-troca" class="result wait" hidden></div>\n    </fieldset>\n    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-todoMes"> Esta empresa emite todo m\xEAs (o Painel avisa se a compet\xEAncia ficar sem nota)</label>\n    <span class="hint" id="e-conferido"></span>\n    <div class="row"><button type="button" class="btn primary" id="e-save">Salvar configura\xE7\xE3o</button><span id="e-msg" class="hint"></span></div>\n    <fieldset>\n      <legend>Excluir empresa</legend>\n      <span class="hint">Tira esta empresa da lista. As notas e o certificado n\xE3o s\xE3o apagados: v\xE3o para a pasta dados\\excluidas, porque a lei pede guardar os XMLs por 5 anos.</span>\n      <div class="row"><button type="button" class="btn danger" id="x-excluir">Excluir esta empresa</button></div>\n      <div id="x-confirma"></div>\n    </fieldset>\n    <fieldset>\n      <legend>Backup (todas as empresas)</legend>\n      <span class="hint">Copia a pasta de dados para outro lugar (outro disco, pendrive ou pasta sincronizada com a nuvem). S\xF3 copia o que \xE9 novo, nunca apaga nada no destino e confere cada XML copiado pelo SHA-256.</span>\n      <div class="grid">\n        <label><b>Pasta de destino</b><input id="b-dest" placeholder="ex.: D:\\Backups ou \\\\servidor2\\backup"></label>\n        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b-auto" checked> Fazer sozinho uma vez por dia, ao abrir o EmiteJ\xE1</label>\n      </div>\n      <div class="row"><button type="button" class="btn" id="b-salvar">Salvar destino</button><button type="button" class="btn primary" id="b-fazer">Fazer backup agora</button></div>\n      <div id="b-msg" class="hint"></div>\n    </fieldset>\n    <fieldset>\n      <legend>Usu\xE1rios</legend>\n      <span class="hint" id="u-atual"></span>\n      <span class="hint">Sem ningu\xE9m na lista, todos podem tudo. Com a lista preenchida, quem n\xE3o estiver nela s\xF3 consulta. Perfis: administrador (cadastros, certificados novos, usu\xE1rios), emissor (emitir, cancelar, consultar), consulta (ver e baixar). Para proteger de verdade, limite tamb\xE9m quem acessa a pasta do EmiteJ\xE1 no servidor pelas permiss\xF5es do Windows.</span>\n      <div class="tablewrap"><table><thead><tr><th>Login do Windows</th><th>Nome</th><th>Perfil</th><th>Ativo</th><th></th></tr></thead><tbody id="u-lista"></tbody></table></div>\n      <div class="row"><button type="button" class="btn" id="u-add">+ Usu\xE1rio</button><button type="button" class="btn primary" id="u-salvar">Salvar usu\xE1rios</button><span id="u-msg" class="hint"></span></div>\n    </fieldset>\n    <fieldset>\n      <legend>Registros</legend>\n      <div class="row"><input id="g-mes" type="month"><button type="button" class="btn small" id="g-op">Opera\xE7\xF5es</button><button type="button" class="btn small" id="g-err">Erros de comunica\xE7\xE3o</button></div>\n      <div class="tablewrap"><table><thead><tr><th>Quando</th><th>Quem</th><th>O qu\xEA</th><th>Resultado</th></tr></thead><tbody id="g-lista"></tbody></table></div>\n    </fieldset>\n  </section>\n  </div></div>\n  <footer class="rodape">EmiteJ\xE1 \xB7 Blois &amp; Oliveira Assessoria Cont\xE1bil</footer>\n</div>\n\n<script>\n(function(){\n  const TOKEN = new URLSearchParams(location.search).get("t") || "";\n  const $ = (id) => document.getElementById(id);\n  let tpAmb = 2, estado = null, lote = [], loteRodando = false;\n  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp","regIbsCbs","regIbsCbsDesde","pDasIbsCbs"];\n\n  // ---------- util ----------\n  const dig = (s) => String(s||"").replace(/\\D/g,"");\n  const udoc = (s) => String(s||"").toUpperCase().replace(/[^0-9A-Z]/g,""); // CPF/CNPJ, inclusive o CNPJ alfanum\xE9rico\n  const money = (s) => { s = String(s||"").trim(); if(!s) return NaN; if(s.includes(",")) s = s.replace(/\\./g,"").replace(",","."); return Math.round(parseFloat(s)*10000)/10000; };\n  const brl = (n) => isFinite(n) ? Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "R$ \u2014";\n  function el(tag, attrs, ...kids){ const e = document.createElement(tag); for(const [k,v] of Object.entries(attrs||{})){ if(k==="class") e.className=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v);} for(const k of kids){ if(k==null) continue; e.append(k.nodeType? k : document.createTextNode(String(k))); } return e; }\n  async function api(path, body){\n    const r = await fetch(path, { method: body===undefined ? "GET" : "POST", headers: { "Content-Type":"application/json", "X-EmiteJa-Token": TOKEN }, body: body===undefined ? undefined : JSON.stringify(body) });\n    let j = {}; try { j = await r.json(); } catch {}\n    if(!r.ok) throw new Error(j.erro || (r.status===403 ? "Sess\xE3o expirada. Feche esta aba e abra o EmiteJ\xE1 pelo atalho." : "Erro "+r.status));\n    return j;\n  }\n  const link = (p) => p + "?t=" + encodeURIComponent(TOKEN);\n\n  // ---------- ambiente ----------\n  function setAmb(t){\n    tpAmb = t;\n    $("env-h").setAttribute("aria-pressed", t===2); $("env-p").setAttribute("aria-pressed", t===1);\n    $("prodline").hidden = t!==1;\n    $("n-go").className = "btn primary" + (t===1 ? " prod" : "");\n    $("s-go").className = "btn primary" + (t===1 ? " prod" : "");\n    $("n-confirm").replaceChildren(); $("s-confirm").replaceChildren();\n    if(estado) agendarPreviaRtc();\n    if(lote.length) renderLote();\n  }\n  $("env-h").onclick = () => setAmb(2);\n  $("env-p").onclick = () => setAmb(1);\n\n  // ---------- abas ----------\n  document.querySelectorAll("nav.menu button").forEach(b => b.onclick = () => {\n    document.querySelectorAll("nav.menu button").forEach(x => x.setAttribute("aria-selected", x===b));\n    document.querySelectorAll("section.panel").forEach(p => p.hidden = p.id !== b.dataset.p);\n    if(b.dataset.p==="p-hist") renderHist();\n    if(b.dataset.p==="p-painel") renderPainel();\n    if(b.dataset.p==="p-cli") renderClientes();\n    if(b.dataset.p==="p-rel") renderRel();\n    if(b.dataset.p==="p-lei") renderLei();\n    if(b.dataset.p==="p-preco") abrirPreco();\n    if(b.dataset.p==="p-cfg") renderAjustes();\n  });\n\n  // ---------- estado ----------\n  function aviso(cls, t, s){ const b=$("aviso"); b.className="banner "+cls; b.replaceChildren(el("strong",{},t), s?el("span",{},s):null); }\n  function fmtCnpj(c){ c = udoc(c); return c.length===14 ? c.replace(/^(\\w{2})(\\w{3})(\\w{3})(\\w{4})(\\d{2})$/, "$1.$2.$3/$4-$5") : c; }\n  function nomeEmpresa(){ const e = (estado && estado.empresa) || {}; return (e.fantasia || e.razao || "\u2014") + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : ""); }\n  function limparTelas(){\n    ["n-confirm","n-result","s-confirm","s-result","h-cancel","h-ibscbs","x-confirma","l-lista","l-rodape","l-msg"].forEach(i => $(i).replaceChildren()); lote = [];\n    resumoRtc = ""; // a pr\xE9via \xE9 refeita com a empresa nova; as se\xE7\xF5es abertas/fechadas s\xE3o prefer\xEAncia do computador e n\xE3o mudam\n    $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";\n  }\n  async function trocarEmpresa(rota, body){\n    $("emp-sel").disabled = true; $("emp-nova").disabled = true;\n    try { await api(rota, body); limparTelas(); await carregar();\n      if($("emp-sel").value && rota.endsWith("nova")) { document.querySelector(\'nav.menu button[data-p="p-cfg"]\').click(); $("emp-hint").textContent = "Empresa nova criada. Envie o certificado dela e preencha os dados aqui embaixo."; }\n      else $("emp-hint").textContent = "Cada empresa tem o pr\xF3prio certificado, numera\xE7\xE3o e notas.";\n      if(!$("p-hist").hidden) renderHist();\n    } catch(e){ $("emp-hint").textContent = e.message; $("emp-sel").value = estado.ativa; }\n    finally { $("emp-sel").disabled = false; $("emp-nova").disabled = false; }\n  }\n  $("emp-sel").onchange = () => trocarEmpresa("/api/empresas/usar", { id: $("emp-sel").value });\n  $("emp-nova").onclick = () => trocarEmpresa("/api/empresas/nova", {});\n  async function carregar(){\n    try { estado = await api("/api/estado"); } catch(e){ aviso("bad","N\xE3o consegui falar com o EmiteJ\xE1.", e.message); return; }\n    if(estado.simulado && !$("faixa-simulado")) document.body.prepend(el("div",{id:"faixa-simulado",style:"background:#b00020;color:#fff;padding:8px 16px;font-weight:700;text-align:center"}, "MODO DE TESTE: Emissor Nacional SIMULADO (" + estado.simulado + "). Nenhuma nota vai ao governo."));\n    montarEscolhaLote();\n    const emp = estado.empresa || {};\n    const sel = $("emp-sel");\n    sel.replaceChildren(...estado.empresas.map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : "") + (e.aberto ? "" : e.nfseProcurador ? " (NFS-e por procura\xE7\xE3o)" : " (certificado fechado)"))));\n    sel.value = estado.ativa;\n    CAMPOS.forEach(k => { if($("e-"+k)) $("e-"+k).value = emp[k]!=null ? emp[k] : ""; });\n    cadCarregado = {}; CAD.forEach(k => cadCarregado[k] = $("e-"+k).value); origensTela = {};\n    mostrarCadastro(estado.cadastro || {}); $("e-cnpj-dif").hidden = true;\n    $("e-todoMes").checked = emp.emiteTodoMes === true;\n    if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";\n    rtcVer();\n    $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";\n    carregarTomadores();\n    const ativo = document.querySelector(\'nav.menu button[aria-selected="true"]\')?.dataset.p;\n    if(ativo==="p-painel") renderPainel(); else if(ativo==="p-cli") renderClientes(); else if(ativo==="p-rel") renderRel();\n    $("e-im-hint").textContent = emp.imNaDps === false ? "N\xE3o vai na NFS-e: o Emissor Nacional recusou a IM (E0120). Mude o n\xFAmero aqui para tentar de novo com ela." : "Se o Emissor Nacional recusar a IM (erro E0120), o EmiteJ\xE1 passa a emitir sem ela.";\n    $("x-s1").value = estado.nfe.serie[1]; $("x-p1").value = estado.nfe.proximo[1];\n    $("x-s2").value = estado.nfe.serie[2]; $("x-p2").value = estado.nfe.proximo[2];\n    $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];\n    $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];\n    mostrarTrocaVersao();\n    if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); agendarPreviaRtc(); mostrarPrev("n");\n    { // Dados do prestador que saem na NFS-e e ficam em branco se a Configura\xE7\xE3o n\xE3o tiver (o EmiteJ\xE1 n\xE3o inventa).\n      const f = [!emp.fone && "telefone", !emp.email && "e-mail", !emp.cTribMun && "c\xF3digo de tributa\xE7\xE3o municipal"].filter(Boolean);\n      const nSug = (estado.cadastro?.sugestoes || []).length;\n      $("s-cad-hint").textContent = (f.length ? "Configura\xE7\xE3o sem " + f.join(", ") + ": " + (f.length > 1 ? "esses campos saem" : "esse campo sai") + " em branco na NFS-e." + (!emp.cTribMun ? " Sem o c\xF3digo municipal, a nota mostra a descri\xE7\xE3o nacional do servi\xE7o em vez da usada pela prefeitura." : "") : "")\n        + (nSug ? (f.length ? " " : "") + `H\xE1 ${nSug} ${nSug>1?"dados":"dado"} do Cadastro Nacional para conferir em Configura\xE7\xE3o.` : ""); }\n    $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Fa\xE7a backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";\n    const c = estado.certificado;\n    $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;\n    $("c-esquecer").hidden = !c.lembrada;\n    if(c.abrindoSalvas){ aviso("info","Abrindo os certificados com senha salva\u2026"); $("c-status").textContent = "Abrindo\u2026"; setTimeout(carregar, 800); return; }\n    $("c-status").textContent = (c.lembrada ? "Senha lembrada neste computador. " : "") + (c.aberto ? `Certificado aberto: ${c.titular} \xB7 ${c.problema ? "VENCIDO OU FORA DA VALIDADE: " + c.problema : "v\xE1lido at\xE9 " + new Date(c.validade).toLocaleDateString("pt-BR")}` : c.arquivo ? "Certificado salvo. Digite a senha para abrir." : "Nenhum certificado ainda.");\n    const pr = estado.procurador, porProc = estado.nfse.certificado === "procurador";\n    $("pr-modo").value = porProc ? "procurador" : "proprio";\n    $("pr-lembrar-box").hidden = !c.podeLembrar; $("pr-lembrar").checked = !!pr.lembrada; $("pr-esquecer").hidden = !pr.lembrada;\n    $("pr-status").textContent = (pr.lembrada ? "Senha lembrada neste computador. " : "") + (pr.aberto ? `Certificado do escrit\xF3rio aberto: ${pr.titular} \xB7 ${pr.problema ? "VENCIDO OU FORA DA VALIDADE: " + pr.problema : "v\xE1lido at\xE9 " + new Date(pr.validade).toLocaleDateString("pt-BR")}` : pr.arquivo ? "Certificado do escrit\xF3rio salvo. Digite a senha para abrir." : "Nenhum certificado do escrit\xF3rio ainda.");\n    if(!udoc(emp.cnpj)) aviso("warn","Comece pela Configura\xE7\xE3o.", porProc ? "Preencha os dados da empresa uma vez." : "Envie o certificado A1 e preencha os dados da empresa uma vez.");\n    else if(porProc && !pr.aberto) aviso("warn","Abra o certificado do escrit\xF3rio para emitir a NFS-e desta empresa.","Em Configura\xE7\xE3o, no quadro NFS-e com procura\xE7\xE3o.");\n    else if(porProc && !c.aberto) aviso("info","Pronto para emitir NFS-e com procura\xE7\xE3o (certificado do escrit\xF3rio).","A NF-e de produto desta empresa ainda precisa do certificado dela.");\n    else if(!c.aberto) aviso("warn","Digite a senha do certificado para emitir.","Em Configura\xE7\xE3o, clique em Abrir certificado.");\n    else if(!porProc && c.problema) aviso("bad","Certificado fora da validade: emiss\xE3o bloqueada.", c.problema);\n    else if(porProc && pr.problema) aviso("bad","Certificado do escrit\xF3rio fora da validade: emiss\xE3o de NFS-e bloqueada.", pr.problema);\n    else if(estado.pendentes.length) aviso("warn","H\xE1 nota com situa\xE7\xE3o incerta.","Abra Notas emitidas e clique em Consultar.");\n    else { const dias = Math.round((new Date(c.validade) - Date.now())/864e5); aviso(dias < 30 ? "warn" : "info", "Pronto para emitir.", dias < 30 ? `O certificado vence em ${dias} dias. Renove antes.` : "Comece em Homologa\xE7\xE3o para testar."); }\n  }\n\n  // Troca de vers\xE3o/leiaute que o Emissor Nacional de produ\xE7\xE3o aceitou numa nota: s\xF3 vale depois de confirmada aqui.\n  function mostrarTrocaVersao(){\n    const box = $("y-troca"), t = estado.nfse.trocaSugerida && estado.nfse.trocaSugerida[1];\n    box.hidden = !t; if(!t) { box.replaceChildren(); return; }\n    const ok = el("input",{type:"checkbox",id:"y-troca-ok"});\n    const decidir = async (acao) => { try { estado = await api("/api/nfse/versao", { acao, confirmar: ok.checked }); mostrarTrocaVersao(); } catch(e){ box.append(el("div",{class:"hint"}, e.message)); } };\n    box.replaceChildren(\n      el("strong",{}, "Produ\xE7\xE3o: troca de vers\xE3o sugerida (a configura\xE7\xE3o n\xE3o foi mudada)."),\n      el("div",{}, `Na DPS n\xBA ${t.numero || "?"} (${new Date(t.em).toLocaleString("pt-BR")}) o Emissor Nacional recusou vers\xE3o ${t.de.versao} / leiaute ${t.de.leiaute} e aceitou vers\xE3o ${t.versao} / leiaute ${t.leiaute}.`),\n      el("label",{style:"display:flex;gap:8px;align-items:center"}, ok, "Confirmo que a produ\xE7\xE3o deve passar a usar a vers\xE3o e o leiaute aceitos."),\n      el("div",{class:"row"}, el("button",{type:"button",class:"btn primary","data-troca":"aceitar",onclick:()=>decidir("aceitar")},"Confirmar troca"), el("button",{type:"button",class:"btn","data-troca":"recusar",onclick:()=>decidir("recusar")},"Manter a atual")));\n  }\n\n  // ---------- configura\xE7\xE3o ----------\n  $("c-abrir").onclick = async () => {\n    $("c-msg").textContent = "Abrindo\u2026";\n    try {\n      const body = { senha: $("c-senha").value, lembrar: $("c-lembrar").checked };\n      const f = $("c-file").files[0];\n      if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }\n      const r = await api("/api/certificado", body); $("c-senha").value=""; $("c-file").value="";\n      $("c-msg").textContent = r.certificado?.problema || r.avisoSenha || (body.lembrar ? "Certificado aberto. A senha fica lembrada neste computador." : "Certificado aberto."); carregar();\n    } catch(e){ $("c-msg").textContent = e.message; }\n  };\n  $("pr-abrir").onclick = async () => {\n    $("pr-msg").textContent = "Abrindo\u2026";\n    try {\n      const body = { senha: $("pr-senha").value, lembrar: $("pr-lembrar").checked };\n      const f = $("pr-file").files[0];\n      if(f){ const buf = new Uint8Array(await f.arrayBuffer()); let s=""; for(let i=0;i<buf.length;i++) s+=String.fromCharCode(buf[i]); body.pfxBase64 = btoa(s); }\n      const r = await api("/api/procurador", body); $("pr-senha").value=""; $("pr-file").value="";\n      $("pr-msg").textContent = r.procurador?.problema || r.avisoSenha || "Certificado do escrit\xF3rio aberto."; carregar();\n    } catch(e){ $("pr-msg").textContent = e.message; }\n  };\n  $("pr-esquecer").onclick = async () => {\n    try { await api("/api/procurador/esquecer", {}); $("pr-msg").textContent = "Senha esquecida."; carregar(); }\n    catch(e){ $("pr-msg").textContent = e.message; }\n  };\n  $("pr-modo").onchange = async () => {\n    try { await api("/api/nfse/certificado", { modo: $("pr-modo").value }); $("pr-msg").textContent = $("pr-modo").value === "procurador" ? "Esta empresa passa a emitir NFS-e com o certificado do escrit\xF3rio." : "Esta empresa volta a emitir NFS-e com o pr\xF3prio certificado."; carregar(); }\n    catch(e){ $("pr-msg").textContent = e.message; carregar(); }\n  };\n  $("c-esquecer").onclick = async () => {\n    try { await api("/api/certificado/esquecer", {}); $("c-msg").textContent = "Senha esquecida. Na pr\xF3xima vez ela ser\xE1 pedida."; carregar(); }\n    catch(e){ $("c-msg").textContent = e.message; }\n  };\n  $("x-excluir").onclick = () => {\n    const e = estado.empresas.find(x => x.id === estado.ativa) || {};\n    const nome = e.nome + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : "");\n    $("x-confirma").replaceChildren(el("div",{class:"confirm isprod"},\n      el("strong",{}, "Excluir " + nome + "?"),\n      el("span",{class:"hint"}, "Ela sai da lista. Os arquivos ficam guardados em dados\\\\excluidas."),\n      el("div",{class:"row"},\n        el("button",{type:"button",class:"btn danger",onclick: async (ev) => {\n          ev.target.disabled = true;\n          try { const r = await api("/api/empresas/excluir", { id: estado.ativa, confirmar: true }); $("x-confirma").replaceChildren(); limparTelas(); await carregar();\n            $("emp-hint").textContent = nome + " foi exclu\xEDda. Os arquivos est\xE3o em " + r.guardadaEm + "."; }\n          catch(err){ $("x-confirma").replaceChildren(el("div",{class:"result err"}, err.message)); }\n        }}, "Sim, excluir"),\n        el("button",{type:"button",class:"btn",onclick:()=>$("x-confirma").replaceChildren()}, "Cancelar"))));\n  };\n  $("c-status-sefaz").onclick = async () => {\n    $("c-msg").textContent = `Consultando a SEFAZ (${tpAmb===1?"produ\xE7\xE3o":"homologa\xE7\xE3o"})\u2026`;\n    try { const r = await api("/api/sefaz/status", { tpAmb }); $("c-msg").textContent = `SEFAZ respondeu: ${r.cStat} ${r.xMotivo}`; }\n    catch(e){ $("c-msg").textContent = e.message; }\n  };\n  // ---------- cadastro do prestador: origem e data por campo, sugest\xF5es do Cadastro Nacional ----------\n  const CAD = ["razao","fantasia","ie","im","cep","logradouro","numero","complemento","bairro","fone","email"];\n  const NOME_CAD = {razao:"Raz\xE3o social",fantasia:"Nome fantasia",ie:"Inscri\xE7\xE3o estadual",im:"Inscri\xE7\xE3o municipal",cep:"CEP",logradouro:"Logradouro",numero:"N\xFAmero",complemento:"Complemento",bairro:"Bairro",fone:"Telefone",email:"E-mail"};\n  let cadCarregado = {}, origensTela = {};\n  const dataBr = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "";\n  function textoOrigem(o){\n    if(!o) return "";\n    if(o.legado) return "Digitado (sem data registrada)";\n    if(o.origem==="cadastro_nacional") return `Cadastro Nacional, NFS-e ${o.nota?.nNFSe ? "n\xBA "+o.nota.nNFSe : ""}${o.nota?.tpAmb===2?" (teste)":""} de ${dataBr(o.em)}` + (o.aceitoEm ? `, aceito em ${dataBr(o.aceitoEm)}` : "");\n    if(o.origem==="importacao") return `${o.fonte ? o.fonte[0].toUpperCase()+o.fonte.slice(1) : "Consulta p\xFAblica"} em ${dataBr(o.em)}`;\n    return `Digitado${o.por ? " por "+o.por.split(" em ")[0] : ""}${o.em ? " em "+dataBr(o.em) : ""}`;\n  }\n  function linhaOrigem(k, txt){\n    const lab = $("e-"+k).closest("label"); let s = lab.querySelector(".origem");\n    if(!s){ s = el("span",{class:"origem"}); lab.appendChild(s); }\n    s.textContent = txt ? "Origem: " + txt : "";\n  }\n  function mostrarCadastro(cad){\n    CAD.forEach(k => linhaOrigem(k, textoOrigem(cad.origens?.[k])));\n    const box = $("e-sugestoes"), l = cad.sugestoes || [];\n    box.hidden = !l.length; box.className = "sugestoes";\n    box.replaceChildren(el("b",{}, "Dados do Cadastro Nacional para conferir"),\n      el("span",{class:"hint"}, "Vieram de NFS-e autorizadas desta empresa. Nada foi trocado: escolha campo a campo."),\n      ...l.map(s => { const msg = el("span",{class:"hint"});\n        const enviar = async (acao) => { try { estado = await api("/api/empresa/sugestao", { acao, campo:s.campo, valor:s.valor, empresa: estado.ativa }); carregar(); } catch(e){ msg.textContent = e.message; } };\n        return el("div",{class:"linha","data-sugestao":s.campo},\n          el("span",{}, `${s.nome}: `, el("b",{}, s.valor), s.tipo==="vazio" ? " (hoje vazio)" : ` (hoje: ${s.atual})`),\n          el("span",{class:"hint"}, `NFS-e ${s.nota?.nNFSe ? "n\xBA "+s.nota.nNFSe : ""}${s.nota?.tpAmb===2?" do ambiente de teste":""} de ${dataBr(s.em)}`),\n          el("button",{type:"button",class:"btn","data-acao":"aceitar",onclick:()=>enviar("aceitar")}, "Usar este"),\n          el("button",{type:"button",class:"btn","data-acao":"recusar",onclick:()=>enviar("recusar")}, "Manter o atual"), msg); }));\n  }\n  CAD.forEach(k => $("e-"+k).addEventListener("input", () => { delete origensTela[k]; }));\n  // Consulta p\xFAblica (CNPJ ou CEP): s\xF3 preenche campo VAZIO. O que j\xE1 est\xE1 preenchido e difere aparece numa caixa para\n  // escolher campo a campo ("Usar este"); nada \xE9 trocado sozinho. origens (opcional) anota o que veio da consulta.\n  function aplicarConsulta({ vindo, input, nomes, fonte, origens, caixa, titulo }){\n    const comparar = (k, v) => ["cep","fone","ie","cMun"].includes(k) ? dig(v) : String(v||"").trim().toUpperCase().replace(/\\s+/g," ");\n    const difs = [];\n    for(const [k, v] of Object.entries(vindo)){\n      if(v==null || v==="") continue; const e = input(k); if(!e) continue;\n      if(!e.value.trim()){ e.value = v; if(origens) origens[k] = { origem:"importacao", fonte }; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }\n      else if(comparar(k, e.value) !== comparar(k, v)) difs.push([k, v]);\n    }\n    const box = $(caixa);\n    const antigas = [...box.querySelectorAll(".linha")].filter(l => !difs.some(([k]) => l.dataset.campo === k));\n    box.hidden = !difs.length && !antigas.length; box.className = "sugestoes";\n    box.replaceChildren(el("b",{}, titulo || "A consulta p\xFAblica trouxe valores diferentes dos preenchidos"),\n      el("span",{class:"hint"}, "Os campos preenchidos n\xE3o foram trocados. Use s\xF3 o que estiver certo."), ...antigas,\n      ...difs.map(([k, v]) => el("div",{class:"linha","data-campo":k}, el("span",{}, `${nomes[k]}: `, el("b",{}, v), ` (hoje: ${input(k).value})`),\n        el("button",{type:"button",class:"btn","data-acao":"usar",onclick:(ev)=>{ input(k).value = v; if(origens) origens[k] = { origem:"importacao", fonte }; ev.target.closest(".linha").remove(); if(!box.querySelector(".linha")) box.hidden = true; }}, "Usar este"))));\n  }\n  async function cnpjEmpresa(){\n    const c = udoc($("e-cnpj").value); if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;\n    $("e-cnpj").classList.add("buscando");\n    try {\n      const r = await api("/api/cnpj/"+c);\n      aplicarConsulta({ vindo: { razao:r.razao, fantasia:r.fantasia, ie:r.ie, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, fone:r.fone, email:r.email },\n        input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta p\xFAblica do CNPJ", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta p\xFAblica do CNPJ trouxe valores diferentes dos preenchidos" });\n      if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo("e-cnpj", "Situa\xE7\xE3o na Receita: "+r.situacao); else alertaCampo("e-cnpj", "");\n    } catch(e){ alertaCampo("e-cnpj", e.message); }\n    finally { $("e-cnpj").classList.remove("buscando"); }\n  }\n  $("e-save").onclick = async () => {\n    const empresa = {};\n    CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());\n    empresa.emiteTodoMes = $("e-todoMes").checked;\n    empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);\n    try {\n      await api("/api/empresa", { empresa, carregado: cadCarregado, origensTela, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },\n        nfse: { serie: {1: $("y-s1").value, 2: $("y-s2").value}, proximo: {1: $("y-p1").value, 2: $("y-p2").value} } });\n      $("e-msg").textContent = "Salvo."; carregar();\n    } catch(e){ $("e-msg").textContent = e.message; }\n  };\n  // CEP da empresa: consulta sempre que o CEP mudar; preenche s\xF3 o vazio e mostra o que difere (antes, com logradouro preenchido, nem conferia).\n  $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || dig($("e-cep").value)===dig(cadCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("e-cep").value));\n    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro }, input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta do CEP", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos" }); } catch {} };\n\n  // ---------- CEP do cliente ----------\n  $("n-cep").onblur = async () => {\n    if(dig($("n-cep").value).length!==8) return;\n    try { const r = await api("/api/cep/"+dig($("n-cep").value));\n      if(r.logradouro) $("n-log").value=r.logradouro; if(r.bairro) $("n-bairro").value=r.bairro;\n      $("n-mun").value=r.municipio||""; $("n-uf").value=r.uf||""; $("n-cmun").value=r.cMun||""; }\n    catch(e){ $("n-cmun").placeholder = e.message; }\n  };\n\n  // ---------- itens ----------\n  function addItem(){\n    const box = el("div",{class:"item"});\n    const inp = (key, label, cls, extra) => { const i = el("input", Object.assign({class:cls||"", "data-f":key}, extra||{})); i.oninput = calcTotal; return el("label",{}, el("b",{},label), i); };\n    box.append(el("div",{class:"grid"},\n      Object.assign(inp("descricao","Descri\xE7\xE3o"), {className:"wide"}),\n      inp("codigo","C\xF3digo","num"), inp("ncm","NCM","num",{inputmode:"numeric",placeholder:"8 d\xEDgitos"}),\n      inp("unidade","Unidade","",{value:"UN"}), inp("qtd","Quantidade","num",{inputmode:"decimal",value:"1"}),\n      inp("vu","Valor unit\xE1rio (R$)","num",{inputmode:"decimal",placeholder:"0,00"})),\n      el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ box.remove(); calcTotal(); }},"Remover produto")));\n    $("n-items").append(box); calcTotal();\n  }\n  function itens(){ return [...$("n-items").children].map(b => { const o={}; b.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f]=i.value.trim()); return o; }); }\n  function calcTotal(){ let t=0; for(const i of itens()){ const q=money(i.qtd), v=money(i.vu); if(isFinite(q)&&isFinite(v)) t+=Math.round(q*v*100)/100; } $("n-total").textContent = brl(t); mostrarPrev("n", t); return t; }\n  $("n-add").onclick = addItem;\n\n  // ---------- reforma tribut\xE1ria: al\xEDquotas por ano e regime do Simples ----------\n  // Al\xEDquotas cheias (antes de redu\xE7\xE3o). 2026: ano de teste, s\xF3 destacado (arts. 343 e 346 da LC 214).\n  // 2027: CBS = refer\xEAncia calculada pelo TCU (11,3%) menos 0,1 ponto (art. 347); o Senado fixa at\xE9 15/12/2026. IBS 0,1% (art. 344).\n  // 2028: mesma refer\xEAncia de 2027 (estimativa). 2029 a 2033: exemplo did\xE1tico da palestra do P\xEAgas, sem valor oficial.\n  // "dentro": quanto do ICMS/ISS ainda \xE9 cobrado (redu\xE7\xE3o de 10% ao ano de 2029 a 2032; extintos em 2033).\n  const ALIQ_ANO = {\n    2026: { cbs: 0.9, ibs: 0.1, dentro: 1, teste: true, fonte: "ano de teste: CBS 0,9% e IBS 0,1% s\xF3 destacados, n\xE3o pagos" },\n    2027: { cbs: 11.2, ibs: 0.1, dentro: 1, fonte: "CBS 11,2% = 11,3% calculados pelo TCU menos 0,1 ponto; o Senado fixa at\xE9 15/12/2026. IBS 0,1%" },\n    2028: { cbs: 11.2, ibs: 0.1, dentro: 1, est: true, fonte: "estimativa: mesma refer\xEAncia de 2027" },\n    2029: { cbs: 9.5, ibs: 1.75, dentro: 0.9, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 90%" },\n    2030: { cbs: 9.0, ibs: 3.5, dentro: 0.8, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 80%" },\n    2031: { cbs: 9.0, ibs: 5.25, dentro: 0.7, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 70%" },\n    2032: { cbs: 9.0, ibs: 7.0, dentro: 0.6, est: true, fonte: "exemplo did\xE1tico (P\xEAgas), sem valor oficial; ICMS/ISS a 60%" },\n    2033: { cbs: 9.0, ibs: 17.5, dentro: 0, est: true, fonte: "exemplo did\xE1tico (P\xEAgas, 26,5% no total), sem valor oficial; ICMS e ISS extintos" },\n  };\n  const aliqAno = (ano) => ALIQ_ANO[Math.min(2033, Math.max(2026, ano))];\n  // Regime do IBS/CBS da ME/EPP na compet\xEAncia (igual ao regApIBSCBSSN da DPS): 1 Simples puro, 2 h\xEDbrido, 3 regular.\n  function regimeIbs(emp, mes){\n    const crt = Number(emp.crt||1); if(crt!==1 && crt!==2) return null;\n    const desde = String(emp.regIbsCbsDesde || "").slice(0,7), r = Number(emp.regIbsCbs||1);\n    return String(mes).slice(0,7) >= desde && [2,3].includes(r) ? r : 1;\n  }\n  const NOME_REG = { 1: "Simples puro (IBS e CBS dentro do DAS)", 2: "Simples h\xEDbrido (CBS no DAS, IBS por fora)", 3: "Simples no regime regular (IBS e CBS por fora do DAS)" };\n  // Trechos da lei (PDF grifado) usados aqui: carregados uma vez do servidor.\n  let TRECHOS = {};\n  api("/api/lc214/trechos").then(t => { TRECHOS = t || {}; rtcVer(); }).catch(() => {});\n  const linkTrecho = (k, texto) => TRECHOS[k] ? el("a",{href:TRECHOS[k].url, target:"_blank", rel:"noopener", title:"Abre a lei com o trecho grifado"}, texto || TRECHOS[k].rotulo) : el("span",{}, texto || k);\n  function rtcVer(){\n    const crt = Number($("e-crt").value||1), sn = crt===1 || crt===2;\n    $("e-rtc-sn").hidden = !sn;\n    const h = $("e-rtc-hint");\n    if(crt===4) h.replaceChildren("MEI fica sempre no Simples: n\xE3o destaca IBS/CBS e, na pr\xE1tica, o cliente n\xE3o tem cr\xE9dito.");\n    else if(crt===3) h.replaceChildren("Regime normal: IBS e CBS sempre no regime regular, por fora do pre\xE7o, com cr\xE9dito integral para o cliente. ", linkTrecho("regime-regular", "LC 214/2025, art. 41"));\n    else h.replaceChildren("A escolha vale por semestre (janeiro e julho), \xE9 feita em setembro e em mar\xE7o e n\xE3o pode ser desfeita dentro do semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, \xA7\xA7 9\xBA e 10"),\n      ". No Simples puro o cliente s\xF3 aproveita como cr\xE9dito o IBS/CBS destacado, que \xE9 a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, \xA7 3\xBA"), ". Pela lei a op\xE7\xE3o vale a partir de 2027; em notas de 2026 o EmiteJ\xE1 j\xE1 aplica o regime escolhido, para teste.");\n  }\n  $("e-crt").addEventListener("change", rtcVer);\n\n  // ---------- imposto previsto ----------\n  // Redu\xE7\xF5es do IBS/CBS pelo cClassTrib (CST 200), com o artigo da LC 214/2025 que fundamenta.\n  // "trecho" \xE9 o in\xEDcio e o fim do texto que o navegador sublinha ao abrir a lei.\n  const LC214 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm";\n  const REDUCOES = {\n    "200052": { pct: 30, motivo: "Servi\xE7o de profiss\xE3o intelectual regulamentada, fiscalizada por conselho profissional (ex.: contador, advogado, administrador)", art: "art. 127", trecho: ["Art. 127.", "profiss\xF5es intelectuais"] }\n  };\n  // Com a \xE1rea da LC 214 instalada, o servidor devolve o fundamento e o link do PDF oficial com o trecho grifado.\n  const linkLei = (r) => { if(!r.url) return LC214 + "#:~:text=" + r.trecho.map(encodeURIComponent).join(",");\n    const u = new URL(r.url, location.href); if(u.origin===location.origin && !u.searchParams.has("t")) u.searchParams.set("t", TOKEN); return u.href; };\n  const fundBuscado = {};\n  function buscarFundamento(c){\n    if(!c || fundBuscado[c]) return; fundBuscado[c] = true;\n    api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) : "")).then(f => {\n      const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;\n      REDUCOES[c] = { pct, motivo: String(f.descricao || f.motivo || "").replace(/\\.+$/, "") || (REDUCOES[c] && REDUCOES[c].motivo) || "Redu\xE7\xE3o prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };\n      mostrarPrev("s"); if(!$("p-preco").hidden) calcPreco();\n    }).catch(() => {});\n  }\n  const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";\n  const pnum = (v) => money(v);\n  const r2 = (x) => Math.round(x*100)/100;\n  function previsao(tipo, valor){\n    if(!(valor>0)) return null;\n    const emp = (estado && estado.empresa) || {}; const crt = Number(emp.crt||1);\n    const L = [], notas = []; let total = 0;\n    const add = (rot, v, obs, conta) => { L.push({rot, v, obs}); if(conta !== false && isFinite(v)) total += v; };\n    const ret = tipo==="s" && Number($("s-ret").value)===2;\n    const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();\n    const ano = Number(comp.slice(0,4));\n    const reg = regimeIbs(emp, comp);\n    const parteDas = Math.min(100, Math.max(0, pnum(emp.pDasIbsCbs) || 0));\n    if(crt===4) notas.push("MEI paga o DAS-MEI fixo por m\xEAs: esta nota n\xE3o aumenta o imposto.");\n    else if(crt===1 || crt===2){\n      const p = pnum(emp.pTotTribSN);\n      if(reg) notas.push("Regime do IBS/CBS: " + NOME_REG[reg] + ".");\n      if(p>0 && reg===3 && parteDas>0) add(`Simples Nacional (DAS) sem a parte de CBS/IBS, ${fmtP(p*(1-parteDas/100))}`, r2(valor*p*(1-parteDas/100)/100), "No regime regular essa parte sai do DAS e \xE9 paga por fora.");\n      else if(p>0) add(`Simples Nacional (DAS), al\xEDquota efetiva ${fmtP(p)}`, r2(valor*p/100));\n      if(p>0 && reg===1 && parteDas>0) add(`CBS/IBS destacados dentro do DAS`, r2(valor*p*parteDas/10000), "J\xE1 est\xE3o no DAS. \xC9 o cr\xE9dito que o cliente regular pode aproveitar.", false);\n      if(reg && reg!==1 && !(parteDas>0)) notas.push("Informe em Configura\xE7\xE3o a \u201CParte do DAS que \xE9 CBS/IBS\u201D para tirar essa parte do DAS na previs\xE3o.");\n      if(!(p>0)) notas.push("Para prever o DAS, informe o \u201C% total de tributos (Simples)\u201D (al\xEDquota efetiva) em Configura\xE7\xE3o.");\n      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido: o cliente desconta do pagamento e essa parte sai do DAS." : "J\xE1 est\xE1 dentro do DAS.", p>0 ? false : true); }\n      else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"102"}).`, false);\n    } else {\n      if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido pelo cliente." : ""); }\n      else if(String(emp.cstIcms||"00")==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }\n      if(ano<=2026) for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }\n      notas.push("IRPJ e CSLL n\xE3o entram nesta previs\xE3o.");\n    }\n    let reducao = null;\n    const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);\n    buscarFundamento(cct);\n    const regular = (ano>=2027 && crt===3) || reg===2 || reg===3;\n    if(tipo==="s" && cst.length===3 && !regular){\n      const red = cst==="200" ? REDUCOES[cct] : null;\n      if(ano===2026){\n        const f = red ? 1 - red.pct/100 : 1;\n        add(`CBS ${fmtP(0.9*f)}`, r2(valor*0.009*f), "Ano de teste (2026): s\xF3 aparece na nota, n\xE3o \xE9 pago.", false);\n        add(`IBS ${fmtP(0.1*f)}`, r2(valor*0.001*f), "", false);\n        if(red) reducao = { ...red, v: r2(valor*0.01) - r2(valor*0.009*f) - r2(valor*0.001*f) };\n      } else if(red) reducao = { ...red, v: NaN };\n      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem al\xEDquota reduzida: confira o percentual com o contador.`);\n    }\n    // A partir de 2027: IBS/CBS por fora do pre\xE7o no regime regular (empresa normal ou Simples que optou), NFS-e e NF-e.\n    if(regular){\n      const red = cst==="200" ? REDUCOES[cct] : null, f = red ? 1 - red.pct/100 : 1, A = aliqAno(ano);\n      const obs = "Por fora: soma ao pre\xE7o e vira cr\xE9dito integral do cliente regular.";\n      if(reg!==2) add(`CBS ${fmtP(A.cbs*f)}`, r2(valor*A.cbs*f/100), obs);\n      add(`IBS ${fmtP(A.ibs*f)}`, r2(valor*A.ibs*f/100), reg===2 ? obs : "");\n      if(red) reducao = { ...red, v: r2(valor*((reg!==2 ? A.cbs : 0) + A.ibs)*(1-f)/100) };\n      if(cst==="200" && !red) notas.push(`O cClassTrib ${cct} tem al\xEDquota reduzida: confira o percentual com o contador.`);\n      notas.push(`Al\xEDquotas de ${ano}: ${A.fonte}.`);\n      if(ano<2027) notas.push("Teste: em 2026 a CBS/IBS n\xE3o \xE9 paga e a op\xE7\xE3o do Simples pelo regime regular s\xF3 vale de verdade a partir de 2027. Os valores simulam o regime escolhido.");\n      if(crt===3) notas.push("A partir de 2027 a CBS substitui PIS e COFINS.");\n    }\n    return { L, notas, total: r2(total), pct: total/valor*100, reducao };\n  }\n  function mostrarPrev(tipo, valor){\n    const box = $(tipo+"-prev"); if(!box) return null;\n    if(valor===undefined) valor = tipo==="s" ? money($("s-valor").value) : calcTotal();\n    const r = previsao(tipo, valor);\n    if(!r){ box.replaceChildren(el("b",{},"Imposto previsto"), el("span",{class:"hint"}, tipo==="s" ? "Digite o valor do servi\xE7o para ver o imposto previsto." : "Preencha os produtos para ver o imposto previsto.")); return null; }\n    const tb = el("table",{});\n    for(const l of r.L) tb.append(el("tr",{}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "\u2014")));\n    if(r.reducao){\n      const a = el("a",{href:linkLei(r.reducao), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho sublinhado"}, `LC 214/2025, ${r.reducao.art}`);\n      tb.append(el("tr",{class:"red"}, el("td",{}, `Redu\xE7\xE3o de ${r.reducao.pct}% no IBS/CBS`, el("div",{class:"hint"}, r.reducao.motivo + ". Fundamento: ", a)), el("td",{class:"v"}, isFinite(r.reducao.v) ? "\u2212 " + brl(r.reducao.v) : "")));\n    }\n    tb.append(el("tr",{class:"tot"}, el("td",{}, "Total aproximado de tributos (Lei 12.741/2012)"), el("td",{class:"v"}, `${brl(r.total)} (${fmtP(r.pct)})`)));\n    box.replaceChildren(el("b",{},"Imposto previsto"), tb, ...r.notas.map(n => el("span",{class:"hint"}, n)), el("span",{class:"hint"},"Estimativa para confer\xEAncia. O valor oficial \xE9 o da apura\xE7\xE3o do m\xEAs."));\n    return r;\n  }\n  ["s-valor","s-aliq","s-ret","s-comp-data"].forEach(i => { $(i).addEventListener("input", () => mostrarPrev("s")); $(i).addEventListener("change", () => mostrarPrev("s")); });\n\n  // ---------- confer\xEAncia IBS/CBS de nota autorizada (etapa 7) ----------\n  // S\xF3 mostra: refaz a pr\xE9via com o que foi enviado na DPS e p\xF5e ao lado do que o Sistema Nacional calculou.\n  // N\xE3o grava nada na nota. Diferen\xE7a no ambiente de teste aparece como do ambiente, n\xE3o como erro.\n  const ROT_CONF = { cstCombina: "CST combina com o cClassTrib", usoEmNfse: "cClassTrib de uso em NFS-e", nbsAdmite: "cClassTrib admitido para o NBS", vigenciaDefinitiva: "Al\xEDquotas definitivas na compet\xEAncia" };\n  async function conferirIbsCbsNota(r){\n    const box = $("h-ibscbs"); box.replaceChildren(el("div",{class:"result"},"Conferindo IBS/CBS\u2026"));\n    let c; try { c = await api("/api/nfse/conferir-ibscbs?chave=" + encodeURIComponent(r.chave) + "&e=" + encodeURIComponent(r.empresa)); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }\n    const fmt = (k, v) => v==null ? "\u2014" : k.startsWith("p") ? pctR(v) : brl(v);\n    const p = c.previa, cmp = c.comparacao;\n    const titulo = el("div",{}, el("b",{}, `Confer\xEAncia IBS/CBS \xB7 NFS-e ${c.numero || ""}`), el("span",{class:"hint"}, c.tpAmb===2 ? " (ambiente de teste)" : " (produ\xE7\xE3o)"));\n    const fechar = el("button",{type:"button",class:"btn small",onclick:()=>box.replaceChildren()},"Fechar");\n    let corpo;\n    if(!cmp){\n      corpo = el("span",{class:"hint"}, c.semIbsCbs ? "Esta nota n\xE3o tem IBS/CBS calculado pelo Sistema Nacional: n\xE3o h\xE1 o que comparar." : "A pr\xE9via n\xE3o calcula este caso (veja as pend\xEAncias abaixo); os valores da nota est\xE3o no DANFSe.");\n    } else {\n      const tb = el("table",{}, el("tr",{}, el("th",{},"Campo"), el("th",{},"Pr\xE9via"), el("th",{},"Na nota"), el("th",{},"")));\n      for(const f of c.campos) tb.append(el("tr",{"data-campo":f.campo, class: f.igual===false ? "dif" : ""}, el("td",{}, f.rotulo), el("td",{class:"v"}, fmt(f.campo, f.previsto)), el("td",{class:"v"}, fmt(f.campo, f.nota)),\n        el("td",{}, f.igual===null ? el("span",{class:"tag informativo"},"N\xE3o veio") : f.igual ? el("span",{class:"tag ok"},"Igual") : el("span",{class:"tag divergente"},"Diferente"))));\n      const res = cmp.ok ? "Tudo igual ao previsto." : cmp.causaProvavel==="ambiente"\n        ? "Diferente nas al\xEDquotas: o ambiente de teste tem usado par\xE2metros de 2027. N\xE3o \xE9 erro do EmiteJ\xE1 e a nota n\xE3o foi alterada."\n        : "Diferente do previsto: confira com o contador. A nota n\xE3o foi alterada.";\n      corpo = el("div",{}, tb, el("div",{class: cmp.ok ? "hint" : "hint aviso","data-resultado": cmp.ok ? "igual" : cmp.causaProvavel}, res));\n    }\n    const conf = p.conferencias ? el("ul",{}, ...Object.entries(ROT_CONF).map(([k,n]) => el("li",{}, el("span",{class:"tag " + (p.conferencias[k] ? "ok" : "incerto")}, p.conferencias[k] ? "Conferido" : "N\xE3o conferido"), n))) : null;\n    const pend = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));\n    box.replaceChildren(el("div",{class:"prev rtc conf"}, el("div",{class:"row"}, titulo, fechar),\n      el("div",{class:"hint"}, `Classifica\xE7\xE3o enviada na DPS: CST ${p.classificacao.cst || "\u2014"} \xB7 cClassTrib ${p.classificacao.cClassTrib || "\u2014"} \xB7 cIndOp ${p.classificacao.cIndOp || "\u2014"} \xB7 compet\xEAncia ${p.competencia || "\u2014"}`),\n      corpo, conf, pend.length ? el("ul",{}, ...pend) : null, el("span",{class:"hint"},"S\xF3 confer\xEAncia: nada foi gravado na nota nem no XML.")));\n    box.scrollIntoView({block:"nearest"});\n  }\n\n  // ---------- pr\xE9via IBS/CBS (etapa 6) ----------\n  // Informativa: o servidor calcula com a mesma classifica\xE7\xE3o que a DPS levaria, mas nada daqui entra na DPS.\n  // Dado ausente, incerto ou que depende do contador aparece marcado; nada \xE9 escolhido ou trocado sozinho.\n  let rtcTimer = null, rtcSeq = 0;\n  const ROT_PEND = { ausente: "Falta", incerto: "Incerto", contabil: "Contador", divergente: "Divergente", informativo: "Informa\xE7\xE3o" };\n  const ORIGEM_CL = { empresa: "da configura\xE7\xE3o da empresa", nota: "da nota copiada" };\n  const pctR = (v) => Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}) + "%";\n  function agendarPreviaRtc(){ atualizarSecoes(); clearTimeout(rtcTimer); rtcTimer = setTimeout(mostrarPreviaRtc, 350); }\n\n  // ---------- emiss\xE3o em cinco se\xE7\xF5es (etapa 7) ----------\n  // S\xF3 organiza\xE7\xE3o da tela: os campos, ids e regras s\xE3o os mesmos. O resumo de cada se\xE7\xE3o e os campos "s\xF3 para confer\xEAncia"\n  // s\xE3o lidos do formul\xE1rio e da Configura\xE7\xE3o; nada aqui muda o que vai na DPS.\n  const SECOES_KEY = "emiteja-secoes-nfse";\n  const secoes = () => [...document.querySelectorAll(\'#p-nfse details.secao\')];\n  try { const salvo = JSON.parse(localStorage.getItem(SECOES_KEY) || "null"); if(Array.isArray(salvo)) secoes().forEach((d,i) => { if(typeof salvo[i]==="boolean") d.open = salvo[i]; }); } catch {}\n  secoes().forEach(d => d.addEventListener("toggle", () => { try { localStorage.setItem(SECOES_KEY, JSON.stringify(secoes().map(x => x.open))); } catch {} }));\n  function abrirSecao(n){ const d = document.querySelector(`#p-nfse details.secao[data-secao="${n}"]`); if(d) d.open = true; }\n  let resumoRtc = "";\n  function atualizarSecoes(){\n    if(!$("s-res-1")) return;\n    const emp = (estado && estado.empresa) || {}, crt = Number(emp.crt||1);\n    const v = money($("s-valor").value), comp = $("s-comp-data").value, desc = $("s-desc").value.trim();\n    $("s-res-1").textContent = [comp ? comp.slice(5,7) + "/" + comp.slice(0,4) : "sem compet\xEAncia", v > 0 ? brl(v) : "sem valor", desc ? (desc.length > 40 ? desc.slice(0,40) + "\u2026" : desc) : "sem descri\xE7\xE3o"].join(" \xB7 ");\n    const nome = $("s-nome").value.trim(), doc = $("s-doc").value.trim();\n    $("s-res-2").textContent = [nome || doc || "tomador n\xE3o identificado", "servi\xE7o " + ($("s-ctn").value || "sem c\xF3digo")].join(" \xB7 ");\n    const ret = Number($("s-ret").value) === 2, aliq = money($("s-aliq").value);\n    $("s-res-3").textContent = (ret ? "ISS retido pelo cliente" : "ISS n\xE3o retido") + (aliq > 0 ? ` \xB7 ${fmtP(aliq)}` : "");\n    $("s-res-4").textContent = resumoRtc || "pr\xE9via informativa";\n    const ex = (copiandoDe ? copiaExtra : {}) || {};\n    const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada)` : emp[ek || k] ? `${emp[ek || k]} (da Configura\xE7\xE3o)` : "n\xE3o informado";\n    $("s-ver-ctm").textContent = origem("cTribMun"); $("s-ver-nbs").textContent = origem("cNBS");\n    // Local da presta\xE7\xE3o: s\xF3 mostra como confirmado o que vem da nota copiada ou do munic\xEDpio cadastrado na Configura\xE7\xE3o.\n    // Sem cadastro, diz "N\xE3o informado" (a DPS continua como sempre foi; nada \xE9 trocado aqui).\n    const cMunEmp = dig(emp.cMun), local = dig(ex.cLocPrestacao) || cMunEmp;\n    $("s-ver-local").textContent = !local ? "N\xE3o informado. O munic\xEDpio da empresa n\xE3o est\xE1 cadastrado na Configura\xE7\xE3o. Sem ele, a DPS segue usando o padr\xE3o antigo do programa (1501402); cadastre o munic\xEDpio para confirmar o local."\n      : local + (ex.cLocPrestacao ? " (da nota copiada)" : " (munic\xEDpio do prestador, da Configura\xE7\xE3o)");\n    $("s-res-5").textContent = "destinat\xE1rio: o tomador \xB7 local " + (local || "n\xE3o informado");\n    $("s-ver-piscofins").textContent = crt === 3 ? "Nada informado na nota (empresa fora do Simples)." : "0 - PIS/COFINS/CSLL N\xE3o Retidos (padr\xE3o para optante do Simples, aceito pelo governo).";\n    $("s-ver-ret").textContent = ret ? "ISS retido pelo cliente (valor apurado pelo Sistema Nacional); nenhuma reten\xE7\xE3o federal informada." : "Nenhuma reten\xE7\xE3o informada.";\n  }\n  $("p-nfse").addEventListener("input", atualizarSecoes); $("p-nfse").addEventListener("change", atualizarSecoes);\n  $("s-go").addEventListener("click", () => { if(!(money($("s-valor").value) > 0) || !$("s-desc").value.trim() || !$("s-comp-data").value) abrirSecao(1); });\n  async function mostrarPreviaRtc(){\n    const box = $("s-rtc"); if(!box || !estado || !estado.ativa) return;\n    const seq = ++rtcSeq; let p;\n    try { p = await api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: dadosNfse() }); } catch(e){ box.replaceChildren(el("b",{},"Pr\xE9via IBS/CBS"), el("span",{class:"hint"}, e.message)); return; }\n    if(seq !== rtcSeq) return;\n    const c = p.classificacao, SIT = { completa: "Completa", incompleta: "Com pend\xEAncias", "sem-calculo": "Sem c\xE1lculo" };\n    resumoRtc = (SIT[p.situacao] || p.situacao) + (p.valores ? " \xB7 " + brl(p.valores.total) + " previsto" : ""); atualizarSecoes();\n    const cab = el("div",{}, el("b",{},"Pr\xE9via IBS/CBS "), el("span",{class:"hint"},"(informativa, n\xE3o vai na DPS) \xB7 "), el("span",{class:"sit","data-situacao":p.situacao}, SIT[p.situacao] || p.situacao));\n    const linhaCl = c.cst || c.cClassTrib\n      ? el("div",{class:"hint"}, `Classifica\xE7\xE3o ${ORIGEM_CL[c.origem] || ""}: CST ${c.cst || "\u2014"}${c.cstDescricao ? " (" + c.cstDescricao + ")" : ""} \xB7 cClassTrib ${c.cClassTrib || "\u2014"}${c.descricao ? " (" + c.descricao + ")" : ""} \xB7 cIndOp ${c.cIndOp || "n\xE3o informado"}`,\n          c.url ? el("span",{}, " \xB7 ", el("a",{href:linkLei({url:c.url}), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, c.artigo)) : c.artigo ? " \xB7 " + c.artigo : "")\n      : null;\n    const tb = el("table",{});\n    if(p.valores){\n      const A = p.aliquotas;\n      tb.append(el("tr",{}, el("td",{}, "Base de c\xE1lculo", el("div",{class:"hint"}, p.base.exclusoes.length ? "Valor menos " + p.base.exclusoes.map(x=>x.nome.toLowerCase()).join(", ") : "Valor do servi\xE7o (" + p.base.fonte + ")")), el("td",{class:"v"}, brl(p.base.bc))));\n      for(const [k,n] of [["ibsUf","IBS estadual"],["ibsMun","IBS municipal"],["cbs","CBS"]])\n        tb.append(el("tr",{"data-rtc":k}, el("td",{}, `${n} ${pctR(A[k].cheia)}` + (A[k].reducao ? ` \u2212 ${A[k].reducao}% = ${pctR(A[k].efetiva)}` : "")), el("td",{class:"v"}, brl(p.valores[k]))));\n      tb.append(el("tr",{class:"tot"}, el("td",{}, "Total IBS/CBS previsto", el("div",{class:"hint"}, A.fonte)), el("td",{class:"v"}, brl(p.valores.total))));\n    }\n    const itens = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo,"data-campo":x.campo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));\n    box.replaceChildren(cab, linhaCl, p.valores ? tb : el("span",{class:"hint"}, "Sem valores: faltam dados ou o tratamento n\xE3o \xE9 calculado pela pr\xE9via (veja abaixo)."), itens.length ? el("ul",{}, ...itens) : null, el("span",{class:"hint"}, p.aviso));\n  }\n  ["s-valor","s-comp-data","s-ctn"].forEach(i => { $(i).addEventListener("input", agendarPreviaRtc); $(i).addEventListener("change", agendarPreviaRtc); });\n\n  // ---------- calculadora de pre\xE7o (reforma tribut\xE1ria) ----------\n  // Parte do pre\xE7o sem impostos sobre consumo (P). Regular: IS sobre P; IBS/CBS por fora sobre P+IS (ICMS, ISS e PIS/COFINS\n  // ficam fora da base at\xE9 2032, art. 12, \xA7 2\xBA); ICMS/ISS por dentro, com ou sem a CBS/IBS na base (tema em discuss\xE3o).\n  // Simples puro: DAS por dentro e IBS/CBS s\xF3 destacados (parte do DAS). MEI: sem destaque.\n  let precoIniciado = false;\n  function abrirPreco(){\n    const emp = (estado && estado.empresa) || {};\n    if(!precoIniciado){\n      precoIniciado = true;\n      $("pc-ano").replaceChildren(...Object.keys(ALIQ_ANO).map(a => el("option",{value:a}, a + (ALIQ_ANO[a].teste ? " (teste)" : ALIQ_ANO[a].est ? " (estimativa)" : ""))));\n      $("pc-ano").value = "2027";\n      ["pc-base","pc-cbs","pc-ibs","pc-dentro","pc-is","pc-pc","pc-das","pc-dasp"].forEach(i => $(i).addEventListener("input", calcPreco));\n      $("pc-incl").addEventListener("change", calcPreco);\n      $("pc-cct").addEventListener("change", () => { buscarFundamento(dig($("pc-cct").value)); calcPreco(); });\n      $("pc-ano").addEventListener("change", () => { aliqDoAno(); calcPreco(); });\n      $("pc-tipo").addEventListener("change", () => { dentroPadrao(); calcPreco(); });\n      $("pc-reg").addEventListener("change", calcPreco);\n      api("/api/lc214/pesquisa?q=").then(r => $("pc-cct-lista").replaceChildren(...r.itens.filter(f => f.temReducao).map(f => el("option",{value:f.cClassTrib}, `${f.reducao}: ${f.descricao}`.slice(0,120))))).catch(() => {});\n    }\n    // Sempre recome\xE7a com os dados da empresa selecionada no topo.\n    const crt = Number(emp.crt||1), r = regimeIbs(emp, $("pc-ano").value + "-01");\n    $("pc-reg").value = crt===4 ? "mei" : crt===3 ? "normal" : "sn" + (r || Number(emp.regIbsCbs||1));\n    $("pc-cct").value = emp.cClassTrib || "";\n    $("pc-das").value = emp.pTotTribSN || ""; $("pc-dasp").value = emp.pDasIbsCbs || "";\n    $("pc-pc").value = String((pnum(emp.aliqPis)||0) + (pnum(emp.aliqCofins)||0) || 9.25).replace(".",",");\n    $("pc-tipo").value = emp.cTribNac || emp.aliqIss ? "s" : "c";\n    buscarFundamento(dig(emp.cClassTrib));\n    aliqDoAno(); dentroPadrao(); calcPreco();\n  }\n  const fmtV = (n) => String(Math.round(n*100)/100).replace(".",",");\n  function aliqDoAno(){ const A = aliqAno(Number($("pc-ano").value)); $("pc-cbs").value = fmtV(A.cbs); $("pc-ibs").value = fmtV(A.ibs);\n    $("pc-aliq-hint").textContent = `Al\xEDquotas de ${$("pc-ano").value}: ${A.fonte}. Pode mudar os campos \xE0 vontade.` + (A.dentro < 1 ? ` O ICMS/ISS digitado \xE9 cobrado a ${A.dentro*100}% neste ano.` : ""); }\n  function dentroPadrao(){ const emp = (estado && estado.empresa) || {}, s = $("pc-tipo").value==="s";\n    $("pc-dentro-rot").textContent = s ? "ISS (%)" : "ICMS (%)"; $("pc-dentro").value = (s ? emp.aliqIss : emp.aliqIcms) || (s ? "5" : "19");\n    $("pc-incl-rot").textContent = `Somar a CBS/IBS na base do ${s ? "ISS" : "ICMS"} (tema em discuss\xE3o: ${s ? "algumas prefeituras, como SP, querem incluir" : "estados como SP, RS e PR querem incluir"})`;\n    $("pc-incl").checked = !s; }\n\n  /** Um cen\xE1rio. o: { P, ano, reg, tipo, cbs, ibs, dentro, is, pc, das, dasp, incl, red } (percentuais em %). */\n  function cenario(o){\n    const A = aliqAno(o.ano), pos = o.ano >= 2027, fr = o.red ? 1 - o.red.pct/100 : 1;\n    const d = (o.dentro||0)/100 * A.dentro, L = [];\n    const linha = (rot, v, obs, cls) => L.push({ rot, v, obs, cls });\n    let rb, fb, cbs = 0, ibs = 0, dentroV = 0, credito = 0, pagoEmp = 0;\n    const isV = o.tipo==="i" ? o.P * (o.is||0)/100 : 0;\n    linha("Pre\xE7o sem impostos sobre consumo", o.P, "Custos, despesas e lucro: o que a empresa quer receber limpo.");\n    if(isV) linha(`Imposto Seletivo ${fmtP(o.is)}`, isV, "Primeiro da fila: entra na base do IBS/CBS.");\n    const nomeD = o.tipo==="s" ? "ISS" : "ICMS";\n    if(o.reg==="mei"){\n      rb = fb = o.P + isV;\n      linha("IBS/CBS", 0, "MEI n\xE3o destaca IBS/CBS; o DAS-MEI \xE9 fixo por m\xEAs. O cliente n\xE3o tem cr\xE9dito.");\n    } else if(o.reg==="sn1"){\n      // Simples puro (ou Simples antes de 2027): DAS por dentro; IBS/CBS destacados fazem parte do DAS.\n      const das = (o.das||0)/100;\n      rb = fb = (o.P + isV) / (1 - das); pagoEmp = fb * das;\n      linha(`DAS ${fmtP(o.das||0)} (por dentro)`, pagoEmp, `Inclui ${nomeD}, PIS/COFINS ou CBS/IBS, IRPJ, CSLL e CPP.`);\n      if(pos){ credito = pagoEmp * (o.dasp||0)/100;\n        linha("CBS/IBS destacados (parte do DAS)", o.dasp>0 ? credito : NaN, o.dasp>0 ? "J\xE1 est\xE3o no DAS; \xE9 o \xFAnico cr\xE9dito do cliente regular." : "Informe a \u201CParte do DAS que \xE9 CBS/IBS\u201D para ver o cr\xE9dito do cliente.", "info"); }\n      else linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: s\xF3 aparecem na nota, n\xE3o s\xE3o pagos.", "info");\n    } else if(!pos && o.reg==="normal"){\n      // 2026, regime normal: tudo por dentro (como hoje). CBS/IBS de teste n\xE3o mudam o pre\xE7o.\n      const pc = (o.pc||0)/100;\n      rb = fb = (o.P + isV) / (1 - d - pc*(1-d));\n      dentroV = rb*d; const pcV = (rb - dentroV)*pc; pagoEmp = dentroV + pcV; credito = 0;\n      if(d) linha(`${nomeD} ${fmtP(d*100)} (por dentro)`, dentroV);\n      linha(`PIS+COFINS ${fmtP(o.pc||0)} (sobre a receita sem ${nomeD})`, pcV);\n      linha(`CBS ${fmtP(o.cbs*fr)} e IBS ${fmtP(o.ibs*fr)} de teste`, o.P*(o.cbs+o.ibs)*fr/100, "2026: s\xF3 aparecem na nota, n\xE3o s\xE3o pagos.", "info");\n    } else {\n      // Regime regular (empresa normal, Simples regular ou h\xEDbrido).\n      let dd = d, das = 0;\n      if(o.reg!=="normal"){ // Simples: o DAS fica por dentro, sem a parte de CBS/IBS (regular) ou sem a parte de IBS (h\xEDbrido, aproximado).\n        das = (o.das||0)/100 * (o.reg==="sn3" ? 1 - (o.dasp||0)/100 : 1); dd = 0; }\n      const baseIva = o.reg==="normal" ? o.P + isV : (o.P + isV) / (1 - das);\n      cbs = o.reg==="sn2" ? 0 : baseIva * o.cbs/100 * fr; ibs = baseIva * o.ibs/100 * fr;\n      if(o.reg==="normal"){\n        if(o.incl){ fb = (o.P + isV + cbs + ibs) / (1 - dd); dentroV = fb*dd; rb = fb - cbs - ibs; }\n        else { rb = (o.P + isV) / (1 - dd); dentroV = rb*dd; fb = rb + cbs + ibs; }\n        if(dd) linha(`${nomeD} ${fmtP(dd*100)} (por dentro, ${o.incl ? "com" : "sem"} CBS/IBS na base)`, dentroV);\n      } else {\n        rb = baseIva; fb = rb + cbs + ibs; dentroV = rb*das;\n        linha(`DAS ${fmtP(das*100)} (por dentro${o.reg==="sn3" ? ", sem a parte de CBS/IBS" : ""})`, dentroV, o.reg==="sn3" && !(o.dasp>0) ? "Informe a \u201CParte do DAS que \xE9 CBS/IBS\u201D: no regime regular ela sai do DAS." : o.reg==="sn2" ? "A CBS continua dentro do DAS." : "");\n      }\n      if(o.reg!=="sn2") linha(`CBS ${fmtP(o.cbs*fr)} (por fora)`, cbs, o.reg==="normal" ? `Sobre ${brl(baseIva)}: ${nomeD} fica fora da base.` : `Sobre ${brl(baseIva)}, o pre\xE7o com o DAS (simplificado: o DAS mistura ISS/ICMS com IRPJ, CSLL e CPP).`);\n      linha(`IBS ${fmtP(o.ibs*fr)} (por fora)`, ibs);\n      credito = cbs + ibs + (o.reg==="sn2" ? dentroV * (o.dasp||0)/100 : 0); pagoEmp = dentroV + cbs + ibs;\n      if(!pos) linha("Teste de 2026", NaN, "Em 2026 a CBS/IBS n\xE3o \xE9 paga e a op\xE7\xE3o do Simples pelo regime regular s\xF3 vale a partir de 2027: aqui \xE9 simula\xE7\xE3o.", "info");\n    }\n    linha("Pre\xE7o de venda (receita bruta, sem CBS/IBS por fora)", rb, "", "sub");\n    linha("Valor total da nota (o cliente paga)", fb, "", "tot");\n    linha("Cr\xE9dito do cliente regular", credito, "O cliente que apura IBS/CBS no regime regular desconta esse valor do que paga ao governo.", "info");\n    linha("Custo l\xEDquido para o cliente regular", fb - credito, "Valor da nota menos o cr\xE9dito. Para consumidor final e MEI o custo \xE9 o valor da nota.", "sub");\n    return { L, fb, rb, credito, pagoEmp, liquido: fb - credito };\n  }\n  function lerPreco(){\n    const cct = dig($("pc-cct").value);\n    const red = REDUCOES[cct] || null;\n    return { P: money($("pc-base").value), ano: Number($("pc-ano").value), reg: $("pc-reg").value, tipo: $("pc-tipo").value,\n      cbs: pnum($("pc-cbs").value)||0, ibs: pnum($("pc-ibs").value)||0, dentro: pnum($("pc-dentro").value)||0, is: pnum($("pc-is").value)||0,\n      pc: pnum($("pc-pc").value)||0, das: pnum($("pc-das").value)||0, dasp: pnum($("pc-dasp").value)||0, incl: $("pc-incl").checked, red, cct };\n  }\n  function tabelaPreco(r){\n    const tb = el("table",{});\n    for(const l of r.L) tb.append(el("tr",{class: l.cls||""}, el("td",{}, l.rot, l.obs ? el("div",{class:"hint"}, l.obs) : null), el("td",{class:"v"}, isFinite(l.v) ? brl(l.v) : "\u2014")));\n    return tb;\n  }\n  function calcPreco(){\n    const o = lerPreco(), sn = o.reg.startsWith("sn");\n    document.querySelectorAll("[data-pc]").forEach(e => { const k = e.dataset.pc;\n      e.hidden = k==="is" ? o.tipo!=="i" : k==="pc" ? !(o.reg==="normal" && o.ano<=2026) : k==="das" ? !sn : k==="dentro" ? o.reg!=="normal" : false; });\n    const res = $("pc-res"), cmp = $("pc-cmp"), lei = $("pc-lei");\n    if(!(o.P > 0)){ res.replaceChildren(el("b",{},"Pre\xE7o"), el("span",{class:"hint"},"Digite o pre\xE7o sem impostos para montar o pre\xE7o de venda.")); cmp.hidden = true; lei.replaceChildren(); return; }\n    const r = cenario(o);\n    const kids = [el("b",{}, `Pre\xE7o em ${o.ano}: ${$("pc-reg").selectedOptions[0].textContent}`), tabelaPreco(r)];\n    if(o.red) kids.push(el("span",{class:"hint red"}, `Redu\xE7\xE3o de ${o.red.pct}% no IBS/CBS (cClassTrib ${o.cct}): ${o.red.motivo}. Fundamento: `, el("a",{href:linkLei(o.red), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, `LC 214/2025, ${o.red.art}`)));\n    else if(o.cct) kids.push(el("span",{class:"hint"}, `cClassTrib ${o.cct}: sem redu\xE7\xE3o cadastrada no EmiteJ\xE1, usei a al\xEDquota cheia.`));\n    if(aliqAno(o.ano).est) kids.push(el("span",{class:"hint"}, "Al\xEDquotas estimadas: confira quando forem publicadas."));\n    res.replaceChildren(...kids);\n    // Compara\xE7\xE3o para a escolha semestral do Simples: puro x regular, com o mesmo pre\xE7o sem impostos.\n    if(sn){\n      const a = cenario({ ...o, reg: "sn1" }), b = cenario({ ...o, reg: "sn3" });\n      const tb = el("table",{}, el("tr",{}, el("td",{}), el("td",{class:"v"}, el("b",{},"Simples puro")), el("td",{class:"v"}, el("b",{},"Regime regular"))));\n      for(const [rot, k, obs] of [["Valor da nota", "fb"], ["Imposto pago pela empresa", "pagoEmp", "DAS e, no regular, CBS/IBS por fora (antes dos cr\xE9ditos das compras)."], ["Cr\xE9dito do cliente regular", "credito"], ["Custo l\xEDquido para o cliente regular", "liquido", "Quanto menor, mais competitivo para clientes empresas."], ["Custo para consumidor final ou MEI", "fb"]])\n        tb.append(el("tr",{}, el("td",{}, rot, obs ? el("div",{class:"hint"}, obs) : null), el("td",{class:"v"}, brl(a[k])), el("td",{class:"v"}, brl(b[k]))));\n      cmp.replaceChildren(el("b",{},"Simples puro ou regime regular?"), tb,\n        el("span",{class:"hint"}, "Cliente empresa no regime regular tende a preferir o regime regular (cr\xE9dito integral). Cliente consumidor final s\xF3 v\xEA o valor da nota. No regular a empresa tamb\xE9m toma cr\xE9dito do que compra, o que esta conta n\xE3o mostra. A escolha vale por semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, \xA7\xA7 9\xBA e 10"), "."));\n      cmp.hidden = false;\n    } else cmp.hidden = true;\n    const ls = [el("b",{},"Base legal (abre o PDF da lei com o trecho grifado)")];\n    const item = (k, txt) => TRECHOS[k] ? ls.push(el("span",{class:"hint"}, txt + " ", linkTrecho(k))) : null;\n    item("base-fora", "ICMS, ISS e PIS/COFINS n\xE3o entram na base do IBS/CBS:");\n    if(o.ano >= 2027 && o.ano <= 2028){ item("cbs-2027", "CBS de 2027 e 2028:"); item("ibs-2027", "IBS de 2027 e 2028:"); }\n    if(sn){ item("regime-regular", "Simples pode apurar IBS/CBS no regime regular:"); item("credito-simples", "Cr\xE9dito na compra de optante do Simples:"); }\n    lei.replaceChildren(...ls); lei.hidden = ls.length < 2;\n  }\n\n  // ---------- emiss\xE3o ----------\n  function dados(){\n    return {\n      dest: { doc: udoc($("n-doc").value), nome: $("n-nome").value.trim(), ie: dig($("n-ie").value), email: $("n-email").value.trim(),\n        cep: dig($("n-cep").value), logradouro: $("n-log").value.trim(), numero: $("n-num").value.trim(), complemento: $("n-comp").value.trim(),\n        bairro: $("n-bairro").value.trim(), municipio: $("n-mun").value.trim(), uf: $("n-uf").value.trim().toUpperCase(), cMun: dig($("n-cmun").value) },\n      itens: itens().map(i => ({ ...i, ncm: dig(i.ncm), qtd: money(i.qtd), vu: money(i.vu) })),\n      pagamento: $("n-pag").value, presenca: Number($("n-pres").value), frete: Number($("n-frete").value), observacoes: $("n-obs").value.trim()\n    };\n  }\n  $("n-go").onclick = () => {\n    const d = dados(); const prod = tpAmb===1; const box = $("n-confirm"); $("n-result").replaceChildren();\n    const dl = el("dl",{});\n    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "\u2014"],["Documento", d.dest.doc || "\u2014"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` \xB7 redu\xE7\xE3o de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "\u2014")(mostrarPrev("n"))],["Pr\xF3ximo n\xFAmero", estado ? estado.nfe.proximo[tpAmb] : "\u2014"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));\n    const chk = el("input",{type:"checkbox"});\n    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologa\xE7\xE3o");\n    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }\n    go.onclick = async () => {\n      go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando \xE0 SEFAZ\u2026";\n      try { const r = await api("/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrar(r); carregar(); }\n      catch(e){ $("n-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }\n    };\n    box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},\n      el("strong",{}, prod ? "NF-e em PRODU\xC7\xC3O" : "NF-e em homologa\xE7\xE3o (sem valor fiscal)"), dl,\n      prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));\n  };\n  function checkSvg(){\n    const ns="http://www.w3.org/2000/svg", sv=document.createElementNS(ns,"svg"); sv.setAttribute("viewBox","0 0 24 24"); sv.setAttribute("class","check");\n    const c=document.createElementNS(ns,"circle"); c.setAttribute("cx","12"); c.setAttribute("cy","12"); c.setAttribute("r","11"); c.setAttribute("fill","var(--good)");\n    const pa=document.createElementNS(ns,"path"); pa.setAttribute("d","M6.5 12.5l3.5 3.5 7.5-8"); pa.setAttribute("fill","none"); pa.setAttribute("stroke","#fff"); pa.setAttribute("stroke-width","2.4"); pa.setAttribute("stroke-linecap","round"); pa.setAttribute("stroke-linejoin","round");\n    sv.append(c,pa); return sv;\n  }\n  function mostrar(r){ mostrarEm($("n-result"), r); }\n  function mostrarEm(alvo, r){\n    const cls = r.status==="autorizada" ? "ok" : r.status==="pendente" ? "wait" : "err";\n    let titulo = { autorizada:"NF-e autorizada", pendente:"Situa\xE7\xE3o incerta", rejeitada:"A SEFAZ recusou a nota", nao_enviada:"A nota n\xE3o foi enviada", denegada:"Uso denegado", cancelada:"Nota cancelada" }[r.status] || r.status;\n    const nome = r.tipo==="nfse" ? (r.nNFSe ? `NFS-e n\xBA ${r.nNFSe}` : `DPS n\xBA ${r.numero}`) : `n\xBA ${r.numero}`;\n    if(r.tipo==="nfse" && r.status==="rejeitada") titulo = "O Emissor Nacional recusou a nota";\n    alvo.replaceChildren(el("div",{class:"result "+cls},\n      el("div",{class:"titulo-res"}, r.status==="autorizada" ? checkSvg() : null, el("strong",{}, `${titulo.replace("NF-e", r.tipo==="nfse"?"NFS-e":"NF-e")} \xB7 ${nome}`)),\n      r.motivo ? el("span",{}, (r.cStat ? r.cStat+" \xB7 " : "") + r.motivo) : null,\n      r.mensagem ? el("span",{}, r.mensagem) : null,\n      r.avisoEnvio ? el("span",{class:"hint aviso"}, r.avisoEnvio) : null,\n      (r.tentativas||[]).length > 1 ? el("span",{class:"hint"}, `${r.tentativas.length} tentativas de envio registradas: ` + r.tentativas.map(t => `${t.n}) ${t.resultado}${t.retirado ? " sem " + t.retirado : ""}${t.erros && t.erros[0] ? " \xB7 " + t.erros[0].slice(0,80) : ""}`).join("; ")) : null,\n      r.tpAmb ? el("span",{class:"hint"}, "Enviada para: " + (r.tipo==="nfse"\n        ? (r.tpAmb===1 ? "Emissor Nacional, PRODU\xC7\xC3O (nota real) \xB7 sefin.nfse.gov.br" : "Emissor Nacional, Produ\xE7\xE3o Restrita (teste, sem valor fiscal) \xB7 sefin.producaorestrita.nfse.gov.br")\n        : (r.tpAmb===1 ? "SEFAZ, PRODU\xC7\xC3O (nota real)" : "SEFAZ, homologa\xE7\xE3o (teste, sem valor fiscal)"))) : null,\n      el("span",{class:"hint mono"}, "Chave: "+(r.chaveNfse || r.chave)),\n      r.status==="autorizada" ? el("div",{class:"row"}, el("a",{class:"btn small",href:link("/danfe/"+r.chave),target:"_blank"}, r.tipo==="nfse" ? "Abrir DANFSe" : "Abrir DANFE"), el("a",{class:"btn small",href:link("/xml/"+r.chave)},"Baixar XML"), el("a",{class:"btn small",href:link("/pdf/"+r.chave)+"&baixar=1"},"Baixar PDF"), el("a",{class:"btn small",href:link("/zip/"+r.chave)},"XML + PDF (ZIP)"), botaoConsultaPublica(r)) : null));\n    const p = r.confirmacao;\n    if(r.tipo==="nfse" && r.status==="rejeitada" && p) alvo.append(cartaoE0314(alvo, r));\n  }\n  // E0314 em produ\xE7\xE3o: o Emissor Nacional recusou o c\xF3digo municipal. A nota s\xF3 \xE9 reenviada sem ele com esta\n  // confirma\xE7\xE3o, que vale uma vez, para esta nota e estes dados (o servidor confere tudo de novo).\n  const ESTADO_PEDIDO = { reservada:"Esta confirma\xE7\xE3o est\xE1 sendo usada agora (outro clique ou outro computador). Aguarde e consulte a nota.",\n    transmissao_iniciada:"A nota j\xE1 foi enviada com esta confirma\xE7\xE3o e o resultado n\xE3o chegou. N\xE3o reenvie: use \\"Consultar\\" em Notas emitidas.",\n    consumida:"Esta confirma\xE7\xE3o j\xE1 foi usada.", cancelada:"Esta emiss\xE3o foi interrompida pelo usu\xE1rio. A tentativa e a recusa continuam guardadas.",\n    expirada:"A confirma\xE7\xE3o venceu (30 minutos). Para enviar sem o c\xF3digo municipal, emita a nota de novo." };\n  function cartaoE0314(alvo, r){\n    const p = r.confirmacao;\n    const cab = el("strong",{}, `O Emissor Nacional recusou o c\xF3digo municipal ${p.cTribMun} (${p.codigo})`);\n    const ident = el("span",{class:"hint mono","data-pedido":p.id,"data-valido-ate":p.validoAte}, `Pedido ${p.id.slice(0,8)} \xB7 v\xE1lido at\xE9 ${new Date(p.validoAte).toLocaleString("pt-BR")}`);\n    if(p.estado && p.estado !== "pendente") return el("div",{class:"confirm","data-estado":p.estado}, cab, ident, el("span",{}, ESTADO_PEDIDO[p.estado] || p.estado));\n    const chk = el("input",{type:"checkbox"});\n    const ir = el("button",{type:"button",class:"btn primary prod",disabled:true}, `Reenviar SEM o c\xF3digo municipal ${p.cTribMun}`);\n    const parar = el("button",{type:"button",class:"btn"}, "Cancelar a emiss\xE3o");\n    const msg = el("div",{});\n    chk.onchange = () => { ir.disabled = !chk.checked; };\n    const travar = () => { ir.disabled = true; parar.disabled = true; chk.disabled = true; };\n    ir.onclick = async () => {\n      travar(); ir.textContent = "Enviando ao Emissor Nacional\u2026";\n      try { const novo = await api("/api/nfse/confirmacao", { acao:"usar", id:p.id, empresa: estado.ativa, tpAmb: r.tpAmb, confirmarProducao: r.tpAmb===1 }); mostrarEm(alvo, novo); carregar(); }\n      catch(e){ ir.textContent = "N\xE3o reenviada"; msg.replaceChildren(el("div",{class:"result err"}, e.message)); }\n    };\n    parar.onclick = async () => {\n      travar();\n      try { const n = await api("/api/nfse/confirmacao", { acao:"cancelar", id:p.id, empresa: estado.ativa }); mostrarEm(alvo, n); carregar(); }\n      catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }\n    };\n    return el("div",{class:"confirm isprod","data-estado":"pendente"}, cab, ident,\n      p.mensagem ? el("span",{class:"hint"}, p.mensagem) : null,\n      el("span",{}, "A nota n\xE3o foi emitida. Se voc\xEA confirmar, uma nova tentativa ser\xE1 feita sem o c\xF3digo de tributa\xE7\xE3o municipal."),\n      el("span",{class:"hint"}, p.consequencias),\n      el("span",{class:"hint"}, "Esta confirma\xE7\xE3o vale uma vez, s\xF3 para esta nota e com estes dados. Se mudar algo, emita de novo."),\n      el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Entendi as consequ\xEAncias e quero emitir sem o c\xF3digo municipal."),\n      el("div",{class:"row"}, ir, parar), msg);\n  }\n  $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };\n\n  // ---------- tema ----------\n  const TEMAS = ["auto","light","dark"], NOMES = {auto:"autom\xE1tico", light:"claro", dark:"escuro"};\n  function aplicarTema(t){ if(t==="auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); $("tema-txt").textContent = "Tema: " + NOMES[t]; }\n  let tema = "auto"; try { tema = localStorage.getItem("emiteja:tema") || "auto"; } catch {}\n  aplicarTema(tema);\n  $("tema").onclick = () => { tema = TEMAS[(TEMAS.indexOf(tema)+1) % 3]; aplicarTema(tema); try { localStorage.setItem("emiteja:tema", tema); } catch {} };\n\n  // ---------- preenchimento pelo CNPJ ----------\n  function preencher(mapa){\n    for(const [id, v] of Object.entries(mapa)){ if(v===undefined || v===null || v==="") continue; const e=$(id); if(!e) continue; e.value = v; e.classList.remove("preenchido"); void e.offsetWidth; e.classList.add("preenchido"); }\n  }\n  async function viaCnpj(campo, montar){\n    const c = udoc($(campo).value); if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;\n    const el0 = $(campo); el0.classList.add("buscando");\n    try { const r = await api("/api/cnpj/"+c); preencher(montar(r)); if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo(campo, "Situa\xE7\xE3o na Receita: "+r.situacao); else alertaCampo(campo, ""); }\n    catch(e){ alertaCampo(campo, e.message); }\n    finally { el0.classList.remove("buscando"); }\n  }\n  function alertaCampo(campo, msg){ const h = $(campo).parentElement.querySelector(".hint"); if(h){ h.dataset.orig = h.dataset.orig || h.textContent; h.textContent = msg || h.dataset.orig; } }\n  // Tomador na emiss\xE3o. Os campos pertencem a um documento (docDosCampos): trocou o CPF/CNPJ, os dados do cliente anterior\n  // saem antes de qualquer preenchimento (nunca se misturam dois clientes). Tomador cadastrado vem do cadastro; sen\xE3o, da\n  // consulta p\xFAblica, que s\xF3 preenche campo vazio e mostra o que difere.\n  const S_TOMA = { nome:"s-nome", email:"s-email", fone:"s-fone", cep:"s-cep", logradouro:"s-log", numero:"s-num", complemento:"s-comp", bairro:"s-bairro", cMun:"s-cmun" };\n  const NOME_TOMA = { nome:"Nome ou raz\xE3o social", email:"E-mail", fone:"Telefone", cep:"CEP", logradouro:"Logradouro", numero:"N\xFAmero", complemento:"Complemento", bairro:"Bairro", cMun:"C\xF3digo IBGE" };\n  let docDosCampos = "";\n  function limparTomadorEmissao(){ Object.values(S_TOMA).forEach(i => $(i).value = ""); $("s-toma-dif").replaceChildren(); $("s-toma-dif").hidden = true; }\n  function tomadorNaEmissao(t){ limparTomadorEmissao(); $("s-doc").value = t.doc; for(const [k,i] of Object.entries(S_TOMA)) $(i).value = t[k] || ""; docDosCampos = t.doc; }\n  $("s-doc").addEventListener("blur", async () => {\n    const c = udoc($("s-doc").value);\n    if(c && docDosCampos && c !== docDosCampos){ limparTomadorEmissao(); $("s-tomador").value = ""; }\n    if(c === docDosCampos) { if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return; }\n    const t = tomadores.find(x => x.doc === c);\n    if(t && c !== docDosCampos){ tomadorNaEmissao(t); $("s-tomador").value = t.doc; return; }\n    docDosCampos = c;\n    if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return;\n    $("s-doc").classList.add("buscando");\n    try { const r = await api("/api/cnpj/"+c);\n      aplicarConsulta({ vindo: { nome:r.razao, email:r.email, fone:r.fone, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, cMun:r.cMun },\n        input: k => $(S_TOMA[k]), nomes: NOME_TOMA, caixa: "s-toma-dif", titulo: "A consulta p\xFAblica do CNPJ trouxe valores diferentes dos preenchidos" });\n      if(r.situacao && !/ATIVA/i.test(r.situacao)) alertaCampo("s-doc", "Situa\xE7\xE3o na Receita: "+r.situacao); else alertaCampo("s-doc", ""); }\n    catch(e){ alertaCampo("s-doc", e.message); }\n    finally { $("s-doc").classList.remove("buscando"); }\n  });\n  $("n-doc").addEventListener("blur", () => viaCnpj("n-doc", r => ({ "n-nome": r.razao, "n-ie": r.ie, "n-email": r.email, "n-cep": r.cep, "n-log": r.logradouro, "n-num": r.numero, "n-comp": r.complemento, "n-bairro": r.bairro, "n-mun": r.municipio, "n-uf": r.uf, "n-cmun": r.cMun })));\n  $("e-cnpj").addEventListener("blur", cnpjEmpresa);\n\n  // ---------- NFS-e ----------\n  $("s-cep").onblur = async () => {\n    if(dig($("s-cep").value).length!==8) return;\n    try { const r = await api("/api/cep/"+dig($("s-cep").value));\n      aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $(S_TOMA[k]), nomes: NOME_TOMA, caixa: "s-toma-dif",\n        titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos (confira o c\xF3digo IBGE: ele define o munic\xEDpio da nota)" }); }\n    catch(e){ $("s-cmun").placeholder = e.message; }\n  };\n  // ---------- substitui\xE7\xE3o de NFS-e ----------\n  // A NFS-e substituta \xE9 uma DPS nova com a chave da original; o Sistema Nacional cancela a original por substitui\xE7\xE3o (evento 105102).\n  let substituindo = null;\n  const MOTIVOS_SUBST = { "01":"Desenquadramento do Simples Nacional", "02":"Enquadramento no Simples Nacional", "03":"Inclus\xE3o retroativa de imunidade/isen\xE7\xE3o", "04":"Exclus\xE3o retroativa de imunidade/isen\xE7\xE3o", "05":"Rejei\xE7\xE3o pelo tomador ou intermedi\xE1rio respons\xE1vel pelo recolhimento", "99":"Outros" };\n  async function iniciarSubst(r){\n    pararCopia();\n    let reg; try { reg = (await api("/api/notas")).find(n => n.chave === r.chave); } catch {}\n    const d = reg && reg.dados;\n    if(d){\n      const t = d.toma || {};\n      const m = { "s-doc":t.doc, "s-nome":t.nome, "s-email":t.email, "s-fone":t.fone, "s-cep":t.cep, "s-log":t.logradouro, "s-num":t.numero, "s-comp":t.complemento, "s-bairro":t.bairro, "s-cmun":t.cMun,\n        "s-desc":d.descricao, "s-valor":d.valor!=null ? String(d.valor).replace(".",",") : "", "s-ctn":d.cTribNac, "s-aliq":d.aliquota!=null ? String(d.aliquota).replace(".",",") : "", "s-comp-data":d.competencia, "s-obs":d.observacoes };\n      for(const [k,v] of Object.entries(m)) $(k).value = v ?? "";\n      docDosCampos = udoc(t.doc || "");\n      if(d.retencao) $("s-ret").value = String(d.retencao);\n      mostrarPrev("s"); agendarPreviaRtc();\n    }\n    substituindo = { chave: r.chave, numero: r.nNFSe, cliente: r.cliente, tpAmb: r.tpAmb };\n    if((r.tpAmb===1) !== (tpAmb===1)) setAmb(r.tpAmb);\n    const mot = el("select",{id:"s-subst-mot"}, el("option",{value:""},"Escolha o motivo"), ...Object.entries(MOTIVOS_SUBST).map(([k,v]) => el("option",{value:k}, k+" - "+v)));\n    $("s-subst").replaceChildren(el("div",{class:"confirm isprod"},\n      el("strong",{}, `Substituindo a NFS-e n\xBA ${r.nNFSe} de ${r.cliente} (${brl(r.total)})`),\n      el("span",{class:"hint"}, "Corrija os dados abaixo e emita. Se o Emissor Nacional aceitar, ele mesmo cancela a nota original por substitui\xE7\xE3o e o EmiteJ\xE1 guarda o evento oficial. A original continua guardada no hist\xF3rico."),\n      el("label",{}, el("b",{},"Motivo da substitui\xE7\xE3o"), mot),\n      el("label",{}, el("b",{},"Descri\xE7\xE3o do motivo (opcional, 15 a 255 caracteres)"), el("textarea",{id:"s-subst-txt"})),\n      el("div",{class:"row"}, el("button",{type:"button",class:"btn",onclick:pararSubst},"Desistir da substitui\xE7\xE3o"))));\n    document.querySelector(\'nav.menu button[data-p="p-nfse"]\').click();\n    $("s-subst").scrollIntoView({ block:"start" });\n  }\n  function pararSubst(){ substituindo = null; $("s-subst").replaceChildren(); }\n\n  function dadosNfse(){\n    return { toma: { doc: udoc($("s-doc").value), nome: $("s-nome").value.trim(), email: $("s-email").value.trim(), fone: dig($("s-fone").value),\n        cep: dig($("s-cep").value), logradouro: $("s-log").value.trim(), numero: $("s-num").value.trim(), complemento: $("s-comp").value.trim(),\n        bairro: $("s-bairro").value.trim(), cMun: dig($("s-cmun").value) },\n      descricao: $("s-desc").value.trim(), valor: money($("s-valor").value), cTribNac: dig($("s-ctn").value),\n      aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),\n      competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim(), ...(copiandoDe ? copiaExtra : {}) };\n  }\n  $("s-go").onclick = () => {\n    const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();\n    let substituir;\n    if(substituindo){\n      const cm = $("s-subst-mot").value, xm = $("s-subst-txt").value.replace(/\\s+/g," ").trim();\n      if(!cm){ $("s-subst-mot").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"Escolha o motivo da substitui\xE7\xE3o.")); return; }\n      if(xm && (xm.length<15 || xm.length>255)){ $("s-subst-txt").focus(); $("s-result").replaceChildren(el("div",{class:"result err"},"A descri\xE7\xE3o do motivo precisa ter de 15 a 255 caracteres (ou fique vazia).")); return; }\n      substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };\n    }\n    const dl = el("dl",{});\n    [...(copiandoDe && !substituir ? [["C\xF3pia da", `NFS-e n\xBA ${copiandoDe.numero} (nota nova, n\xFAmero pr\xF3prio)`]] : []),["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "N\xE3o identificado"],["Documento", d.toma.doc || "\u2014"],["Servi\xE7o", d.descricao || "\u2014"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` \xB7 redu\xE7\xE3o de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "\u2014")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "N\xE3o retido"],["Pr\xF3xima DPS", estado ? estado.nfse.proximo[tpAmb] : "\u2014"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));\n    const chk = el("input",{type:"checkbox"});\n    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produ\xE7\xE3o restrita)");\n    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }\n    go.onclick = async () => {\n      go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional\u2026";\n      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}) }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }\n      catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }\n    };\n    box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},\n      el("strong",{}, (substituir ? `SUBSTITUI\xC7\xC3O da NFS-e n\xBA ${substituindo.numero} \xB7 ` : "") + (prod ? "NFS-e em PRODU\xC7\xC3O" : "NFS-e em teste (sem valor fiscal)")), dl,\n      prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));\n  };\n  $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); agendarPreviaRtc(); };\n\n  // ---------- painel ----------\n  const mesAtual = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);\n  $("d-comp").value = mesAtual(); $("r-comp").value = mesAtual();\n  const fmtComp = (c) => c ? c.slice(5,7) + "/" + c.slice(0,4) : "";\n  const fmtDia = (d) => d ? `${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}` : "\u2014";\n  $("d-comp").onchange = () => renderPainel(); $("d-amb").onchange = () => renderPainel();\n  async function renderPainel(){\n    let p; try { p = await api(`/api/painel?comp=${$("d-comp").value}&amb=${$("d-amb").value}`); } catch(e){ $("d-kpis").replaceChildren(el("div",{class:"result err"}, e.message)); return; }\n    const c = p.porCompetencia, m = p.noMesDeEmissao;\n    const kpi = (v, t, cls) => el("div",{class:"kpi"+(cls?" "+cls:"")}, el("b",{}, v), el("span",{}, t));\n    const pend = p.clientes.filter(x => x.situacao==="pendente");\n    $("d-kpis").replaceChildren(\n      kpi(String(m.autorizadas), "autorizadas emitidas no m\xEAs " + fmtComp(p.competencia)),\n      kpi(String(c.autorizadas), "autorizadas da compet\xEAncia " + fmtComp(p.competencia)),\n      kpi(brl(c.valor), "valor dos servi\xE7os autorizados na compet\xEAncia"),\n      kpi(String(c.canceladas), "canceladas na compet\xEAncia"),\n      kpi(String(c.pendentes + c.falhas), "pendentes ou com falha", c.pendentes + c.falhas ? "aviso" : ""),\n      p.ambiente===1 ? kpi(String(pend.length), "clientes com emiss\xE3o pendente", pend.length ? "ruim" : "") : null);\n    const cli = [...p.clientes].sort((a,b) => (a.situacao==="pendente"?0:a.situacao==="emitida"?1:2) - (b.situacao==="pendente"?0:b.situacao==="emitida"?1:2) || a.nome.localeCompare(b.nome,"pt-BR"));\n    $("d-cli").replaceChildren(...(p.ambiente!==1 ? [el("tr",{}, el("td",{colspan:"5",class:"empty"},"A situa\xE7\xE3o dos clientes considera s\xF3 notas de produ\xE7\xE3o."))] :\n      cli.length ? cli.map(x => el("tr",{}, el("td",{}, x.nome, el("div",{class:"hint"}, fmtCnpj(x.cnpj))),\n        el("td",{}, el("span",{class:"pill "+(x.situacao==="emitida"?"emitida":x.situacao==="pendente"?"pendente":"semprev")}, x.situacao)),\n        el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, fmtDia(x.ultimaNota)))) : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nenhuma empresa cadastrada."))]));\n    $("d-hist").replaceChildren(...p.historico.slice().reverse().map(h => el("tr",{}, el("td",{class:"val"}, fmtComp(h.competencia)), el("td",{class:"val"}, String(h.autorizadas)), el("td",{class:"val"}, brl(h.valor)), el("td",{class:"val"}, String(h.canceladas)), el("td",{class:"val"}, String(h.pendentes)), el("td",{class:"val"}, String(h.falhas)))));\n  }\n\n  // ---------- clientes e tomadores ----------\n  let tomadores = [];\n  async function carregarTomadores(){\n    try { tomadores = await api("/api/tomadores"); } catch { tomadores = []; }\n    $("s-tomador").replaceChildren(el("option",{value:""},"Digitar um novo"), ...tomadores.map(t => el("option",{value:t.doc}, `${t.nome || "(sem nome)"} \xB7 ${fmtCnpj(t.doc)}`)));\n  }\n  $("s-tomador").onchange = () => {\n    const t = tomadores.find(x => x.doc === $("s-tomador").value);\n    if(!t){ $("s-doc").value = ""; limparTomadorEmissao(); docDosCampos = ""; return; }\n    tomadorNaEmissao(t);\n  };\n  async function renderClientes(){\n    let r; try { r = await api("/api/clientes"); } catch(e){ $("k-emp").replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }\n    $("k-emp").replaceChildren(...r.clientes.map(x => el("tr",{},\n      el("td",{}, x.nome, x.razao && x.razao!==x.nome ? el("div",{class:"hint"}, x.razao) : null), el("td",{class:"val"}, fmtCnpj(x.cnpj) || "\u2014"),\n      el("td",{}, (x.aberto ? "aberto" : x.certificado ? "fechado" : "n\xE3o enviado") + (x.nfseProcurador ? " \xB7 NFS-e por procura\xE7\xE3o" : "")), el("td",{}, x.emiteTodoMes ? "sim" : "n\xE3o"),\n      el("td",{}, x.id===estado.ativa ? el("span",{class:"hint"},"selecionada") : el("button",{type:"button",class:"btn small",onclick:()=>{ $("emp-sel").value = x.id; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar")))));\n    await carregarTomadores();\n    $("k-tom").replaceChildren(...(tomadores.length ? tomadores.map(t => el("tr",{"data-doc":t.doc}, el("td",{}, t.nome || ""), el("td",{class:"val"}, fmtCnpj(t.doc)), el("td",{}, t.email || ""), el("td",{class:"val"}, fmtDia(t.ultimaNota)),\n      el("td",{}, (t.sugestoes||[]).length ? el("span",{class:"hint","data-sugestoes":String(t.sugestoes.length)}, `${t.sugestoes.length} ${t.sugestoes.length>1?"dados":"dado"} para conferir`) : ""),\n      el("td",{}, el("button",{type:"button",class:"btn small","data-abrir":t.doc,onclick:()=>abrirTomador(t.doc)},"Abrir"), " ",\n        el("button",{type:"button",class:"btn small danger",onclick:async ()=>{ await api("/api/tomadores/excluir",{doc:t.doc}); renderClientes(); }},"Remover")))) :\n      [el("tr",{}, el("td",{colspan:"6",class:"empty"},"Nenhum tomador ainda. Eles aparecem aqui depois da primeira NFS-e autorizada."))]));\n    if(tomAberto && !$("k-tom-det").hidden) abrirTomador(tomAberto, true);\n  }\n  // Ficha do tomador: origem e data de cada campo, sugest\xF5es (de NFS-e autorizadas) e consulta p\xFAblica que s\xF3 preenche o vazio.\n  const T_CAMPOS = ["nome","email","fone","cep","logradouro","numero","complemento","bairro","cMun"];\n  let tomAberto = null, tomCarregado = {}, tomOrigensTela = {};\n  function textoOrigemTomador(o){\n    if(!o) return "";\n    if(o.legado) return "Cadastro antigo, sem origem registrada";\n    const nota = o.nota ? `NFS-e ${o.nota.nNFSe ? "n\xBA "+o.nota.nNFSe : ""}${o.nota.tpAmb===2?" (teste)":""} de ${dataBr(o.em)}` : "";\n    const aceito = o.aceitoEm ? `, aceito em ${dataBr(o.aceitoEm)}` : "";\n    if(o.origem==="nota") return nota + aceito;\n    if(o.origem==="importacao") return `${o.fonte ? o.fonte[0].toUpperCase()+o.fonte.slice(1) : "Consulta p\xFAblica"} em ${dataBr(o.em)}` + aceito;\n    return `Digitado${o.por ? " por "+o.por.split(" em ")[0] : ""}${o.em ? " em "+dataBr(o.em) : ""}`;\n  }\n  function abrirTomador(doc, manterTela){\n    const t = tomadores.find(x => x.doc === doc); if(!t) { $("k-tom-det").hidden = true; tomAberto = null; return; }\n    tomAberto = doc; $("k-tom-det").hidden = false; $("t-msg").textContent = "";\n    if(!manterTela){ $("t-consulta-dif").hidden = true; $("t-consulta-dif").replaceChildren(); }\n    $("t-doc").value = fmtCnpj(t.doc);\n    T_CAMPOS.forEach(k => $("t-"+k).value = t[k] || "");\n    tomCarregado = {}; T_CAMPOS.forEach(k => tomCarregado[k] = $("t-"+k).value); tomOrigensTela = {};\n    T_CAMPOS.forEach(k => { const lab = $("t-"+k).closest("label"); let sp = lab.querySelector(".origem"); if(!sp){ sp = el("span",{class:"origem"}); lab.appendChild(sp); }\n      const o = t[k] ? ((t.origens||{})[k] || { legado:true }) : null; sp.textContent = o ? "Origem: " + textoOrigemTomador(o) : ""; });\n    const l = t.sugestoes || [], box = $("t-sugestoes");\n    box.hidden = !l.length; box.className = "sugestoes";\n    box.replaceChildren(el("b",{}, "Dados de NFS-e autorizadas para conferir"),\n      el("span",{class:"hint"}, "Vieram de notas emitidas para este tomador e diferem do cadastro. Nada foi trocado: escolha campo a campo."),\n      ...l.map(s => { const msg = el("span",{class:"hint"});\n        const enviar = async (acao) => { try { tomadores = await api("/api/tomadores/sugestao", { acao, doc: t.doc, campo:s.campo, valor:s.valor, empresa: estado.ativa }); renderClientes(); } catch(e){ msg.textContent = e.message; } };\n        return el("div",{class:"linha","data-sugestao":s.campo},\n          el("span",{}, `${NOME_TOMA[s.campo]}: `, el("b",{}, s.valor), ` (hoje: ${s.atual})`),\n          el("span",{class:"hint"}, `NFS-e ${s.nota?.nNFSe ? "n\xBA "+s.nota.nNFSe : ""}${s.nota?.tpAmb===2?" do ambiente de teste":""} de ${dataBr(s.em)}`),\n          el("button",{type:"button",class:"btn","data-acao":"aceitar",onclick:()=>enviar("aceitar")}, "Usar este"),\n          el("button",{type:"button",class:"btn","data-acao":"recusar",onclick:()=>enviar("recusar")}, "Manter o atual"), msg); }));\n  }\n  T_CAMPOS.forEach(k => $("t-"+k).addEventListener("input", () => { delete tomOrigensTela[k]; }));\n  $("t-fechar").onclick = () => { $("k-tom-det").hidden = true; tomAberto = null; };\n  $("t-save").onclick = async () => {\n    const tomador = { doc: tomAberto }; T_CAMPOS.forEach(k => tomador[k] = $("t-"+k).value.trim());\n    try { await api("/api/tomadores/salvar", { tomador, carregado: tomCarregado, origensTela: tomOrigensTela, empresa: estado.ativa }); $("t-consulta-dif").hidden = true; await renderClientes(); $("t-msg").textContent = "Salvo."; }\n    catch(e){ $("t-msg").textContent = e.message; }\n  };\n  $("t-consultar").onclick = async () => {\n    if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(tomAberto||"")) { $("t-msg").textContent = "A consulta p\xFAblica \xE9 s\xF3 para CNPJ."; return; }\n    try { const r = await api("/api/cnpj/"+tomAberto);\n      aplicarConsulta({ vindo: { nome:r.razao, email:r.email, fone:r.fone, cep:r.cep, logradouro:r.logradouro, numero:r.numero, complemento:r.complemento, bairro:r.bairro, cMun:r.cMun },\n        input: k => $("t-"+k), nomes: NOME_TOMA, fonte: "consulta p\xFAblica do CNPJ", origens: tomOrigensTela, caixa: "t-consulta-dif", titulo: "A consulta p\xFAblica do CNPJ trouxe valores diferentes do cadastro" });\n      $("t-msg").textContent = "Consulta feita. Confira e clique em Salvar tomador."; }\n    catch(e){ $("t-msg").textContent = e.message; }\n  };\n  $("t-cep").onblur = async () => { if(dig($("t-cep").value).length!==8 || dig($("t-cep").value)===dig(tomCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("t-cep").value));\n    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $("t-"+k), nomes: NOME_TOMA, fonte: "consulta do CEP", origens: tomOrigensTela, caixa: "t-consulta-dif", titulo: "A consulta do CEP trouxe valores diferentes do cadastro" }); } catch {} };\n\n  // ---------- relat\xF3rios ----------\n  ["r-emp","r-comp","r-amb","r-sit"].forEach(i => $(i).onchange = renderRel);\n  async function renderRel(){\n    const sel = $("r-emp"), atual = sel.value;\n    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome))); sel.value = atual;\n    const q = new URLSearchParams({ emp: sel.value, comp: $("r-comp").value, amb: $("r-amb").value, sit: $("r-sit").value });\n    $("r-csv").href = link("/relatorio/notas.csv") + "&" + q; $("r-zip").href = link("/relatorio/notas.zip") + "&" + q;\n    let p; try { p = await api(`/api/painel?comp=${$("r-comp").value || mesAtual()}&amb=${$("r-amb").value}`); } catch(e){ return; }\n    let lin = p.ambiente===1 ? p.clientes : [];\n    if(sel.value) lin = lin.filter(x => x.id === sel.value);\n    $("r-tab").replaceChildren(...(lin.length ? lin.map(x => el("tr",{}, el("td",{}, x.nome), el("td",{class:"val"}, String(x.autorizadas)), el("td",{class:"val"}, brl(x.valor)), el("td",{class:"val"}, String(x.canceladas)), el("td",{class:"val"}, String(x.pendentes)), el("td",{class:"val"}, String(x.falhas)))) :\n      [el("tr",{}, el("td",{colspan:"6",class:"empty"}, p.ambiente===1 ? "Nenhuma empresa." : "Totais por cliente consideram s\xF3 produ\xE7\xE3o. Use a planilha para as notas de teste."))]));\n  }\n\n  // ---------- backup, usu\xE1rios e registros ----------\n  async function renderAjustes(){\n    try { const c = await api("/api/backup"); $("b-dest").value = c.destino || ""; $("b-auto").checked = c.automatico !== false; mostrarBackup(c.ultimo); } catch {}\n    try { const u = await api("/api/usuarios"); usuariosLista = u.lista; desenharUsuarios(); $("u-atual").textContent = `Voc\xEA est\xE1 como ${u.atual.login} (perfil ${u.atual.perfil}${u.atual.semCadastro ? ", ningu\xE9m cadastrado ainda" : u.atual.naoCadastrado ? ", fora da lista" : ""}).`; } catch {}\n    $("g-mes").value ||= mesAtual();\n  }\n  function mostrarBackup(r){\n    if(!r){ $("b-msg").textContent = "Nenhum backup feito ainda."; return; }\n    $("b-msg").textContent = `\xDAltimo backup: ${new Date(r.quando).toLocaleString("pt-BR")} em ${r.destino}. ${r.copiados} arquivos copiados, ${r.conferidos} XMLs/PDFs conferidos` + (r.totalProblemas ? `, ${r.totalProblemas} PROBLEMAS: ${r.problemas.join("; ")}` : ", nenhum problema.")\n      + (r.preservados ? ` ${r.preservados} vers\xF5es anteriores guardadas no backup com o final ".anterior-".` : "")\n      + (r.totalRecusados ? ` ATEN\xC7\xC3O: ${r.totalRecusados} arquivo(s) N\xC3O copiados porque est\xE3o diferentes do registro original (a c\xF3pia boa do backup foi mantida): ${r.recusados.join("; ")}` : "");\n  }\n  $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };\n  $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup\u2026"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };\n  let usuariosLista = [];\n  function desenharUsuarios(){\n    $("u-lista").replaceChildren(...usuariosLista.map((u,i) => {\n      const per = el("select",{}, ...["administrador","emissor","consulta"].map(p => el("option",{value:p}, p))); per.value = u.perfil || "consulta"; per.onchange = () => u.perfil = per.value;\n      const lg = el("input",{value:u.login||""}); lg.oninput = () => u.login = lg.value;\n      const nm = el("input",{value:u.nome||""}); nm.oninput = () => u.nome = nm.value;\n      const at = el("input",{type:"checkbox"}); at.checked = u.ativo !== false; at.onchange = () => u.ativo = at.checked;\n      return el("tr",{}, el("td",{}, lg), el("td",{}, nm), el("td",{}, per), el("td",{}, at), el("td",{}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ usuariosLista.splice(i,1); desenharUsuarios(); }},"Remover")));\n    }));\n  }\n  $("u-add").onclick = () => { usuariosLista.push({ login: usuariosLista.length ? "" : (estado.usuario?.login || ""), perfil: usuariosLista.length ? "emissor" : "administrador", ativo: true }); desenharUsuarios(); };\n  $("u-salvar").onclick = async () => { try { const r = await api("/api/usuarios", { lista: usuariosLista }); usuariosLista = r.lista; desenharUsuarios(); $("u-msg").textContent = "Salvo."; carregar(); } catch(e){ $("u-msg").textContent = e.message; } };\n  async function verRegistros(tipo){\n    let l; try { l = await api(`/api/registros/ver?tipo=${tipo}&mes=${$("g-mes").value}`); } catch(e){ $("g-lista").replaceChildren(el("tr",{}, el("td",{colspan:"4"}, e.message))); return; }\n    $("g-lista").replaceChildren(...(l.length ? l.map(r => el("tr",{}, el("td",{class:"val"}, new Date(r.quando).toLocaleString("pt-BR")), el("td",{}, `${r.usuario} (${r.computador})`),\n      el("td",{}, (r.acao || r.servico || "") + (r.numero ? ` \xB7 n\xBA ${r.nNFSe || r.numero}` : "") + (r.empresa ? ` \xB7 ${r.empresa}` : "")), el("td",{}, r.resultado || r.erro || "", r.motivo ? el("div",{class:"hint"}, r.motivo) : null))) :\n      [el("tr",{}, el("td",{colspan:"4",class:"empty"},"Nada registrado neste m\xEAs."))]));\n  }\n  $("g-op").onclick = () => verRegistros("operacoes"); $("g-err").onclick = () => verRegistros("erros");\n\n  // ---------- base legal (LC 214) ----------\n  let leiTimer = null;\n  ["l2-q","l2-f"].forEach(i => $(i).addEventListener(i==="l2-q"?"input":"change", () => { clearTimeout(leiTimer); leiTimer = setTimeout(renderLei, 200); }));\n  $("l2-tudo").href = link("/api/lc214/pdf");\n  $("l2-ir").onclick = () => { const a = $("l2-art").value.replace(/[^0-9A-Za-z-]/g,""); if(a) window.open(link("/api/lc214/pdf") + "&art=" + encodeURIComponent(a), "_blank"); };\n  $("l2-art").onkeydown = (ev) => { if(ev.key==="Enter") $("l2-ir").click(); };\n  async function renderLei(){\n    const tb = $("l2-tab"); let r;\n    const q = $("l2-q").value.trim().replace(/^art(igo)?\\.?\\s*/i, "Art. ");\n    try { r = await api("/api/lc214/pesquisa?" + new URLSearchParams({ q, nfse: $("l2-f").value==="nfse" ? "1" : "" })); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"5"}, e.message))); return; }\n    $("l2-fonte").title = `${r.fonte.pdf}. ${r.fonte.tabela}.`;\n    const itens = r.itens.filter(f => $("l2-f").value!=="red" || f.temReducao || /^4/.test(f.cst));\n    const red = (f) => f.temReducao ? (f.pRedCBS===f.pRedIBSUF ? `${f.pRedCBS}% IBS e CBS` : `${f.pRedCBS}% CBS / ${f.pRedIBSUF}% IBS`) : (f.cstDescricao || "\u2014");\n    tb.replaceChildren(...(itens.length ? itens.slice(0, 300).map(f => el("tr",{},\n      el("td",{}, el("strong",{}, f.cClassTrib), el("div",{class:"hint"}, "CST " + f.cst)),\n      el("td",{}, f.descricao, f.itemAnexo ? el("div",{class:"hint"}, `Anexo ${f.itemAnexo.replace("/", ", item ")}: ${f.textoItemAnexo}`) : null, el("div",{class:"hint"}, [f.nfse ? "NFS-e" : "", f.nfe ? "NF-e" : ""].filter(Boolean).join(" \xB7 "))),\n      el("td",{}, red(f)),\n      el("td",{}, f.lc214),\n      el("td",{}, f.pagina || f.itemAnexo ? botaoLeiCurto(f) : null)))\n      : [el("tr",{}, el("td",{colspan:"5",class:"empty"},"Nada encontrado."))]));\n  }\n  const botaoLeiCurto = (f) => el("a",{class:"btn small",style:"white-space:nowrap",href:f.url,target:"_blank",title:f.motivo}, "Abrir no PDF");\n\n  // ---------- hist\xF3rico ----------\n  $("h-validar").onclick = () => {\n    if(!$("h-emp").value || !$("h-comp").value){ $("h-cancel").replaceChildren(el("div",{class:"result err"},"Escolha a empresa e a compet\xEAncia nos filtros acima.")); return; }\n    validar({ empresa:$("h-emp").value, competencia:$("h-comp").value, tpAmb: $("h-amb").value ? Number($("h-amb").value) : undefined });\n  };\n  const TIPO_ERRO = { dados:"inconsist\xEAncia de dados", apresentacao:"erro de apresenta\xE7\xE3o", comunicacao:"falha de comunica\xE7\xE3o", tributario:"ponto tribut\xE1rio" };\n  // Link para o PDF da LC 214 j\xE1 no artigo, com o trecho grifado (a url vem pronta do servidor).\n  const botaoLei = (f) => el("a",{class:"btn small",href:f.url,target:"_blank",title:f.motivo||""}, `Ver base legal: ${f.cClassTrib}${f.artigo ? " \xB7 " + f.artigo : ""}`);\n  async function validar(pedido){\n    const box = $("h-cancel");\n    box.replaceChildren(el("div",{class:"result wait"},"Validando\u2026 (gera o PDF e confere com o XML" + (pedido.empresa===estado.ativa && estado.certificado.aberto ? " e com a consulta oficial" : "") + ")"));\n    box.scrollIntoView({ block:"nearest" });\n    let r; try { r = await api("/api/validar", { ...pedido, consultar: true }); } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; }\n    const blocos = r.notas.map(n => el("div",{class:"result "+(n.ok?"ok":"err")},\n      el("strong",{}, `NFS-e ${n.numero} \xB7 ${n.cliente||""}: ` + (n.ok ? "tudo confere" : Object.entries(n.porTipo).filter(([,v])=>v).map(([k,v]) => `${v} ${TIPO_ERRO[k]}`).join(", "))),\n      el("ul",{style:"margin:6px 0 0 18px;padding:0"}, ...n.itens.map(i => el("li",{}, (i.ok ? "\u2713 " : "\u2717 ") + i.conferencia + (i.ok ? "" : ` (${TIPO_ERRO[i.tipo]})`) + ": " + i.detalhe,\n        i.fundamentos ? el("div",{class:"row",style:"margin:4px 0 2px"}, ...i.fundamentos.map(botaoLei)) : null)))));\n    box.replaceChildren(r.consultouOficial ? null : el("span",{class:"hint"},"Sem consulta ao Emissor Nacional: para isso, selecione a empresa no topo e abra o certificado dela."), ...blocos);\n    renderHist();\n  }\n  // Consulta P\xFAblica: copia a chave e abre a p\xE1gina oficial (a p\xE1gina exige captcha e n\xE3o aceita a chave pela URL; basta colar com Ctrl+V).\n  const URL_CONSULTA = {\n    nfse: { 1:"https://www.nfse.gov.br/ConsultaPublica", 2:"https://www.producaorestrita.nfse.gov.br/ConsultaPublica" },\n    nfe: { 1:"https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=", 2:"https://hom.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=" }\n  };\n  const chavePublica = (r) => r.tipo==="nfse" ? r.chaveNfse : r.chave;\n  async function copiarTexto(t){\n    try { await navigator.clipboard.writeText(t); return true; } catch {}\n    const ta = el("textarea",{style:"position:fixed;opacity:0"}); ta.value = t; document.body.append(ta); ta.select();\n    let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok;\n  }\n  function botaoConsultaPublica(r){\n    const chave = chavePublica(r);\n    if(!chave || !["autorizada","cancelada","substituida"].includes(r.status)) return null;\n    const url = URL_CONSULTA[r.tipo==="nfse"?"nfse":"nfe"][r.tpAmb===1?1:2];\n    const b = el("button",{type:"button",class:"btn small",title:"Copia a chave de acesso e abre a Consulta P\xFAblica "+(r.tpAmb===1?"oficial":"de teste")+". Na p\xE1gina, cole a chave com Ctrl+V."},"Consulta p\xFAblica");\n    b.onclick = async () => {\n      const ok = await copiarTexto(chave);\n      window.open(url, "_blank", "noopener");\n      const txt = b.textContent; b.textContent = ok ? "Chave copiada \u2713" : "Copie: " + chave;\n      setTimeout(() => { b.textContent = txt; }, ok ? 2500 : 15000);\n    };\n    return b;\n  }\n  let histTimer = null;\n  ["h-q","h-emp","h-comp","h-de","h-ate","h-sit","h-amb"].forEach(i => $(i).addEventListener(i==="h-q"?"input":"change", () => { clearTimeout(histTimer); histTimer = setTimeout(renderHist, 250); }));\n  async function renderHist(){\n    const tb = $("h-body"); let res;\n    const sel = $("h-emp"), atual = sel.value;\n    sel.replaceChildren(el("option",{value:""},"Todas"), ...(estado?.empresas||[]).map(e => el("option",{value:e.id}, e.nome + (e.cnpj ? " \xB7 " + fmtCnpj(e.cnpj) : ""))));\n    sel.value = atual;\n    const q = new URLSearchParams({ q:$("h-q").value, emp:sel.value, comp:$("h-comp").value, de:$("h-de").value, ate:$("h-ate").value, sit:$("h-sit").value, amb:$("h-amb").value });\n    try { res = await api("/api/notas/busca?" + q); } catch(e){ tb.replaceChildren(el("tr",{}, el("td",{colspan:"6"}, e.message))); return; }\n    const h = res.notas;\n    $("h-total").textContent = res.total ? `${res.total} nota${res.total>1?"s":""}` + (res.total>h.length ? ` (mostrando as ${h.length} mais recentes)` : "") : "";\n    tb.replaceChildren();\n    if(!h.length){ tb.append(el("tr",{}, el("td",{colspan:"6",class:"empty"}, q.toString().replace(/[^=&]+=(&|$)/g,"") ? "Nenhuma nota encontrada com esses filtros." : "Nenhuma nota ainda."))); return; }\n    for(const r of h){\n      const acoes = el("div",{class:"row"});\n      const doc = (p) => link(p + r.chave) + "&e=" + encodeURIComponent(r.empresa);\n      const cp = botaoConsultaPublica(r); if(cp) acoes.append(cp);\n      if(["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("a",{class:"btn small",href:doc("/danfe/"),target:"_blank"}, r.tipo==="nfse"?"DANFSe":"DANFE"), el("a",{class:"btn small",href:doc("/xml/")},"XML"), el("a",{class:"btn small",href:doc("/pdf/")+"&baixar=1"},"PDF"), el("a",{class:"btn small",href:doc("/zip/")},"ZIP"));\n      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>validar({ empresa:r.empresa, chave:r.chave })},"Validar"));\n      if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small","data-conferir-ibscbs":r.chave,onclick:()=>conferirIbsCbsNota(r)},"Conferir IBS/CBS"));\n      if(r.empresa === estado.ativa){\n        acoes.append(el("button",{type:"button",class:"btn small",onclick:async (ev)=>{ ev.target.disabled=true; try{ await api("/api/nfe/consultar",{chave:r.chave}); }catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"},e.message)); } renderHist(); carregar(); }},"Consultar"));\n        if(r.status==="autorizada" && r.tipo==="nfse" && r.chaveNfse) acoes.append(el("button",{type:"button",class:"btn small",onclick:()=>iniciarSubst(r)},"Substituir"));\n        if(r.tipo==="nfse" && ["autorizada","cancelada","substituida"].includes(r.status)) acoes.append(el("button",{type:"button",class:"btn small","data-copiar":r.chave,onclick:()=>iniciarCopia(r)},"Copiar"));\n        if(r.tipo==="nfse" && r.status==="rejeitada" && r.confirmacao) acoes.append(el("button",{type:"button",class:"btn small","data-ver-pedido":r.confirmacao.id,onclick:async ()=>{\n          const box = $("h-cancel");\n          try { const n = await api("/api/nfse/confirmacao?id=" + encodeURIComponent(r.confirmacao.id)); mostrarEm(box, n); box.scrollIntoView({ block:"start" }); }\n          catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); }\n        }},"Envio sem c\xF3digo municipal"));\n        if(r.status==="autorizada") acoes.append(el("button",{type:"button",class:"btn small danger",onclick:()=>avisoCancel(r)},"Cancelar"));\n      } else {\n        acoes.append(el("button",{type:"button",class:"btn small",title:"Consultar e cancelar usam o certificado da empresa: selecione-a primeiro",onclick:()=>{ $("emp-sel").value = r.empresa; $("emp-sel").dispatchEvent(new Event("change")); }},"Selecionar empresa"));\n      }\n      tb.append(el("tr",{},\n        el("td",{class:"val"}, r.dhEmi ? `${r.dhEmi.slice(8,10)}/${r.dhEmi.slice(5,7)}/${r.dhEmi.slice(2,4)} ${r.dhEmi.slice(11,16)}` : "", el("div",{class:"hint"}, "Comp. " + r.competencia.slice(5,7) + "/" + r.competencia.slice(0,4))),\n        el("td",{class:"val"}, r.tipo==="nfse" ? `NFS-e ${r.nNFSe || "DPS "+r.numero}` : `NF-e ${r.numero}`, " ", el("span",{class:"pill "+(r.tpAmb===1?"p":"h")}, r.tpAmb===1?"real":"teste")),\n        el("td",{}, el("div",{}, r.cliente||""), el("div",{class:"hint"}, (r.docTomador ? fmtCnpj(r.docTomador) + " \xB7 " : "") + "por " + r.empresaNome)),\n        el("td",{class:"val"}, brl(r.total)),\n        el("td",{}, el("span",{class:"pill "+r.status}, r.status==="numero_usado" ? "n\xFAmero j\xE1 usado" : r.status), r.validacao ? el("span",{class:"pill "+(r.validacao.ok?"emitida":"rejeitada"),title:"\xDAltima valida\xE7\xE3o: "+new Date(r.validacao.quando).toLocaleString("pt-BR")}, r.validacao.ok ? "validada" : "com problema") : null, r.avisoIbsCbs ? el("div",{class:"hint aviso"}, r.avisoIbsCbs) : null, r.avisoEnvio ? el("div",{class:"hint aviso"}, r.avisoEnvio) : null, r.confirmacao && r.confirmacao.estado==="cancelada" ? el("div",{class:"hint"}, "Emiss\xE3o interrompida pelo usu\xE1rio ap\xF3s a recusa do c\xF3digo municipal.") : r.confirmacao && r.confirmacao.estado==="pendente" ? el("div",{class:"hint aviso"}, "Aguardando sua decis\xE3o sobre o envio sem o c\xF3digo municipal.") : null, r.motivo ? el("div",{class:"hint"}, r.motivo) : r.enviandoDesde ? el("div",{class:"hint"}, "Sendo enviada" + (r.enviadoPor ? " por " + r.enviadoPor : "") + ". Atualize em instantes.") : null),\n        el("td",{}, acoes)));\n    }\n  }\n\n  // Aviso antes de cancelar: multas da LC 214/2025 (inclu\xEDdas pela LC 227/2026), prazos e como corrigir sem cancelar.\n  // S\xF3 entra aqui o que foi conferido na lei e nas normas da NF-e/NFS-e; cada multa tem o link do PDF grifado.\n  function avisoCancel(r){\n    const nfse = r.tipo === "nfse", teste = r.tpAmb !== 1, total = Number(r.total) || 0;\n    const ano = Number(String(nfse ? (r.competencia || r.dhEmi) : (r.dhEmi || r.competencia) || "").slice(0,4)) || new Date().getFullYear();\n    const lei = (k) => TRECHOS[k] ? el("span",{class:"lei"}, "(", linkTrecho(k, TRECHOS[k].rotulo.split(" (")[0]), ")") : null;\n    const li = (k, ...txt) => el("li",{}, ...txt, " ", lei(k));\n    const horas = r.dhEmi ? (Date.now() - new Date(r.dhEmi).getTime()) / 36e5 : null;\n    const corpo = el("div",{class:"corpo"});\n    corpo.append(el("h3",{}, `Antes de cancelar a ${nfse ? "NFS-e n\xBA " + (r.nNFSe || "") : "NF-e n\xBA " + r.numero}`),\n      el("div",{class:"hint"}, `${r.cliente || ""} \xB7 ${brl(total)}`));\n    if(teste) corpo.append(el("div",{class:"banner info"}, "Esta \xE9 uma nota de teste (homologa\xE7\xE3o), sem valor fiscal: cancelar n\xE3o gera multa. O aviso abaixo \xE9 o que vale para as notas reais."));\n\n    // Multas\n    const multas = el("ul",{},\n      li("multa-cancelamento", el("b",{}, "66% do tributo de refer\xEAncia"), nfse ? " se cancelar depois que o servi\xE7o foi prestado (o fato gerador j\xE1 ocorreu)." : " se cancelar depois que a mercadoria saiu (o fato gerador j\xE1 ocorreu)."),\n      li("multa-cancelamento", el("b",{}, "33% do tributo de refer\xEAncia"), " se cancelar depois do prazo de cancelamento."),\n      li("multa-reincidencia", "Repetir a mesma infra\xE7\xE3o em at\xE9 3 anos aumenta a multa em ", el("b",{}, "50%"), "."),\n      li("multa-involuntaria", "Vale mesmo sem m\xE1-f\xE9: erro de digita\xE7\xE3o tamb\xE9m \xE9 infra\xE7\xE3o."));\n    corpo.append(el("h4",{}, "Cancelar pode gerar multa"), multas);\n\n    // Quanto seria nesta nota\n    if(ano <= 2026){\n      const ref = total * 0.18;\n      corpo.append(el("div",{class:"banner warn"},\n        el("div",{}, el("b",{}, "Nesta nota (2026): "), `o tributo de refer\xEAncia \xE9 18% do valor (6% CBS + 12% IBS), ou seja ${brl(ref)}. A multa seria de at\xE9 `, el("b",{}, brl(ref*0.66)), ` (66%) ou `, el("b",{}, brl(ref*0.33)), ` (33%). `, lei("tributo-referencia")),\n        el("div",{class:"hint"}, "Em 2026, se houver auto de infra\xE7\xE3o, a empresa \xE9 intimada e tem 60 dias para regularizar; atendendo, a multa \xE9 extinta. Essa folga vale s\xF3 para fatos geradores de 2026. ", lei("multa-2026-60dias"))));\n    } else {\n      corpo.append(el("div",{class:"banner warn"},\n        el("div",{}, el("b",{}, `Nesta nota (${ano}): `), "o tributo de refer\xEAncia \xE9 a al\xEDquota de refer\xEAncia da CBS fixada pelo Senado vezes o valor da nota, mais o dobro dela para o IBS (at\xE9 2032). Vale mesmo para optante do Simples, nota isenta ou com redu\xE7\xE3o. ", lei("tributo-referencia")),\n        el("div",{class:"hint"}, "A folga de 60 dias para regularizar depois da intima\xE7\xE3o valia s\xF3 para 2026. ", lei("multa-2026-60dias"))));\n    }\n    corpo.append(el("div",{class:"hint"}, "Se a multa for aplicada, pagar no prazo de impugna\xE7\xE3o d\xE1 50% de desconto (parcelar, 40%). ", lei("multa-reducoes")));\n\n    // Prazo\n    const prazo = el("ul",{});\n    if(nfse){\n      prazo.append(el("li",{}, "O prazo para cancelar a NFS-e \xE9 definido pela prefeitura no Emissor Nacional. Passou do prazo, o Emissor Nacional recusa o cancelamento (erro E0822)."));\n    } else {\n      prazo.append(el("li",{}, el("b",{}, "NF-e: at\xE9 24 horas depois da autoriza\xE7\xE3o"), " e s\xF3 se a mercadoria ainda n\xE3o saiu. ", el("span",{class:"hint"}, "(Ajuste SINIEF 07/05, cl\xE1usula 12\xAA; no Par\xE1, RICMS-PA art. 182-N)")));\n      if(horas != null) prazo.append(el("li",{}, horas > 24 ? el("b",{style:"color:var(--bad)"}, `Esta nota foi emitida h\xE1 ${Math.floor(horas)} horas: o prazo normal j\xE1 passou.`) : `Esta nota foi emitida h\xE1 ${horas < 1 ? "menos de 1 hora" : Math.floor(horas) + " hora" + (Math.floor(horas) > 1 ? "s" : "")}.`));\n    }\n    corpo.append(el("h4",{}, "Prazo"), prazo);\n\n    // Como corrigir sem cancelar\n    const alt = el("ul",{});\n    if(nfse){\n      alt.append(\n        el("li",{}, el("b",{}, "Dado errado (tomador, descri\xE7\xE3o, c\xF3digo do servi\xE7o, valor): "), "use ", el("b",{}, "Substituir"), ". O EmiteJ\xE1 emite a nota corrigida e o Emissor Nacional cancela a original por substitui\xE7\xE3o, ligando uma \xE0 outra."),\n        el("li",{}, "A NFS-e do Emissor Nacional n\xE3o tem carta de corre\xE7\xE3o: a corre\xE7\xE3o \xE9 feita pela substitui\xE7\xE3o."),\n        el("li",{class:"hint"}, "A LC 214 n\xE3o fala da substitui\xE7\xE3o. At\xE9 sair o regulamento, n\xE3o d\xE1 para garantir que ela fique fora da multa; na d\xFAvida, confirme com o contador."));\n    } else {\n      alt.append(\n        el("li",{}, el("b",{}, "Erro simples"), " (descri\xE7\xE3o, endere\xE7o, dados que n\xE3o mudam valor, imposto, quem compra ou vende, nem a data): ", el("b",{}, "carta de corre\xE7\xE3o (CC-e)"), ". ", el("span",{class:"hint"}, "(Conv\xEAnio SINIEF s/n\xBA de 1970, art. 7\xBA, \xA7 1\xBA-A)")),\n        el("li",{}, el("b",{}, "Valor a menos: "), "NF-e complementar."),\n        el("li",{}, el("b",{}, "Mercadoria devolvida: "), "NF-e de devolu\xE7\xE3o. ", el("b",{}, "Valor a mais"), " ou abatimento: quem apura IBS/CBS por fora do DAS (Simples h\xEDbrido ou regime regular) usa a nota de cr\xE9dito. ", el("span",{class:"hint"}, "(NT 2025.002-RTC, finalidades 4 e 5)")),\n        el("li",{class:"hint"}, "O EmiteJ\xE1 ainda n\xE3o emite CC-e, complementar, devolu\xE7\xE3o nem nota de cr\xE9dito: use o sistema da SEFAZ ou fale com o contador."));\n    }\n    corpo.append(el("h4",{}, "Como corrigir sem cancelar"), alt,\n      el("div",{class:"hint"}, "Para n\xE3o precisar cancelar: antes de emitir, confira o cliente, o valor e o c\xF3digo do servi\xE7o."));\n\n    const dlg = el("dialog",{class:"aviso"});\n    const fechar = () => { dlg.close(); dlg.remove(); };\n    const pe = el("div",{class:"pe"});\n    if(nfse && r.chaveNfse) pe.append(el("button",{type:"button",class:"btn"}, "Corrigir com substitui\xE7\xE3o"));\n    pe.append(el("button",{type:"button",class:"btn primary"}, "N\xE3o cancelar"), el("button",{type:"button",class:"btn danger"}, "Entendi, quero cancelar"));\n    const bts = pe.querySelectorAll("button");\n    if(nfse && r.chaveNfse) bts[0].onclick = () => { fechar(); iniciarSubst(r); };\n    bts[bts.length-2].onclick = fechar;\n    bts[bts.length-1].onclick = () => { fechar(); pedirCancel(r); $("h-cancel").scrollIntoView({behavior:"smooth", block:"center"}); };\n    dlg.addEventListener("cancel", () => dlg.remove());\n    dlg.append(corpo, pe);\n    document.body.append(dlg);\n    dlg.showModal();\n    bts[bts.length-2].focus();\n  }\n\n  function pedirCancel(r){\n    const j = el("textarea",{placeholder:"Motivo do cancelamento (15 a 255 caracteres)"});\n    const mot = el("select",{}, el("option",{value:"1"},"Erro na emiss\xE3o"), el("option",{value:"2"},"Servi\xE7o n\xE3o prestado"), el("option",{value:"9"},"Outros"));\n    const chk = el("input",{type:"checkbox"});\n    const go = el("button",{type:"button",class:"btn danger"},"Confirmar cancelamento");\n    if(r.tpAmb===1){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }\n    go.onclick = async () => {\n      const t = j.value.trim(); if(t.length<15 || t.length>255){ j.focus(); return; }\n      go.disabled = true; go.textContent = "Cancelando\u2026";\n      try { await api("/api/nfe/cancelar", { chave:r.chave, justificativa:t, motivo: Number(mot.value), confirmarProducao: r.tpAmb===1 }); $("h-cancel").replaceChildren(el("div",{class:"result ok"},"Nota cancelada.")); renderHist(); }\n      catch(e){ $("h-cancel").replaceChildren(el("div",{class:"result err"}, e.message)); }\n    };\n    $("h-cancel").replaceChildren(el("div",{class:"confirm isprod"},\n      el("strong",{}, `Cancelar a ${r.tipo==="nfse" ? "NFS-e n\xBA "+(r.nNFSe||"") : "NF-e n\xBA "+r.numero} de ${r.cliente} (${brl(r.total)})`),\n      r.tipo==="nfse" ? el("label",{}, el("b",{},"Motivo"), mot) : null,\n      el("label",{}, el("b",{},"Justificativa"), j),\n      r.tpAmb===1 ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Quero cancelar esta nota real.") : null,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"N\xE3o cancelar"))));\n  }\n\n  // ---------- c\xF3pia personalizada de NFS-e ----------\n  // A pessoa escolhe os grupos de campos. A escolha fica lembrada neste computador. Compet\xEAncia e classifica\xE7\xE3o IBS/CBS\n  // nunca s\xE3o copiadas; o tomador vem do cadastro atual. O servidor monta a c\xF3pia (/api/nfse/copiar) sem tocar na original.\n  const CHAVE_GRUPOS = "emiteja:copia:grupos";\n  function gruposSalvos(){ const todos = (estado?.copia?.grupos||[]).map(g => g.id); try { const v = JSON.parse(localStorage.getItem(CHAVE_GRUPOS)); if(Array.isArray(v)) return v.filter(x => todos.includes(x)); } catch {} return todos; }\n  function escolhaGrupos(onchange){\n    const marcados = new Set(gruposSalvos());\n    const resumo = el("span",{class:"hint","data-resumo-copia":""});\n    const caixas = (estado?.copia?.grupos||[]).map(g => { const c = el("input",{type:"checkbox","data-grupo":g.id}); c.checked = marcados.has(g.id);\n      c.onchange = () => { atual(); try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(ler())); } catch {} if(onchange) onchange(); }; return el("label",{class:"marcar"}, c, g.nome); });\n    const ler = () => caixas.map(l => l.querySelector("input")).filter(c => c.checked).map(c => c.dataset.grupo);\n    const atual = () => { const g = ler(), nomes = (estado?.copia?.grupos||[]).filter(x => g.includes(x.id)).map(x => x.nome);\n      resumo.textContent = "Ser\xE1 copiado: " + (nomes.length ? nomes.join(", ") : "nada") + ". Nunca copiado: " + (estado?.copia?.nunca||[]).join("; ") + "."; };\n    atual();\n    const box = el("div",{class:"sugestoes","data-escolha-copia":""}, el("b",{}, "Escolher o que copiar (NFS-e)"), el("div",{class:"row",style:"flex-wrap:wrap;gap:6px 18px"}, ...caixas), resumo);\n    return { box, ler };\n  }\n  let escolhaLote = null;\n  function montarEscolhaLote(){ if(escolhaLote || !estado?.copia) return; escolhaLote = escolhaGrupos(() => refazer()); $("l-grupos").replaceChildren(escolhaLote.box); }\n\n  // C\xF3pia de uma NFS-e do hist\xF3rico para a emiss\xE3o avulsa.\n  let copiandoDe = null, copiaExtra = {};\n  function pararCopia(){ copiandoDe = null; copiaExtra = {}; $("s-copia").replaceChildren(); }\n  function iniciarCopia(r){\n    const esc = escolhaGrupos();\n    const comp = el("input",{type:"date",id:"h-copia-comp"});\n    const msg = el("div",{});\n    const go = el("button",{type:"button",class:"btn primary","data-preencher-copia":""}, "Preencher a emiss\xE3o");\n    go.onclick = async () => {\n      if(!comp.value){ msg.replaceChildren(el("div",{class:"result err"}, "Informe a compet\xEAncia da nova nota (a da nova opera\xE7\xE3o).")); comp.focus(); return; }\n      try {\n        const res = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: esc.ler(), competencia: comp.value, itens: [{ chave: r.chave }] });\n        const c = res.itens[0]; if(c.erro) throw new Error(c.erro);\n        preencherCopia(r, c); $("h-cancel").replaceChildren();\n      } catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }\n    };\n    $("h-cancel").replaceChildren(el("div",{class:"confirm","data-copia":r.chave},\n      el("strong",{}, `Copiar a NFS-e n\xBA ${r.nNFSe || r.numero} de ${r.cliente || "\u2014"} para uma nota nova`),\n      el("span",{class:"hint"}, "A nota original e os XMLs dela n\xE3o mudam. A nova nota ter\xE1 n\xFAmero pr\xF3prio e hist\xF3rico pr\xF3prio."),\n      esc.box, el("label",{}, el("b",{}, "Compet\xEAncia da nova nota"), comp), msg,\n      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>$("h-cancel").replaceChildren()},"N\xE3o copiar"))));\n    $("h-cancel").scrollIntoView({ block:"start" });\n  }\n  function preencherCopia(r, c){\n    pararSubst(); pararCopia();\n    const d = c.dados, emp = estado.empresa || {}, tem = (g) => c.copiado.includes((estado.copia.grupos.find(x => x.id===g)||{}).nome);\n    // o que n\xE3o foi escolhido fica vazio ou no padr\xE3o atual da empresa: nada da nota antiga entra sem ter sido marcado\n    $("s-tomador").value = ""; docDosCampos = ""; limparTomadorEmissao(); $("s-doc").value = "";\n    if(d.toma){ $("s-doc").value = d.toma.doc || ""; for(const [k,i] of Object.entries(S_TOMA)) $(i).value = d.toma[k] || ""; docDosCampos = d.toma.doc || "";\n      if(tomadores.some(t => t.doc === d.toma.doc)) $("s-tomador").value = d.toma.doc; }\n    $("s-desc").value = d.descricao || ""; $("s-valor").value = d.valor!=null ? String(d.valor).replace(".",",") : ""; $("s-obs").value = d.observacoes || "";\n    $("s-ret").value = String(tem("iss") && d.retencao ? d.retencao : 1);\n    $("s-aliq").value = tem("iss") && d.aliquota!=null ? String(d.aliquota).replace(".",",") : (emp.aliqIss || "");\n    $("s-ctn").value = tem("codigos") && d.cTribNac ? d.cTribNac : (emp.cTribNac || "");\n    $("s-comp-data").value = d.competencia;\n    copiaExtra = {}; for(const k of ["cTribMun","cNBS","cLocPrestacao"]) if(d[k]) copiaExtra[k] = d[k];\n    copiandoDe = { chave: r.chave, numero: r.nNFSe || r.numero, confirmarNovaCopia: false };\n    const ja = (c.jaCopiada || []).filter(x => x.tpAmb === tpAmb);\n    const chkNova = el("input",{type:"checkbox","data-confirmar-nova-copia":""}); chkNova.onchange = () => { copiandoDe.confirmarNovaCopia = chkNova.checked; };\n    const extras = Object.entries(copiaExtra).map(([k,v]) => ({cTribMun:"c\xF3digo municipal",cNBS:"NBS",cLocPrestacao:"local da presta\xE7\xE3o"})[k] + " " + v);\n    $("s-copia").replaceChildren(el("div",{class:"confirm","data-copia-ativa":r.chave},\n      el("strong",{}, `C\xF3pia da NFS-e n\xBA ${copiandoDe.numero}: nota nova, com n\xFAmero pr\xF3prio`),\n      el("span",{}, "Copiado: " + (c.copiado.length ? c.copiado.join(", ") : "nada") + "."),\n      el("span",{class:"hint"}, "N\xE3o copiado: " + [...c.naoCopiado, ...c.nuncaCopiado].join("; ") + "."),\n      extras.length ? el("span",{class:"hint"}, "Tamb\xE9m v\xE3o na nota: " + extras.join(", ") + ".") : null,\n      ...c.avisos.map(a => el("span",{class:"hint",style:"color:var(--warn)","data-aviso-copia":""}, a)),\n      ja.length ? el("span",{class:"hint",style:"color:var(--bad, #b00020)"}, "Esta nota j\xE1 foi emitida de novo neste ambiente: " + ja.map(x => x.numero).join(", ") + ".") : null,\n      ja.length ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chkNova, "Quero emitir outra c\xF3pia desta nota.") : null,\n      el("div",{class:"row"}, el("button",{type:"button",class:"btn small",onclick:()=>{ pararCopia(); $("s-clear").click(); }},"Desfazer c\xF3pia"))));\n    document.querySelector(\'nav.menu button[data-p="p-nfse"]\').click();\n    mostrarPrev("s"); agendarPreviaRtc();\n  }\n\n  // ---------- lote do m\xEAs ----------\n  const MESES = ["janeiro","fevereiro","mar\xE7o","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];\n  const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };\n  (function(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); $("l-mes").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"); })();\n  // Avan\xE7a "passo" meses toda refer\xEAncia a m\xEAs escrita no texto: "outubro/2026", "outubro de 2026", "10/2026", "out/26" e "outubro" sozinho.\n  function trocaMes(t, passo){\n    if(!t || !passo) return t;\n    const caso = (o, n) => o===o.toUpperCase() ? n.toUpperCase() : o[0]===o[0].toUpperCase() ? n[0].toUpperCase()+n.slice(1) : n;\n    const sem = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036F]/g,"");\n    const idx = (nome) => MESES.findIndex(m => nome.length===3 ? sem(m).startsWith(sem(nome)) : sem(m)===sem(nome));\n    const mais = (m, a) => { const n = a*12 + m + passo; return [n%12, Math.floor(n/12)]; };\n    const nomes = MESES.map(m => m.replace("\xE7","[\xE7c]")).join("|"), abrevs = MESES.map(m => m.slice(0,3).replace("\xE7","[\xE7c]")).join("|");\n    const usados = []; // o que j\xE1 foi trocado fica guardado, para n\xE3o trocar duas vezes\n    const guarda = (x) => { usados.push(x); return "\\u0000" + (usados.length-1) + "\\u0001"; };\n    t = t.replace(new RegExp(`(?<![\\\\p{L}])(${nomes})(\\\\s*(?:/|de|-)\\\\s*)(\\\\d{4})(?!\\\\d)`,"giu"), (m,n,sep,a) => { const [nm,na] = mais(idx(n), Number(a)); return guarda(caso(n, MESES[nm]) + sep + na); });\n    t = t.replace(new RegExp(`(?<![\\\\p{L}])(${abrevs})(\\\\s*[/.-]\\\\s*)(\\\\d{4}|\\\\d{2})(?!\\\\d)`,"giu"), (m,n,sep,a) => { const y = a.length===2 ? 2000+Number(a) : Number(a); const [nm,na] = mais(idx(n), y); return guarda(caso(n, MESES[nm].slice(0,3)) + sep + (a.length===2 ? String(na%100).padStart(2,"0") : na)); });\n    t = t.replace(/(?<![\\d/])(0?[1-9]|1[0-2])([/.-])(20\\d{2})(?!\\d)/g, (m,mm,sep,a) => { const [nm,na] = mais(Number(mm)-1, Number(a)); return guarda(String(nm+1).padStart(2,"0") + sep + na); });\n    t = t.replace(new RegExp(`(?<![\\\\p{L}])(${nomes})(?![\\\\p{L}])`,"giu"), (m,n) => guarda(caso(n, MESES[mais(idx(n), 2000)[0]])));\n    return t.replace(/\\u0000(\\d+)\\u0001/g, (m,k) => usados[Number(k)]);\n  }\n  const nMes = (ym) => { const [a,m] = ym.split("-").map(Number); return a*12 + m - 1; };\n  const ymDe = (n) => Math.floor(n/12) + "-" + String(n%12 + 1).padStart(2,"0");\n  // Avan\xE7a uma data AAAA-MM-DD em "k" meses, sem passar do fim do m\xEAs nem de hoje.\n  function avancar(data, k){\n    const ym = ymDe(nMes(data.slice(0,7)) + k), fim = new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0).getDate();\n    const r = ym + "-" + String(Math.min(Number(data.slice(8,10)) || 1, fim)).padStart(2,"0"), hoje = hojeLocal();\n    return r > hoje ? hoje : r;\n  }\n  // NF-e: como antes (copia cliente, produtos e valores). NFS-e: o servidor monta s\xF3 o que foi escolhido.\n  function prepararNfe(o){\n    const d = JSON.parse(JSON.stringify(o.dados || {}));\n    const passo = o.dhEmi ? Math.max(0, nMes(hojeLocal().slice(0,7)) - nMes(o.dhEmi.slice(0,7))) : 0;\n    if($("l-trocames").checked){ d.descricao = trocaMes(d.descricao, passo); d.observacoes = trocaMes(d.observacoes, passo); }\n    const jaAqui = (o.copias||[]).filter(c => c.tpAmb===tpAmb);\n    return { o, d, sel: !o.erro && !jaAqui.length, res: null };\n  }\n  async function prepararLote(lista){\n    const comp = $("l-comp").value, nfse = lista.filter(o => !o.erro && o.tipo==="nfse");\n    let copias = [];\n    if(comp && nfse.length){\n      montarEscolhaLote();\n      const r = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: escolhaLote ? escolhaLote.ler() : [], competencia: comp,\n        itens: nfse.map(o => o.deArquivo ? { dados: o.dados } : { chave: o.chave }) });\n      copias = r.itens;\n    }\n    let k = 0;\n    return lista.map(o => {\n      if(o.erro || o.tipo!=="nfse") return prepararNfe(o);\n      if(!comp) return { o, d: null, sel: false, res: null, espera: "Informe a compet\xEAncia das novas NFS-e (acima) para preparar a c\xF3pia." };\n      const c = copias[k++] || { erro: "Sem resposta." };\n      if(c.erro) return { o, d: null, sel: false, res: null, espera: c.erro };\n      const d = c.dados;\n      const antes = (o.dados && o.dados.competencia) || o.dhEmi || "";\n      const passo = antes ? nMes(comp.slice(0,7)) - nMes(antes.slice(0,7)) : 0;\n      if($("l-trocames").checked && passo){ if(d.descricao) d.descricao = trocaMes(d.descricao, passo); if(d.observacoes) d.observacoes = trocaMes(d.observacoes, passo); }\n      const jaAqui = (o.copias||[]).filter(c2 => c2.tpAmb===tpAmb);\n      return { o, d, copia: c, sel: !jaAqui.length, res: null };\n    });\n  }\n  async function carregarLote(lista, origem){\n    const tipo = $("l-tipo").value;\n    montarEscolhaLote();\n    try { lote = await prepararLote(lista.filter(o => !tipo || o.tipo===tipo || o.erro)); }\n    catch(e){ $("l-msg").textContent = e.message; return; }\n    const ok = lote.filter(i => !i.o.erro).length;\n    $("l-msg").textContent = ok ? `${ok} nota(s) ${origem}.` : `Nenhuma nota ${origem}.`;\n    renderLote();\n  }\n  $("l-buscar").onclick = async () => {\n    if(loteRodando) return;\n    $("l-msg").textContent = "Buscando\u2026";\n    try { await carregarLote(await api("/api/lote/origem?mes=" + encodeURIComponent($("l-mes").value)), "autorizadas em " + $("l-mes").value.split("-").reverse().join("/")); }\n    catch(e){ $("l-msg").textContent = e.message; }\n  };\n  $("l-xml").onchange = async () => {\n    if(loteRodando) return;\n    const fs_ = [...$("l-xml").files]; $("l-xml").value = ""; if(!fs_.length) return;\n    $("l-msg").textContent = "Lendo os arquivos\u2026";\n    const b64 = async (f) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for(let i=0;i<u.length;i+=32768) s += String.fromCharCode.apply(null, u.subarray(i, i+32768)); return btoa(s); };\n    try { const arquivos = await Promise.all(fs_.map(async f => /\\.pdf$/i.test(f.name) || f.type==="application/pdf" ? { nome: f.name, pdfBase64: await b64(f) } : { nome: f.name, xml: await f.text() }));\n      await carregarLote((await api("/api/lote/importar", { arquivos })).map(o => ({ ...o, deArquivo: true })), "lidas dos arquivos"); }\n    catch(e){ $("l-msg").textContent = e.message; }\n  };\n  // Mudou compet\xEAncia, grupos ou o m\xEAs no texto: prepara de novo as que ainda n\xE3o foram emitidas (a marca\xE7\xE3o fica).\n  async function refazer(){\n    if(loteRodando || !lote.length) return;\n    const pend = lote.filter(i => !i.res), feitos = lote.filter(i => i.res);\n    try { const novos = await prepararLote(pend.map(i => i.o)); novos.forEach((n, k) => { if(n.d && pend[k].d && !pend[k].sel) n.sel = false; }); lote = [...feitos, ...novos]; }\n    catch(e){ $("l-msg").textContent = e.message; return; }\n    renderLote();\n  }\n  $("l-trocames").onchange = refazer; $("l-comp").onchange = refazer;\n  const totalItem = (i) => i.o.tipo==="nfse" ? money(i.d.valor) : (i.d.itens||[]).reduce((t,p) => t + Math.round(money(p.qtd)*money(p.vu)*100)/100, 0);\n  // Bot\xE3o que passa o texto inteiro (inclusive o j\xE1 digitado) para MAI\xDASCULAS.\n  function botaoMaiusculas(inp){\n    const b = el("button",{type:"button", class:"btn small", title:"Passa todo o texto da descri\xE7\xE3o para letras mai\xFAsculas"}, "AA Tudo em mai\xFAsculas");\n    b.onclick = (ev) => { ev.preventDefault(); inp.value = inp.value.toLocaleUpperCase("pt-BR"); inp.dispatchEvent(new Event("input", {bubbles:true})); inp.focus(); };\n    return b;\n  }\n  document.querySelectorAll("[data-maiusculas]").forEach(b => { const inp = document.getElementById(b.dataset.maiusculas); const n = botaoMaiusculas(inp); b.replaceWith(n); });\n  function campo(label, valor, onv, opts){\n    opts = opts || {};\n    const inp = opts.area ? el("textarea",{}) : el("input",{class: opts.num ? "num" : "", inputmode: opts.num ? "decimal" : undefined});\n    inp.value = valor==null ? "" : (opts.num && typeof valor==="number" ? (opts.dec ? valor.toFixed(opts.dec) : String(valor)).replace(".",",") : valor);\n    inp.oninput = () => { onv(inp.value); rodapeLote(); };\n    const extra = opts.maiusculas ? el("span",{}, botaoMaiusculas(inp)) : null;\n    return el("label",{class: opts.wide ? "wide" : opts.cls || ""}, el("b",{},label), inp, extra);\n  }\n  // Bloco com o resto dos dados da nota, tudo edit\xE1vel. Abre sozinho quando a nota veio de PDF ou tem aviso.\n  function maisCampos(o, titulo, ...campos){\n    const det = el("details",{class:"wide"}, el("summary",{style:"cursor:pointer;font-weight:600;color:var(--accent)"}, "Editar " + titulo.toLowerCase()), el("div",{class:"grid", style:"margin-top:10px"}, ...campos));\n    if(o.origemPdf || o.aviso || (o.revisar && o.revisar.length) || o.abrirDetalhes) det.open = true;\n    return det;\n  }\n  function renderLote(){\n    const box = $("l-lista"); box.replaceChildren();\n    for(const i of lote){\n      const o = i.o, card = el("div",{class:"item lote-item"+(i.sel || i.res ? "" : " off")});\n      if(o.erro){ card.append(el("div",{class:"lote-topo"}, el("strong",{}, o.arquivo || o.numero || "Nota"), el("span",{class:"pill rejeitada"},"n\xE3o d\xE1 para copiar")), el("span",{class:"hint"}, o.erro)); box.append(card); continue; }\n      const chk = el("input",{type:"checkbox"}); chk.checked = i.sel; chk.disabled = !!i.res || loteRodando;\n      // Nota que j\xE1 tem c\xF3pia neste ambiente: vem desmarcada; se a pessoa marcar, fica expl\xEDcito que sai outra c\xF3pia.\n      const jaCopiada = (o.copias||[]).some(c => c.tpAmb===tpAmb);\n      const alertaNova = el("span",{class:"hint", style:"color:var(--bad, #b00020)","data-nova-copia":""});\n      const mostrarAlerta = () => { alertaNova.textContent = jaCopiada && i.sel ? "Aten\xE7\xE3o: voc\xEA marcou uma nota que j\xE1 foi emitida de novo. Ela ser\xE1 emitida outra vez." : ""; };\n      chk.onchange = () => { i.sel = chk.checked; i.novaCopia = jaCopiada && chk.checked; mostrarAlerta(); card.classList.toggle("off", !i.sel); rodapeLote(); };\n      mostrarAlerta();\n      const copias = (o.copias||[]).filter(c => c.tpAmb===tpAmb);\n      card.append(el("div",{class:"lote-topo"},\n        el("label",{class:"marcar"}, chk, `${o.tipo==="nfse" ? "NFS-e" : "NF-e"} \xB7 ${o.cliente || "Cliente n\xE3o identificado"}`),\n        el("span",{class:"hint"}, `copiada da ${o.numero}${o.dhEmi ? " de " + o.dhEmi.slice(8,10)+"/"+o.dhEmi.slice(5,7)+"/"+o.dhEmi.slice(0,4) : ""}`),\n        o.tpAmb ? el("span",{class:"pill "+(o.tpAmb===1?"p":"h")}, o.tpAmb===1?"real":"teste") : null));\n      if(copias.length) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, "J\xE1 emitida de novo a partir desta: " + copias.map(c => c.numero + " em " + c.dhEmi.slice(8,10)+"/"+c.dhEmi.slice(5,7)).join(", ") + ". Ficou desmarcada."), alertaNova);\n      if(o.aviso) card.append(el("span",{class:"hint", style:"color:var(--warn)"}, o.aviso));\n      if(o.tipo==="nfse" && !i.d){ chk.disabled = true; card.classList.add("off"); card.append(el("span",{class:"hint","data-espera":""}, i.espera || "")); box.append(card); continue; }\n      if(o.tipo==="nfse" && i.copia){\n        card.append(el("span",{class:"hint","data-copiado":""}, "Copiado: " + (i.copia.copiado.length ? i.copia.copiado.join(", ") : "nada") + ". Compet\xEAncia e classifica\xE7\xE3o IBS/CBS: da nova opera\xE7\xE3o e da empresa."));\n        i.copia.avisos.forEach(a => card.append(el("span",{class:"hint", style:"color:var(--warn)","data-aviso-copia":""}, a)));\n      }\n      const g = el("div",{class:"grid"});\n      if(o.tipo==="nfse"){\n        const ret = el("select",{}, el("option",{value:"1"},"N\xE3o retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);\n        ret.onchange = () => { i.d.retencao = Number(ret.value); };\n        g.append(campo("Descri\xE7\xE3o do servi\xE7o", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),\n          campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),\n          el("label",{}, el("b",{},"ISS"), ret),\n          // compet\xEAncia: a escolhida para o lote, igual para todas (n\xE3o se edita nota a nota)\n          el("label",{}, el("b",{},"Compet\xEAncia"), el("span",{"data-competencia-item":i.d.competencia}, i.d.competencia.split("-").reverse().join("/") + " (a do lote)")),\n          campo("Informa\xE7\xF5es complementares", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }));\n        const t = i.d.toma = i.d.toma || {};\n        g.append(maisCampos({ ...o, abrirDetalhes: i.copia && (i.copia.tomadorForaDoCadastro || !i.d.toma.doc || (i.copia.camposVazios||[]).length) }, "Cliente, endere\xE7o e c\xF3digos do servi\xE7o",\n          campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou raz\xE3o social", t.nome, v => t.nome = v, { cls:"wide" }),\n          campo("E-mail", t.email, v => t.email = v), campo("Telefone", t.fone, v => t.fone = v),\n          campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),\n          campo("N\xFAmero", t.numero, v => t.numero = v), campo("Complemento", t.complemento, v => t.complemento = v),\n          campo("Bairro", t.bairro, v => t.bairro = v), campo("C\xF3digo IBGE da cidade", t.cMun, v => t.cMun = v),\n          campo("C\xF3d. tributa\xE7\xE3o nacional", i.d.cTribNac, v => i.d.cTribNac = v), campo("C\xF3d. tributa\xE7\xE3o municipal", i.d.cTribMun, v => i.d.cTribMun = v),\n          campo("C\xF3digo NBS", i.d.cNBS, v => i.d.cNBS = v), campo("Al\xEDquota ISS (%)", i.d.aliquota, v => i.d.aliquota = v, { num:true })));\n      } else {\n        const lista = el("div",{class:"wide", style:"display:grid;gap:8px"});\n        (i.d.itens||[]).forEach(p => lista.append(el("div",{class:"item"}, el("div",{class:"grid"},\n          campo("Produto", p.descricao, v => p.descricao = v, { cls:"wide" }), campo("NCM", p.ncm, v => p.ncm = v), campo("Unidade", p.unidade, v => p.unidade = v),\n          campo("Qtd.", p.qtd, v => p.qtd = v, { num:true }), campo("Valor unit. (R$)", p.vu, v => p.vu = v, { num:true })))));\n        const t = i.d.dest = i.d.dest || {};\n        g.append(lista, campo("Observa\xE7\xF5es na nota", i.d.observacoes, v => i.d.observacoes = v, { area:true, wide:true }),\n          maisCampos(o, "Cliente e endere\xE7o",\n            campo("CPF ou CNPJ", t.doc, v => t.doc = v), campo("Nome ou raz\xE3o social", t.nome, v => t.nome = v, { cls:"wide" }),\n            campo("Inscri\xE7\xE3o estadual", t.ie, v => t.ie = v), campo("E-mail", t.email, v => t.email = v),\n            campo("CEP", t.cep, v => t.cep = v), campo("Logradouro", t.logradouro, v => t.logradouro = v, { cls:"wide" }),\n            campo("N\xFAmero", t.numero, v => t.numero = v), campo("Complemento", t.complemento, v => t.complemento = v),\n            campo("Bairro", t.bairro, v => t.bairro = v), campo("Munic\xEDpio", t.municipio, v => t.municipio = v),\n            campo("UF", t.uf, v => t.uf = v), campo("C\xF3digo IBGE da cidade", t.cMun, v => t.cMun = v)));\n      }\n      if(!i.res) card.append(g);\n      const st = el("div",{}); i.st = st;\n      if(i.res || i.ultimo) mostrarEm(st, i.res || i.ultimo); else if(i.erroEnvio) st.append(el("div",{class:"result err"}, i.erroEnvio));\n      card.append(st);\n      box.append(card);\n    }\n    rodapeLote();\n  }\n  function dadosLote(i){\n    const d = JSON.parse(JSON.stringify(i.d));\n    const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });\n    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = $("l-comp").value; delete d.ibsCbs; d.retencao = Number(d.retencao || 1); limpa(d.toma);\n      d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }\n    else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }\n    return d;\n  }\n  function rodapeLote(){\n    const box = $("l-rodape"); box.replaceChildren();\n    if(!lote.length) return;\n    const sel = lote.filter(i => i.sel && !i.res && !i.o.erro && i.d);\n    const total = sel.reduce((t,i) => t + (totalItem(i)||0), 0);\n    const prod = tpAmb===1;\n    const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, sel.length ? `Revisar e emitir ${sel.length} nota(s)` : "Nenhuma nota marcada");\n    go.disabled = !sel.length || loteRodando;\n    go.onclick = () => {\n      const chk = el("input",{type:"checkbox"});\n      const ok = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? `Emitir ${sel.length} nota(s) reais` : `Emitir ${sel.length} nota(s) em teste`);\n      if(prod){ ok.disabled = true; chk.onchange = () => ok.disabled = !chk.checked; }\n      const nf = sel.filter(i => i.o.tipo==="nfse").length;\n      ok.onclick = () => emitirLote(sel, prod);\n      box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},\n        el("strong",{}, prod ? "Lote em PRODU\xC7\xC3O" : "Lote em teste (sem valor fiscal)"),\n        el("dl",{}, ...[["Emitente", nomeEmpresa()],["Notas", `${nf} NFS-e e ${sel.length-nf} NF-e`],["Total", brl(total)],["Numera\xE7\xE3o", "a pr\xF3xima de cada tipo, uma depois da outra"]].flatMap(([k,v]) => [el("dt",{},k), el("dd",{},v)])),\n        prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi as notas. Elas t\xEAm valor fiscal.") : null,\n        el("div",{class:"row"}, ok, el("button",{type:"button",class:"btn",onclick:rodapeLote},"Voltar e editar"))));\n    };\n    box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));\n  }\n  async function emitirLote(sel, prod){\n    // Todas as NFS-e com exatamente a compet\xEAncia escolhida agora; se mudou depois de preparar, prepara de novo antes.\n    const comp = $("l-comp").value;\n    if(sel.some(i => i.o.tipo==="nfse" && (!comp || i.d.competencia !== comp))){ $("l-msg").textContent = "A compet\xEAncia mudou ou est\xE1 vazia. Confira a compet\xEAncia acima e revise as notas de novo."; await refazer(); return; }\n    loteRodando = true; renderLote();\n    const info = el("div",{class:"result wait"}, "Emitindo uma nota de cada vez. N\xE3o feche o EmiteJ\xE1."); $("l-rodape").replaceChildren(info);\n    let feitas = 0, erros = 0, parou = "";\n    for(const i of sel){\n      i.ultimo = null; i.erroEnvio = null;\n      i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando\u2026"));\n      try {\n        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}) });\n        mostrarEm(i.st, r); i.ultimo = r;\n        if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;\n        if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situa\xE7\xE3o incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }\n      } catch(e){\n        erros++; i.erroEnvio = e.message; i.st.replaceChildren(el("div",{class:"result err"}, e.message));\n        if(/certificado|empresa selecionada|situa\xE7\xE3o incerta|Confirme/i.test(e.message)){ parou = e.message; break; }\n      }\n    }\n    loteRodando = false; carregar();\n    const resto = lote.filter(i => i.sel && !i.res && !i.o.erro && i.d).length;\n    renderLote();\n    $("l-rodape").prepend(el("div",{class:"result "+(erros||parou ? "err" : "ok")},\n      el("strong",{}, `${feitas} nota(s) emitida(s)` + (erros ? `, ${erros} com problema` : "") + "."),\n      parou ? el("span",{}, "Parei: " + parou) : null,\n      resto ? el("span",{}, `${resto} nota(s) continuam marcadas. Corrija e clique em emitir de novo.`) : null));\n  }\n\n  $("sair").onclick = async () => { try { await api("/api/sair", {}); } catch {} document.body.replaceChildren(el("div",{class:"wrap"}, el("h1",{},"EmiteJ\xE1 fechado"), el("p",{},"Pode fechar esta aba."))); };\n\n  addItem(); carregar();\n})();\n</script>\n</body>\n</html>\n';
 
 // certs/icp-brasil.pem
 var icp_brasil_default = "";
 
 // src/nfse.js
 var import_node_https2 = __toESM(require("node:https"), 1);
+var import_node_http = __toESM(require("node:http"), 1);
 var import_node_zlib = __toESM(require("node:zlib"), 1);
 
 // src/nfe.js
@@ -87090,8 +87091,8 @@ function icmsXml(emp, it2, crt) {
   if (["40", "41", "50"].includes(cst)) return { xml: `<ICMS><ICMS40><orig>${orig}</orig><CST>${cst}</CST></ICMS40></ICMS>`, vBC: 0, vICMS: 0 };
   throw erro(`CST de ICMS ${cst} ainda n\xE3o \xE9 suportado. Use 00, 40, 41 ou 50.`);
 }
-function pisCofinsXml(grupo4, cst, aliq, vProd) {
-  const G2 = grupo4;
+function pisCofinsXml(grupo5, cst, aliq, vProd) {
+  const G2 = grupo5;
   cst = String(cst || "07").padStart(2, "0");
   if (["01", "02"].includes(cst)) {
     const v3 = r2(vProd * Number(aliq || 0) / 100);
@@ -87191,12 +87192,17 @@ var WSDL = {
 };
 var NS = "http://www.portalfiscal.inf.br/nfe";
 function abrirCertificado(pfxBuffer, senha) {
-  let p12;
+  let asn1, p12;
   try {
-    const der = import_node_forge.default.util.createBuffer(pfxBuffer.toString("binary"));
-    p12 = import_node_forge.default.pkcs12.pkcs12FromAsn1(import_node_forge.default.asn1.fromDer(der), senha);
+    asn1 = import_node_forge.default.asn1.fromDer(import_node_forge.default.util.createBuffer(pfxBuffer.toString("binary")));
   } catch {
-    throw Object.assign(new Error("N\xE3o consegui abrir o certificado. Confira a senha e se o arquivo \xE9 o .pfx do A1."), { usuario: true });
+    throw Object.assign(new Error("Este arquivo n\xE3o \xE9 um certificado .pfx v\xE1lido ou est\xE1 danificado. Escolha o arquivo .pfx (ou .p12) do certificado A1."), { usuario: true, erroCert: "arquivo" });
+  }
+  try {
+    p12 = import_node_forge.default.pkcs12.pkcs12FromAsn1(asn1, senha);
+  } catch (e2) {
+    if (/password|MAC/i.test(String(e2 && e2.message))) throw Object.assign(new Error("Senha do certificado incorreta. Confira a senha e tente de novo."), { usuario: true, erroCert: "senha" });
+    throw Object.assign(new Error("N\xE3o consegui ler o certificado. Confira se o arquivo \xE9 o .pfx do A1."), { usuario: true, erroCert: "leitura" });
   }
   const keyBag = (p12.getBags({ bagType: import_node_forge.default.pki.oids.pkcs8ShroudedKeyBag })[import_node_forge.default.pki.oids.pkcs8ShroudedKeyBag] || [])[0] || (p12.getBags({ bagType: import_node_forge.default.pki.oids.keyBag })[import_node_forge.default.pki.oids.keyBag] || [])[0];
   const certBags = p12.getBags({ bagType: import_node_forge.default.pki.oids.certBag })[import_node_forge.default.pki.oids.certBag] || [];
@@ -87217,8 +87223,19 @@ function abrirCertificado(pfxBuffer, senha) {
     titular: cn2,
     cnpj,
     cpf: cnpj ? "" : (cn2.match(/:(\d{11})$/) || [])[1] || "",
-    validade: cert2.validity.notAfter
+    validade: cert2.validity.notAfter,
+    validoDesde: cert2.validity.notBefore
   };
+}
+var dataCert = (d2) => new Date(d2).toLocaleDateString("pt-BR", { timeZone: "America/Belem" });
+function problemaValidade(c2, agora = /* @__PURE__ */ new Date()) {
+  if (!c2 || !c2.validade) return null;
+  const quem2 = c2.titular ? ` (${c2.titular})` : "";
+  if (agora.getTime() > new Date(c2.validade).getTime())
+    return `O certificado digital${quem2} venceu em ${dataCert(c2.validade)}. Emiss\xE3o e cancelamento est\xE3o bloqueados: renove o certificado e abra o novo em Configura\xE7\xE3o.`;
+  if (c2.validoDesde && agora.getTime() < new Date(c2.validoDesde).getTime())
+    return `O certificado digital${quem2} s\xF3 come\xE7a a valer em ${dataCert(c2.validoDesde)}. Emiss\xE3o e cancelamento est\xE3o bloqueados at\xE9 l\xE1.`;
+  return null;
 }
 function assinar(xml, tagNome, cert2, alg = "sha1") {
   const sha2564 = alg === "sha256";
@@ -87430,12 +87447,20 @@ var DECL = '<?xml version="1.0" encoding="UTF-8"?>';
 var comDeclaracao = (xml) => DECL + String(xml).replace(/^\uFEFF?<\?xml[^>]*\?>/, "");
 var gz64 = (xml) => import_node_zlib.default.gzipSync(Buffer.from(comDeclaracao(xml), "utf8")).toString("base64");
 var ungz64 = (b64) => import_node_zlib.default.gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
+var SIM = null;
+function usarSimulado(cfg) {
+  SIM = cfg && /^http:\/\/127\.0\.0\.1:\d+$/.test(cfg.origin) ? new URL(cfg.origin) : null;
+}
+var simulado = () => SIM;
 function req(tpAmb, metodo, caminho, corpo2, cert2) {
-  const u2 = new URL(SEFIN[tpAmb] + caminho);
+  const sim = simulado();
+  const u2 = new URL(sim ? `${sim.origin}/${tpAmb}${caminho}` : SEFIN[tpAmb] + caminho);
+  const mod = sim ? import_node_http.default : import_node_https2.default;
   const dados = corpo2 === void 0 ? void 0 : JSON.stringify(corpo2);
   return new Promise((resolve, reject) => {
-    const r3 = import_node_https2.default.request({
+    const r3 = mod.request({
       hostname: u2.hostname,
+      ...sim ? { port: u2.port } : {},
       path: u2.pathname + u2.search,
       method: metodo,
       key: cert2.keyPem,
@@ -87475,11 +87500,29 @@ function errosSefin(j2, texto) {
 }
 async function emitir(tpAmb, dpsXml, cert2) {
   const assinado = comDeclaracao(assinar(dpsXml, "infDPS", cert2, "sha256"));
-  const r3 = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert2);
+  let r3;
+  try {
+    r3 = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert2);
+  } catch (e2) {
+    e2.assinado = assinado;
+    throw e2;
+  }
   if ((r3.status === 200 || r3.status === 201) && r3.json && r3.json.chaveAcesso) {
     return { autorizada: true, chave: r3.json.chaveAcesso, nfseXml: r3.json.nfseXmlGZipB64 ? ungz64(r3.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r3.json.alertas || [] }), assinado };
   }
+  if (!recusaConfirmada(r3)) {
+    throw Object.assign(
+      new Error(`O Emissor Nacional respondeu sem resultado confirmado (HTTP ${r3.status}${r3.json ? "" : ", conte\xFAdo n\xE3o reconhecido"}). A NFS-e pode ter sido gerada.`),
+      { code: "INDETERMINADO", indeterminado: true, http: r3.status, assinado }
+    );
+  }
   return { autorizada: false, status: r3.status, erros: errosSefin(r3.json, r3.texto), assinado };
+}
+function recusaConfirmada(r3) {
+  if (!r3 || !(r3.status >= 400 && r3.status < 500) || !r3.json || typeof r3.json !== "object") return false;
+  const l2 = r3.json.erros || r3.json.Erros || r3.json.erro;
+  const arr = Array.isArray(l2) ? l2 : l2 ? [l2] : [];
+  return arr.some((e2) => e2 && (e2.Codigo || e2.codigo || e2.Descricao || e2.descricao));
 }
 async function consultarDps(tpAmb, id, cert2) {
   const r3 = await req(tpAmb, "GET", `/dps/${id}`, void 0, cert2);
@@ -87544,7 +87587,11 @@ async function cancelar2(tpAmb, dados, cert2) {
 var import_node_child_process = require("node:child_process");
 var import_node_crypto = __toESM(require("node:crypto"), 1);
 var import_node_os = __toESM(require("node:os"), 1);
-var disponivel = process.platform === "win32" || !!process.env.EMITEJA_DPAPI_FALSO;
+function dpapiFalso(env = process.env, plataforma = process.platform) {
+  return !!env.EMITEJA_DPAPI_FALSO && env.EMITEJA_MODO_TESTE === "1" && plataforma !== "win32";
+}
+var FALSO = dpapiFalso();
+var disponivel = process.platform === "win32" || FALSO;
 function nomeArquivo() {
   const quem2 = `${import_node_os.default.userInfo().username}@${import_node_os.default.hostname()}`.toLowerCase();
   return "senha-" + import_node_crypto.default.createHash("sha256").update(quem2).digest("hex").slice(0, 16) + ".dpapi";
@@ -87565,7 +87612,7 @@ $saida = foreach ($x in $itens) {
 `;
 function dpapi(op, lista2) {
   if (!lista2.length) return Promise.resolve([]);
-  if (process.env.EMITEJA_DPAPI_FALSO) {
+  if (FALSO) {
     return Promise.resolve(lista2.map((b2) => Buffer.from(b2, "base64").toString("base64")));
   }
   const cmd = Buffer.from(SCRIPT, "utf16le").toString("base64");
@@ -87746,6 +87793,7 @@ var TP_BM = { 1: "Isen\xE7\xE3o", 2: "Redu\xE7\xE3o da Base de C\xE1lculo", 3: "
 var TP_RET_ISSQN = { 1: "N\xE3o Retido", 2: "Retido pelo Tomador", 3: "Retido pelo Intermedi\xE1rio" };
 var TP_RET_PISCOFINS = { 0: "PIS/COFINS/CSLL N\xE3o Retidos", 1: "PIS/COFINS Retido", 2: "PIS/COFINS N\xE3o Retido", 3: "PIS/COFINS/CSLL Retidos", 4: "PIS/COFINS Retidos, CSLL N\xE3o Retido", 5: "PIS Retido, COFINS/CSLL N\xE3o Retido", 6: "COFINS Retido, PIS/CSLL N\xE3o Retido", 7: "PIS N\xE3o Retido, COFINS/CSLL Retidos", 8: "PIS/COFINS N\xE3o Retidos, CSLL Retido", 9: "COFINS N\xE3o Retido, PIS/CSLL Retidos" };
 var desc = (tab, cod) => cod === "" ? "" : tab[cod] ?? cod;
+var comCod = (tab, cod) => cod === "" ? "" : tab[cod] ? `${cod} - ${tab[cod]}` : cod;
 var TXT = {
   semValidade: "NFS-e SEM VALIDADE JUR\xCDDICA",
   qr: "A autenticidade desta NFS-e pode ser verificada pela leitura deste c\xF3digo QR ou pela consulta da chave de acesso no portal nacional da NFS-e",
@@ -87760,7 +87808,8 @@ var TRACO = "-";
 var reticencias = (s2, max) => s2.length > max ? s2.slice(0, max) + "..." : s2;
 var n23 = (v3) => Number(v3).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 var brl2 = (v3) => v3 === "" || v3 == null || isNaN(Number(v3)) ? TRACO : "R$ " + n23(v3);
-var pct = (v3) => v3 === "" || v3 == null || isNaN(Number(v3)) ? TRACO : n23(v3) + "%";
+var pct = (v3) => v3 === "" || v3 == null || isNaN(Number(v3)) ? TRACO : n23(v3) + " %";
+var ibge = (c2) => /^\d{7}$/.test(c2) ? `${c2.slice(0, 2)}.${c2.slice(2)}` : c2;
 var fmtDoc2 = (d2) => !d2 ? "" : d2.length === 14 ? d2.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d2.length === 11 ? d2.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : d2;
 var fmtDh = (iso) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 19)}` : iso;
 var fmtD = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split("-").reverse().join("/") : iso;
@@ -87783,12 +87832,12 @@ function pessoa(g2, extra = {}) {
   return {
     doc: fmtDoc2(tag3(g2, "CNPJ") || tag3(g2, "CPF")) || tag3(g2, "NIF") || fmtDoc2(extra.doc || ""),
     im: tag3(g2, "IM") || extra.im || "",
-    fone: fone(tag3(g2, "fone") || extra.fone || ""),
+    fone: fone(tag3(g2, "fone") || (extra.fone ?? "")),
     nome: reticencias(tag3(g2, "xNome") || extra.nome || "", 77),
     municipio: ext ? tag3(ext, "xCidade") : junta([nome, uf]),
-    ibgeCep: ext ? junta([tag3(ext, "cPais"), tag3(ext, "cEndPost")]) : junta([cMun, cep(tag3(nac, "CEP"))]),
+    ibgeCep: ext ? junta([tag3(ext, "cPais"), tag3(ext, "cEndPost")]) : junta([ibge(cMun), cep(tag3(nac, "CEP"))]),
     endereco: reticencias([tag3(end, "xLgr"), tag3(end, "nro"), tag3(end, "xCpl"), tag3(end, "xBairro")].filter(Boolean).join(", "), 77),
-    email: tag3(g2, "email") || extra.email || ""
+    email: tag3(g2, "email") || (extra.email ?? "")
   };
 }
 function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
@@ -87807,9 +87856,9 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
   const chave = (xml.match(/Id="NFS([0-9A-Z]{50})"/) || [])[1] || "";
   const tpAmb = tag3(dps, "tpAmb"), cTribNac = tag3(cServ, "cTribNac");
   const dCompet = tag3(dps, "dCompet");
-  const P2 = pessoa(prest, { doc: tag3(emit, "CNPJ") || tag3(emit, "CPF"), im: tag3(emit, "IM"), fone: tag3(emit, "fone"), nome: tag3(emit, "xNome"), email: tag3(emit, "email"), end: endE, endNac: endE, nomeMun: tag3(nf, "xLocEmi") });
+  const P2 = pessoa(prest, { doc: tag3(emit, "CNPJ") || tag3(emit, "CPF"), im: tag3(emit, "IM"), nome: tag3(emit, "xNome"), end: endE, endNac: endE, nomeMun: tag3(nf, "xLocEmi") });
   const ufEmit = tag3(endE, "UF") || ufDe(tag3(dps, "cLocEmi"));
-  const munCab = cTribNac.startsWith("99") ? "" : `Munic\xEDpio: ${junta([tag3(nf, "xLocEmi"), ufEmit])}`;
+  const munCab = cTribNac.startsWith("99") ? "" : `Munic\xEDpio: ${junta([tag3(nf, "xLocEmi"), ufEmit], " - ")}`;
   const indDest = tag3(dps, "indDest") || tag3(dpsIbs, "indDest");
   const vISSQN = tag3(nfVal, "vISSQN");
   const vDescIncond = tag3(descCI, "vDescIncond"), vDescCond = tag3(descCI, "vDescCond");
@@ -87832,8 +87881,8 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
   add("Inf. A. T. Mun.:", tag3(nf, "xOutInf"));
   const vT = grupo(totTrib, "vTotTrib"), pT = grupo(totTrib, "pTotTrib");
   const aprox = (v3, p2) => v3 !== "" ? brl2(v3) : p2 !== "" ? pct(p2) : TRACO;
-  let totais = `Totais Aproximados dos Tributos cfe. Lei n\xBA 12.741/2012: Federais: ${aprox(tag3(vT, "vTotTribFed"), tag3(pT, "pTotTribFed"))} ; Estaduais: ${aprox(tag3(vT, "vTotTribEst"), tag3(pT, "pTotTribEst"))} ; Municipais: ${aprox(tag3(vT, "vTotTribMun"), tag3(pT, "pTotTribMun"))}`;
-  if (tag3(totTrib, "pTotTribSN") !== "") totais += ` ; Simples Nacional: ${pct(tag3(totTrib, "pTotTribSN"))}`;
+  let totais = `Totais aproximados dos Tributos cfe. Lei n\xB0 12.741/2012: Federais: ${aprox(tag3(vT, "vTotTribFed"), tag3(pT, "pTotTribFed"))}; Estaduais: ${aprox(tag3(vT, "vTotTribEst"), tag3(pT, "pTotTribEst"))}; Municipais: ${aprox(tag3(vT, "vTotTribMun"), tag3(pT, "pTotTribMun"))};`;
+  if (tag3(totTrib, "pTotTribSN") !== "") totais += ` Simples Nacional: ${pct(tag3(totTrib, "pTotTribSN"))};`;
   const outras = reticencias(seg.join(" | "), 1997);
   return {
     tpAmb,
@@ -87859,7 +87908,8 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
     destEhToma: !dest && !!toma && indDest !== "1",
     interm: interm ? pessoa(interm) : null,
     serv: {
-      codTrib: junta([ctn(cTribNac), tag3(cServ, "cTribMun")].filter((x2, i2) => i2 === 0 || x2)),
+      codTrib: junta([ctn(cTribNac), tag3(cServ, "cTribMun")]),
+      // sem cTribMun: "17.19.01 / -", como o oficial
       nbs: nbs(tag3(cServ, "cNBS")),
       local: junta([tag3(nf, "xLocPrestacao"), ufDe(tag3(locPrest, "cLocPrestacao")), tag3(locPrest, "cPaisPrestacao")]),
       descTrib: reticencias(tag3(nf, "xTribMun") || tag3(nf, "xTribNac"), 167),
@@ -87869,6 +87919,7 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
       tipo: desc(TRIB_ISSQN, tag3(tribMun, "tribISSQN")),
       incid: junta([tag3(nf, "xLocIncid"), ufDe(tag3(nf, "cLocIncid")), tag3(tribMun, "cPaisResult")]),
       regEsp: desc(REG_ESP, tag3(reg, "regEspTrib")),
+      regEspCod: tag3(reg, "regEspTrib"),
       imunidade: reticencias(desc(TP_IMUNIDADE, tag3(tribMun, "tpImunidade")), 37),
       suspensao: reticencias(desc(TP_SUSP, tag3(grupo(tribMun, "exigSusp"), "tpSusp")), 37),
       processo: tag3(grupo(tribMun, "exigSusp"), "nProcesso"),
@@ -87887,7 +87938,8 @@ function danfseDados(nfseXml, { cancelada = false, substituida = false } = {}) {
       csll: tag3(tribFed, "vRetCSLL"),
       pis: tag3(piscofins, "vPis"),
       cofins: tag3(piscofins, "vCofins"),
-      descRet: desc(TP_RET_PISCOFINS, tag3(piscofins, "tpRetPisCofins")),
+      descRet: comCod(TP_RET_PISCOFINS, tag3(piscofins, "tpRetPisCofins")),
+      // "0 - PIS/COFINS/CSLL Não Retidos", como o oficial
       linhaPis: !dCompet || dCompet <= "2026-12-31"
       // nota 6
     },
@@ -87938,7 +87990,7 @@ function danfseHtml(nfseXml, opts = {}) {
     ${linha("h63", t2(titulo), c2("CNPJ / CPF / NIF", p2.doc), comIm ? c2("Indicador Municipal (Inscri\xE7\xE3o)", p2.im) : '<div class="c s1"></div>', c2("Telefone", p2.fone))}
     ${linha("h63", c2("Nome / Nome Empresarial", p2.nome, 2), c2("Munic\xEDpio / Sigla UF", p2.municipio), c2("C\xF3digo IBGE / CEP", p2.ibgeCep))}
     ${linha("h63", c2("Endere\xE7o", p2.endereco, 2), c2("E-mail", p2.email, 2))}</section>`;
-  const vazio2 = (...xs2) => xs2.every((x2) => x2 === "" || x2 === TRACO);
+  const vazio4 = (...xs2) => xs2.every((x2) => x2 === "" || x2 === TRACO);
   const { nfse: N2, prest: P2, serv: S2, issqn: I2, fed: F2, ibs: B2, tot: T2 } = d2;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFSe ${esc2(N2.numero)}</title>
 <style>
@@ -88018,8 +88070,8 @@ ${d2.interm ? blocoPessoa("INTERMEDI\xC1RIO DA OPERA\xC7\xC3O", d2.interm) : avi
 </section>
 ${I2 ? `<section>
   ${linha("h63", t2("TRIBUTA\xC7\xC3O MUNICIPAL (ISSQN)"), c2("Tipo de Tributa\xE7\xE3o do ISSQN", I2.tipo), c2("Munic\xEDpio / Sigla UF / Pa\xEDs de Incid\xEAncia do ISSQN", I2.incid, 2))}
-  ${vazio2(I2.regEsp, I2.imunidade, I2.suspensao, I2.processo) ? "" : linha("h63", c2("Regime Especial de Tributa\xE7\xE3o do ISSQN", I2.regEsp), c2("Tipo de Imunidade do ISSQN", I2.imunidade), c2("Suspens\xE3o da Exigibilidade do ISSQN", I2.suspensao), c2("N\xFAmero Processo Suspens\xE3o", I2.processo))}
-  ${vazio2(I2.bm, I2.calcBm, I2.dedRed, I2.descIncond) ? "" : linha("h63", c2("Benef\xEDcio Municipal", I2.bm), c2("C\xE1lculo do BM", brl2(I2.calcBm)), c2("Total Dedu\xE7\xF5es/Redu\xE7\xF5es", brl2(I2.dedRed)), c2("Desconto Incondicionado", brl2(I2.descIncond)))}
+  ${vazio4(I2.regEspCod === "0" ? "" : I2.regEsp, I2.imunidade, I2.suspensao, I2.processo) ? "" : linha("h63", c2("Regime Especial de Tributa\xE7\xE3o do ISSQN", I2.regEsp), c2("Tipo de Imunidade do ISSQN", I2.imunidade), c2("Suspens\xE3o da Exigibilidade do ISSQN", I2.suspensao), c2("N\xFAmero Processo Suspens\xE3o", I2.processo))}
+  ${vazio4(I2.bm, I2.calcBm, I2.dedRed, I2.descIncond) ? "" : linha("h63", c2("Benef\xEDcio Municipal", I2.bm), c2("C\xE1lculo do BM", brl2(I2.calcBm)), c2("Total Dedu\xE7\xF5es/Redu\xE7\xF5es", brl2(I2.dedRed)), c2("Desconto Incondicionado", brl2(I2.descIncond)))}
   ${linha("h63", c2("BC ISSQN", brl2(I2.bc)), c2("Al\xEDquota Aplicada", pct(I2.aliq)), c2("Reten\xE7\xE3o do ISSQN", I2.retencao), c2("ISSQN Apurado", brl2(I2.apurado)))}
 </section>` : aviso(TXT.semIssqn)}
 <section>
@@ -88027,18 +88079,18 @@ ${I2 ? `<section>
   ${F2.linhaPis ? linha("h63", c2("PIS - D\xE9bito Apura\xE7\xE3o Pr\xF3pria", brl2(F2.pis)), c2("COFINS - D\xE9bito Apura\xE7\xE3o Pr\xF3pria", brl2(F2.cofins)), c2("Descri\xE7\xE3o Contrib. Sociais - Retidas", F2.descRet, 2)) : ""}
 </section>
 <section>
-  ${linha("h63", t2("TRIBUTA\xC7\xC3O IBS / CBS"), c2("CST / cClassTrib", B2.cst), c2("Indicador de Opera\xE7\xE3o / C\xF3digo IBGE Incid\xEAncia / Munic\xEDpio Incid\xEAncia / Sigla UF", B2.indicador, 2))}
+  ${linha("h63", t2("TRIBUTA\xC7\xC3O IBS/CBS"), c2("CST / cClassTrib", B2.cst), c2("Indicador de Opera\xE7\xE3o / C\xF3digo IBGE Incid\xEAncia / Munic\xEDpio Incid\xEAncia / Sigla UF", B2.indicador, 2))}
   ${linha("h63", c2("Exclus\xF5es e Redu\xE7\xF5es da Base de C\xE1lculo", brl2(B2.exclusoes)), c2("Base de C\xE1lculo Ap\xF3s Exclus\xF5es e Redu\xE7\xF5es", brl2(B2.bc)), c2("Red. Al\xEDquota IBS / Red. Al\xEDquota CBS", B2.redAliq), c2("Al\xEDquota - IBS UF / IBS Mun", B2.aliqIbs))}
   ${linha("h63", c2("Al\xEDq. Efetiva Municipal - IBS", pct(B2.efetMun)), c2("Valor Apurado Municipal - IBS", brl2(B2.vMun)), c2("Al\xEDq. Efetiva Estadual - IBS", pct(B2.efetUf)), c2("Valor Apurado Estadual - IBS", brl2(B2.vUf)))}
   ${linha("h63", c2("Valor Total Apurado - IBS", brl2(B2.vIbs)), c2("Al\xEDquota - CBS", pct(B2.pCbs)), c2("Al\xEDquota Efetiva - CBS", pct(B2.efetCbs)), c2("Valor Total Apurado - CBS", brl2(B2.vCbs)))}
 </section>
 <section>
-  ${linha("h67", t2("VALOR TOTAL DA NFS-e"), c2("Valor da Opera\xE7\xE3o / Servi\xE7o", brl2(T2.vServ)), c2("Desconto Incondicionado", brl2(T2.descIncond)), c2("Desconto Condicionado", brl2(T2.descCond)))}
-  ${linha("h67", c2("Total das Reten\xE7\xF5es (ISSQN / Federais)", brl2(T2.ret)), c2("Valor L\xEDquido da NFS-e", brl2(T2.liq)), c2("Total do IBS/CBS", brl2(T2.ibsCbs)), c2("Valor L\xEDquido da NFS-e + IBS/CBS", brl2(T2.liqIbsCbs), 1, "sombra"))}
+  ${linha("h67", t2("VALOR TOTAL DA NFS-e"), c2("VALOR DA OPERA\xC7\xC3O / SERVI\xC7O", brl2(T2.vServ)), c2("Desconto Incondicionado", brl2(T2.descIncond)), c2("Desconto Condicionado", brl2(T2.descCond)))}
+  ${linha("h67", c2("Total das Reten\xE7\xF5es (ISSQN / Federais)", brl2(T2.ret)), c2("VALOR L\xCDQUIDO DA NFS-e", brl2(T2.liq)), c2("Total do IBS/CBS", brl2(T2.ibsCbs)), c2("VALOR L\xCDQUIDO DA NFS-e + IBS/CBS", brl2(T2.liqIbsCbs), 1, "sombra"))}
 </section>
 <div class="info"><div class="c tit"><b>INFORMA\xC7\xD5ES COMPLEMENTARES</b></div>${d2.info.outras ? `<div class="tx outras">${esc2(d2.info.outras)}</div>` : ""}<div class="tx">${esc2(d2.info.totais)}</div></div>
 <section class="canhoto">
-  ${linha("h67", '<div class="c s1"><b>Data Cientifica\xE7\xE3o</b></div><div class="c s1"><b>Identifica\xE7\xE3o e Assinatura</b></div>', c2("N\xBA NFS-e / Chave NFS-e", d2.canhoto, 2))}
+  ${linha("h67", '<div class="c s1"><b>DATA CIENTIFICA\xC7\xC3O:</b></div><div class="c s1"><b>IDENTIFICA\xC7\xC3O E ASSINATURA</b></div>', c2("N\xB0 NFS-e / CHAVE NFS-e", d2.canhoto, 2))}
 </section>
 </div>
 ${d2.cancelada ? '<div class="marca">CANCELADA</div>' : d2.substituida ? '<div class="marca">SUBSTITU\xCDDA</div>' : ""}
@@ -88181,18 +88233,35 @@ function lojaEmpresa(pasta) {
         gravar(INDICE, l2);
       });
     },
+    // Pedido de confirmação (E0314 em produção): muda o pedido guardado na nota sob a trava de arquivo da empresa.
+    // mudar(nota, pedido) devolve os campos novos do pedido ou lança erro; duas chamadas ao mesmo tempo (duplo clique,
+    // dois computadores) passam uma de cada vez, e a segunda já vê o que a primeira gravou.
+    mudarConfirmacao(id, mudar, extra = {}) {
+      return comTravaArquivo(pasta, () => {
+        const l2 = this.notas();
+        const n3 = l2.find((x2) => x2.confirmacao && x2.confirmacao.id === id);
+        const campos = mudar(n3, n3 && n3.confirmacao);
+        n3.confirmacao = { ...n3.confirmacao, ...campos };
+        Object.assign(n3, extra);
+        gravar(INDICE, l2);
+        return JSON.parse(JSON.stringify(n3));
+      });
+    },
     // Tomadores (clientes da empresa emitente), guardados a cada nota autorizada ou cadastrados à mão.
     tomadores() {
       return ler(import_node_path.default.join(pasta, "tomadores.json"), []);
     },
-    salvarTomador(t2) {
-      const doc = String(t2.doc || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+    // Muda um tomador sob a trava da empresa: mudar(atual ou null) devolve o registro novo (ou null para não gravar).
+    mudarTomador(doc, mudar) {
+      doc = String(doc || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
       if (doc.length !== 11 && doc.length !== 14) return null;
       return comTravaArquivo(pasta, () => {
         const f2 = import_node_path.default.join(pasta, "tomadores.json");
         const l2 = ler(f2, []);
         const i2 = l2.findIndex((x2) => x2.doc === doc);
-        const novo = { ...i2 >= 0 ? l2[i2] : {}, ...Object.fromEntries(Object.entries(t2).filter(([, v3]) => v3 !== void 0 && v3 !== "")), doc };
+        const novo = mudar(i2 >= 0 ? JSON.parse(JSON.stringify(l2[i2])) : null);
+        if (!novo) return null;
+        novo.doc = doc;
         if (i2 >= 0) l2[i2] = novo;
         else l2.push(novo);
         l2.sort((a2, b2) => String(a2.nome || "").localeCompare(String(b2.nome || ""), "pt-BR"));
@@ -88226,9 +88295,9 @@ function lojaEmpresa(pasta) {
         if (agora) return { ocupada: agora };
         const pend = notas.find((n3) => mesmo(n3) && n3.status === "pendente");
         if (pend) throw Object.assign(new Error(tipo === "nfse" ? `A NFS-e (DPS n\xBA ${pend.numero}) ficou com situa\xE7\xE3o incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.` : `A nota n\xBA ${pend.numero} ficou com situa\xE7\xE3o incerta. Clique em "Consultar" nela, em Notas emitidas, antes de emitir outra.`), { usuario: true });
-        const grupo4 = tipo === "nfse" ? cfg.nfse : cfg.nfe;
-        const serie = grupo4.serie[tpAmb];
-        const numero = Math.max(Number(grupo4.proximo[tpAmb]) || 1, this.minimoLivre(tipo, tpAmb, serie, notas));
+        const grupo5 = tipo === "nfse" ? cfg.nfse : cfg.nfe;
+        const serie = grupo5.serie[tpAmb];
+        const numero = Math.max(Number(grupo5.proximo[tpAmb]) || 1, this.minimoLivre(tipo, tpAmb, serie, notas));
         const reg = { ...montar(numero, serie, cfg), status: "pendente", enviandoDesde: (/* @__PURE__ */ new Date()).toISOString(), enviadoPor: quemTxt() };
         notas.unshift(reg);
         gravar(INDICE, notas);
@@ -88305,10 +88374,10 @@ function lojaEmpresa(pasta) {
           const dc2 = x2 && import_node_fs2.default.readFileSync(x2, "utf8").match(/<(?:\w+:)?dCompet>(\d{4}-\d{2})/);
           extra.competencia = dc2 ? dc2[1] : mes;
         }
-        const r22 = { ...reg, ...extra };
+        const r23 = { ...reg, ...extra };
         for (const f2 of import_node_fs2.default.readdirSync(dirAntigo)) {
           if (!f2.startsWith(reg.chave + "-")) continue;
-          this.salvarArquivo(r22, f2.slice(reg.chave.length + 1), import_node_fs2.default.readFileSync(import_node_path.default.join(dirAntigo, f2)));
+          this.salvarArquivo(r23, f2.slice(reg.chave.length + 1), import_node_fs2.default.readFileSync(import_node_path.default.join(dirAntigo, f2)));
           n3++;
         }
         if (extra.competencia) this.salvarNota({ chave: reg.chave, ...extra });
@@ -88425,7 +88494,7 @@ function criarStore(base) {
       return cnpj && this.empresas().find((e2) => e2.id !== exceto && so2(e2.cnpj) === cnpj);
     }
   };
-  for (const k2 of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "tomadores", "salvarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k2] = (...a2) => atual2[k2](...a2);
+  for (const k2 of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k2] = (...a2) => atual2[k2](...a2);
   Object.defineProperty(loja, "pfxPath", { get: () => atual2.pfxPath });
   return loja;
 }
@@ -88504,13 +88573,13 @@ function htmlParaPdf(html) {
     `--print-to-pdf=${sai}`,
     "file:///" + ent.replace(/\\/g, "/").replace(/^\//, "")
   ];
-  return new Promise((ok, falha2) => {
+  return new Promise((ok, falha5) => {
     (0, import_node_child_process2.execFile)(exe, args, { timeout: 6e4, windowsHide: true }, (e2) => {
       try {
         if (import_node_fs4.default.existsSync(sai) && import_node_fs4.default.statSync(sai).size > 0) {
           const b2 = import_node_fs4.default.readFileSync(sai);
           ok(b2);
-        } else falha2(Object.assign(new Error("N\xE3o consegui gerar o PDF" + (e2 ? ": " + e2.message.split("\n")[0] : ".")), { usuario: true }));
+        } else falha5(Object.assign(new Error("N\xE3o consegui gerar o PDF" + (e2 ? ": " + e2.message.split("\n")[0] : ".")), { usuario: true }));
       } finally {
         import_node_fs4.default.rmSync(dir, { recursive: true, force: true });
       }
@@ -88937,7 +89006,7 @@ function resumo(itens) {
 var import_node_fs5 = __toESM(require("node:fs"), 1);
 var import_node_path4 = __toESM(require("node:path"), 1);
 var import_node_crypto4 = __toESM(require("node:crypto"), 1);
-var IGNORA = /(^|[\\/])(\.trava|[^\\/]*\.tmp|senha-[^\\/]*\.dpapi)$/;
+var IGNORA = /(^|[\\/])(\.trava[^\\/]*|[^\\/]*\.tmp|senha-[^\\/]*\.dpapi)$/;
 var sha2563 = (f2) => import_node_crypto4.default.createHash("sha256").update(import_node_fs5.default.readFileSync(f2)).digest("hex");
 var ler3 = (f2, d2) => {
   try {
@@ -88969,7 +89038,14 @@ async function fazer(dados, destino) {
   } catch (e2) {
     throw Object.assign(new Error(`N\xE3o consegui usar a pasta ${destino}: ${e2.message}`), { usuario: true });
   }
-  let copiados = 0, iguais = 0, n3 = 0;
+  let copiados = 0, iguais = 0, n3 = 0, preservados = 0;
+  const recusados = [];
+  const marca = (/* @__PURE__ */ new Date()).toISOString().replace(/\D/g, "").slice(0, 14);
+  const manifestos = /* @__PURE__ */ new Map();
+  const manifestoDe = (dir) => {
+    if (!manifestos.has(dir)) manifestos.set(dir, ler3(import_node_path4.default.join(dir, "manifesto.json"), null));
+    return manifestos.get(dir);
+  };
   for (const rel of arquivos(dados)) {
     const de2 = import_node_path4.default.join(dados, rel), para = import_node_path4.default.join(alvo, rel);
     const a2 = import_node_fs5.default.statSync(de2);
@@ -88982,6 +89058,29 @@ async function fazer(dados, destino) {
       iguais++;
       continue;
     }
+    const nome = import_node_path4.default.basename(rel), man = manifestoDe(import_node_path4.default.dirname(de2));
+    if (nome === "manifesto.json") {
+      const novo = ler3(de2, null), velho = b2 ? ler3(para, null) : null;
+      const perde = velho && (!novo || Object.entries(velho).some(([k2, v3]) => !novo[k2] || novo[k2].sha256 !== v3.sha256));
+      if (!novo || perde) {
+        recusados.push(`${rel}: o manifesto da pasta de dados ${novo ? "perdeu ou mudou registros" : "est\xE1 ileg\xEDvel"}; o do backup foi mantido`);
+        continue;
+      }
+    } else if (man && man[nome]) {
+      const h2 = sha2563(de2);
+      if (h2 !== man[nome].sha256) {
+        recusados.push(`${rel}: na pasta de dados est\xE1 diferente do manifesto (pode estar danificado); a c\xF3pia do backup foi mantida`);
+        continue;
+      }
+      if (b2) {
+        if (sha2563(para) === h2) {
+          iguais++;
+          continue;
+        }
+        import_node_fs5.default.renameSync(para, `${para}.anterior-${marca}`);
+        preservados++;
+      }
+    }
     import_node_fs5.default.mkdirSync(import_node_path4.default.dirname(para), { recursive: true });
     import_node_fs5.default.copyFileSync(de2, para);
     import_node_fs5.default.utimesSync(para, a2.atime, a2.mtime);
@@ -88989,7 +89088,7 @@ async function fazer(dados, destino) {
     if (++n3 % 200 === 0) await new Promise((ok) => setImmediate(ok));
   }
   const conf = await conferir(alvo);
-  const r3 = { quando: (/* @__PURE__ */ new Date()).toISOString(), destino: alvo, copiados, iguais, ...conf };
+  const r3 = { quando: (/* @__PURE__ */ new Date()).toISOString(), destino: alvo, copiados, iguais, preservados, recusados: recusados.slice(0, 50), totalRecusados: recusados.length, ...conf };
   salvarConfig(dados, { ...config(dados), destino, ultimo: r3 });
   return r3;
 }
@@ -89215,7 +89314,7 @@ function lerDanfse(itens) {
   const chave = itens.map((i2) => i2.s.replace(/\s/g, "")).find((s2) => /^[0-9A-Z]{50}$/.test(s2)) || "";
   const tpAmb = Number((itens.find((i2) => /^TIPO DE AMBIENTE:/.test(i2.k)) || { s: "" }).s.replace(/\D/g, "")) || void 0;
   const docT = docId(valor("CNPJ / CPF / NIF", ySecTom));
-  const [ibge, cep2] = valor("C\xF3digo IBGE / CEP", ySecTom).split("/").map((s2) => dig3(s2));
+  const [ibge2, cep2] = valor("C\xF3digo IBGE / CEP", ySecTom).split("/").map((s2) => dig3(s2));
   const partes = valor("Endere\xE7o", ySecTom).split(",").map((s2) => s2.trim()).filter(Boolean);
   const toma = vazio(docT) ? {} : {
     doc: docT,
@@ -89223,7 +89322,7 @@ function lerDanfse(itens) {
     fone: vazio(valor("Telefone", ySecTom)) ? "" : dig3(valor("Telefone", ySecTom)),
     email: vazio(valor("E-mail", ySecTom)) ? "" : valor("E-mail", ySecTom),
     cep: cep2 || "",
-    cMun: ibge && ibge.length === 7 ? ibge : "",
+    cMun: ibge2 && ibge2.length === 7 ? ibge2 : "",
     logradouro: partes[0] || "",
     numero: partes.length > 2 ? partes[1] : "",
     complemento: partes.length > 3 ? partes.slice(2, -1).join(", ") : "",
@@ -89315,6 +89414,659 @@ function conferirNfse(nfseXml, competencia, regime = "normal") {
   };
 }
 
+// src/ibscbs-previa.js
+var dig4 = (s2) => String(s2 ?? "").replace(/\D/g, "");
+var r22 = (x2) => Math.round((x2 + Number.EPSILON) * 100) / 100;
+var r4 = (x2) => Math.round((x2 + Number.EPSILON) * 1e4) / 1e4;
+var num4 = (x2) => x2 === "" || x2 == null || !isFinite(Number(x2)) ? null : Number(x2);
+var CST_CALCULA = /* @__PURE__ */ new Set(["000", "010", "011", "200"]);
+function classificacaoDaNota(emp = {}, dados = {}) {
+  if (dados.ibsCbs) return { cst: dig4(dados.ibsCbs.cst), cClassTrib: dig4(dados.ibsCbs.cClassTrib), cIndOp: dig4(dados.ibsCbs.cIndOp), origem: "nota" };
+  if (emp.cstIbsCbs && emp.cClassTrib) return { cst: dig4(emp.cstIbsCbs), cClassTrib: dig4(emp.cClassTrib), cIndOp: dig4(emp.cIndOp), origem: "empresa" };
+  return { cst: "", cClassTrib: "", cIndOp: "", origem: null };
+}
+function previaIbsCbs(entrada = {}) {
+  const pend = [], avisos = [];
+  const falta = (campo2, texto) => pend.push({ campo: campo2, tipo: "ausente", texto });
+  const incerto = (campo2, texto) => pend.push({ campo: campo2, tipo: "incerto", texto });
+  const contador = (campo2, texto) => pend.push({ campo: campo2, tipo: "contabil", texto });
+  const cl2 = entrada.classificacao || {};
+  const cst = dig4(cl2.cst), cClassTrib = dig4(cl2.cClassTrib), cIndOp = dig4(cl2.cIndOp);
+  const tab = cClassTrib.length === 6 ? lc214_dados_default.classTrib[cClassTrib] : null;
+  const classificacao = {
+    cst,
+    cClassTrib,
+    cIndOp,
+    origem: cl2.origem || null,
+    cstDescricao: lc214_dados_default.cst[cst] || "",
+    descricao: tab?.nome || "",
+    artigo: tab ? tab.lc214 && tab.lc214 !== "LC 214/2025" ? `LC 214/2025, ${tab.lc214}` : "LC 214/2025" : "",
+    naTabela: !!tab,
+    cstDaTabela: tab?.cst || "",
+    admitidaPeloNbs: null,
+    reducao: tab ? { ibsUf: tab.pRedIBSUF || 0, ibsMun: tab.pRedIBSMun || 0, cbs: tab.pRedCBS || 0 } : null
+  };
+  if (cst.length !== 3 || cClassTrib.length !== 6) {
+    falta("classificacao", "CST e cClassTrib n\xE3o definidos (nem na nota, nem na configura\xE7\xE3o da empresa). A DPS vai sem o grupo IBS/CBS; a classifica\xE7\xE3o \xE9 do contador.");
+  } else {
+    if (!tab) incerto("cClassTrib", `O cClassTrib ${cClassTrib} n\xE3o est\xE1 na tabela oficial carregada no EmiteJ\xE1. Sem a tabela n\xE3o d\xE1 para saber a redu\xE7\xE3o.`);
+    else {
+      if (tab.cst !== cst) avisos.push({ campo: "cst", tipo: "divergente", texto: `A tabela oficial liga o cClassTrib ${cClassTrib} ao CST ${tab.cst} (${lc214_dados_default.cst[tab.cst] || ""}), mas a nota vai com CST ${cst}. Confira com o contador.` });
+      if (tab.nfse === false) avisos.push({ campo: "cClassTrib", tipo: "divergente", texto: `Pela tabela oficial o cClassTrib ${cClassTrib} n\xE3o \xE9 usado em NFS-e.` });
+    }
+    if (!lc214_dados_default.cst[cst]) incerto("cst", `CST ${cst} n\xE3o est\xE1 na tabela oficial carregada no EmiteJ\xE1.`);
+  }
+  if (cIndOp.length !== 6) falta("cIndOp", "Indicador da opera\xE7\xE3o (cIndOp) n\xE3o definido. Ele ajuda o governo a achar o local de incid\xEAncia; a DPS vai sem ele.");
+  const nbs2 = dig4(entrada.nbs);
+  if (nbs2.length === 9 && cClassTrib.length === 6) {
+    const lista2 = lc214_dados_default.nbs[nbs2];
+    if (!lista2) incerto("nbs", `O NBS ${nbs2} n\xE3o aparece na tabela oficial de cClassTrib por NBS; n\xE3o d\xE1 para conferir a combina\xE7\xE3o.`);
+    else {
+      classificacao.admitidaPeloNbs = lista2.includes(cClassTrib);
+      if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: `A tabela oficial n\xE3o lista o cClassTrib ${cClassTrib} para o NBS ${nbs2} (lista: ${lista2.join(", ")}). Confira com o contador; nada foi trocado.` });
+    }
+  } else if (cClassTrib.length === 6) incerto("nbs", nbs2 ? `NBS ${nbs2} inv\xE1lido (precisa de 9 d\xEDgitos): n\xE3o d\xE1 para conferir se o cClassTrib combina com o servi\xE7o.` : "Sem NBS na nota: n\xE3o d\xE1 para conferir se o cClassTrib combina com o servi\xE7o.");
+  const comp = String(entrada.competencia || "");
+  let vig = null;
+  if (!/^\d{4}-\d{2}/.test(comp)) falta("competencia", "Compet\xEAncia n\xE3o informada: as al\xEDquotas dependem dela.");
+  else {
+    vig = aliquotasNaCompetencia(comp);
+    if (!vig) incerto("competencia", `N\xE3o h\xE1 al\xEDquotas conhecidas para ${comp.slice(5, 7)}/${comp.slice(0, 4)} (dependem de resolu\xE7\xF5es que ainda n\xE3o existem).`);
+    else if (vig.cbsProvisoria) incerto("aliquotaCbs", "CBS de 2027/2028 provis\xF3ria (11,2%) at\xE9 a resolu\xE7\xE3o do Senado.");
+  }
+  const ano = Number(comp.slice(0, 4)) || null;
+  const regime = entrada.regime ?? null;
+  if (regime === "mei") contador("regime", "MEI: a pr\xE9via n\xE3o calcula IBS/CBS (recolhimento fixo no DAS-MEI).");
+  else if (regime == null) incerto("regime", "Regime do IBS/CBS da empresa n\xE3o identificado.");
+  else if (vig && ano >= 2027 && regime === 1) incerto("regime", "Simples puro: a partir de 2027 o IBS/CBS est\xE1 dentro do DAS. O destaque na NFS-e pode seguir outra conta; valor s\xF3 para refer\xEAncia.");
+  else if (vig && ano >= 2027 && regime === 2) incerto("regime", "Simples h\xEDbrido: a partir de 2027 a CBS est\xE1 dentro do DAS e o IBS vai por fora. O destaque da CBS na NFS-e pode seguir outra conta.");
+  const valor = num4(entrada.valor);
+  const desc2 = num4(entrada.descIncond) || 0;
+  const base = { valor, descIncond: desc2, exclusoes: [], bc: null, fonte: "LC 214/2025, art. 12" };
+  if (!(valor > 0)) falta("valor", "Valor do servi\xE7o n\xE3o informado.");
+  else {
+    base.bc = r22(valor - desc2);
+    if (desc2) base.exclusoes.push({ nome: "Desconto incondicionado", valor: desc2, fonte: "LC 214/2025, art. 12, \xA7 2\xBA, III" });
+    if (!entrada.simples) {
+      incerto("base", "Empresa fora do Simples: o Sistema Nacional tira da base o ISS (e PIS/COFINS pr\xF3prios, se houver), LC 214/2025, art. 12, \xA7 2\xBA, V. A pr\xE9via n\xE3o desconta esses valores, ent\xE3o a base real deve ser menor.");
+    }
+  }
+  const calcula = vig && valor > 0 && tab && CST_CALCULA.has(cst) && tab.cst === cst && regime !== "mei" && regime != null;
+  if (tab && cst.length === 3 && !CST_CALCULA.has(cst)) contador("cst", `CST ${cst} (${lc214_dados_default.cst[cst] || "?"}): a pr\xE9via n\xE3o calcula esse tratamento. O valor \xE9 o que o Sistema Nacional devolver; confirme com o contador.`);
+  let aliquotas = null, valores = null;
+  if (calcula) {
+    const red = classificacao.reducao;
+    const linha = (cheia, pRed) => ({ cheia, reducao: pRed, efetiva: r4(cheia * (1 - pRed / 100)) });
+    aliquotas = { ibsUf: linha(vig.ibsUf, red.ibsUf), ibsMun: linha(vig.ibsMun, red.ibsMun), cbs: linha(vig.cbs, red.cbs), fonte: vig.fonte, provisoria: !!vig.cbsProvisoria };
+    const v3 = (a2) => r22(base.bc * a2.efetiva / 100);
+    valores = { ibsUf: v3(aliquotas.ibsUf), ibsMun: v3(aliquotas.ibsMun), cbs: v3(aliquotas.cbs) };
+    valores.ibs = r22(valores.ibsUf + valores.ibsMun);
+    valores.total = r22(valores.ibs + valores.cbs);
+  }
+  if (entrada.tpAmb === 2 && ano === 2026) avisos.push({ campo: "ambiente", tipo: "informativo", texto: "Ambiente de teste: a Produ\xE7\xE3o Restrita tem calculado com par\xE2metros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em compet\xEAncia de 2026. Diferen\xE7a l\xE1 n\xE3o \xE9 erro do EmiteJ\xE1." });
+  const conferencias = {
+    cstCombina: !!tab && tab.cst === cst,
+    usoEmNfse: !!tab && tab.nfse !== false,
+    nbsAdmite: classificacao.admitidaPeloNbs === true,
+    vigenciaDefinitiva: !!vig && !vig.cbsProvisoria,
+    cIndOp: cIndOp.length === 6 ? "formato" : "ausente"
+  };
+  if (calcula && cIndOp.length === 6) avisos.push({ campo: "cIndOp", tipo: "informativo", texto: `cIndOp ${cIndOp}: s\xF3 o formato foi conferido (o EmiteJ\xE1 n\xE3o tem a tabela de indicadores). Ele define o local de incid\xEAncia, n\xE3o muda a conta.` });
+  const tudoConferido = conferencias.cstCombina && conferencias.usoEmNfse && conferencias.nbsAdmite && conferencias.vigenciaDefinitiva;
+  const situacao = !calcula ? "sem-calculo" : pend.length || avisos.some((a2) => a2.tipo === "divergente") || !tudoConferido ? "incompleta" : "completa";
+  return {
+    informativa: true,
+    aviso: "Pr\xE9via informativa: n\xE3o vai na DPS. O valor oficial \xE9 o que o Sistema Nacional calcular na NFS-e.",
+    situacao,
+    competencia: comp.slice(0, 7),
+    vigencia: vig ? { fonte: vig.fonte, provisoria: !!vig.cbsProvisoria } : null,
+    classificacao,
+    conferencias,
+    base,
+    aliquotas,
+    valores,
+    pendencias: pend,
+    avisos
+  };
+}
+function compararComNfse(previa, nfseXml, { tpAmb } = {}) {
+  const g2 = (xml, n3) => {
+    const m2 = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n3}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n3}>`));
+    return m2 ? m2[1] : "";
+  };
+  const t2 = (xml, n3) => g2(xml, n3).trim();
+  const inf = g2(nfseXml, "infNFSe").replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "");
+  const ib = g2(inf, "IBSCBS");
+  if (!ib || !previa?.valores) return null;
+  const val2 = g2(ib, "valores"), tot = g2(ib, "totCIBS");
+  const lido = {
+    bc: num4(t2(val2, "vBC")),
+    pIBSUF: num4(t2(g2(val2, "uf"), "pIBSUF")),
+    pIBSMun: num4(t2(g2(val2, "mun"), "pIBSMun")),
+    pCBS: num4(t2(g2(val2, "fed"), "pCBS")),
+    vIBSUF: num4(t2(g2(tot, "gIBSUFTot"), "vIBSUF")),
+    vIBSMun: num4(t2(g2(tot, "gIBSMunTot"), "vIBSMun")),
+    vCBS: num4(t2(g2(tot, "gCBS"), "vCBS"))
+  };
+  const P2 = previa, prev = {
+    bc: P2.base.bc,
+    pIBSUF: P2.aliquotas.ibsUf.cheia,
+    pIBSMun: P2.aliquotas.ibsMun.cheia,
+    pCBS: P2.aliquotas.cbs.cheia,
+    vIBSUF: P2.valores.ibsUf,
+    vIBSMun: P2.valores.ibsMun,
+    vCBS: P2.valores.cbs
+  };
+  const difs = [];
+  for (const k2 of Object.keys(prev)) {
+    if (lido[k2] == null) continue;
+    if (Math.abs(lido[k2] - prev[k2]) > (k2.startsWith("v") ? 9e-3 : 1e-5)) difs.push({ campo: k2, previsto: prev[k2], nota: lido[k2] });
+  }
+  const aliqDif = difs.some((d2) => d2.campo.startsWith("p"));
+  return { ok: !difs.length, diferencas: difs, causaProvavel: aliqDif && tpAmb === 2 ? "ambiente" : difs.length ? "conferir" : null };
+}
+var ROTULOS = {
+  bc: "Base de c\xE1lculo",
+  pIBSUF: "Al\xEDquota IBS estadual",
+  pIBSMun: "Al\xEDquota IBS municipal",
+  pCBS: "Al\xEDquota CBS",
+  vIBSUF: "Valor IBS estadual",
+  vIBSMun: "Valor IBS municipal",
+  vCBS: "Valor CBS"
+};
+function entradaDaNfse(nfseXml) {
+  const g2 = (xml, n3) => {
+    const m2 = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n3}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n3}>`));
+    return m2 ? m2[1] : "";
+  };
+  const t2 = (xml, n3) => g2(xml, n3).trim();
+  const dps = g2(nfseXml, "infDPS"), ib = g2(dps, "IBSCBS"), trib = g2(g2(ib, "valores"), "trib"), reg = g2(g2(dps, "prest"), "regTrib");
+  const op = t2(reg, "opSimpNac");
+  const regime = op === "1" ? "normal" : op === "2" ? "mei" : op === "3" ? Number(t2(reg, "regApIBSCBSSN") || 1) : null;
+  return {
+    competencia: t2(dps, "dCompet"),
+    valor: t2(g2(dps, "vServPrest"), "vServ"),
+    descIncond: t2(g2(dps, "vDescCondIncond"), "vDescIncond"),
+    classificacao: { cst: t2(trib, "CST"), cClassTrib: t2(trib, "cClassTrib"), cIndOp: t2(ib, "cIndOp"), origem: "dps" },
+    nbs: t2(g2(dps, "cServ"), "cNBS"),
+    regime,
+    simples: op === "2" || op === "3",
+    tpAmb: Number(t2(dps, "tpAmb")) || void 0
+  };
+}
+function conferirNotaAutorizada(nfseXml) {
+  const e2 = entradaDaNfse(nfseXml);
+  const previa = previaIbsCbs(e2);
+  const comparacao = compararComNfse(previa, nfseXml, { tpAmb: e2.tpAmb });
+  if (!comparacao) return { previa, comparacao: null, campos: [], semIbsCbs: !/<(?:\w+:)?totCIBS[\s>]/.test(String(nfseXml).replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "")) };
+  const prev = {
+    bc: previa.base.bc,
+    pIBSUF: previa.aliquotas.ibsUf.cheia,
+    pIBSMun: previa.aliquotas.ibsMun.cheia,
+    pCBS: previa.aliquotas.cbs.cheia,
+    vIBSUF: previa.valores.ibsUf,
+    vIBSMun: previa.valores.ibsMun,
+    vCBS: previa.valores.cbs
+  };
+  const lidos = lerIbsCbsDaNota(nfseXml);
+  const campos = Object.keys(prev).map((k2) => ({
+    campo: k2,
+    rotulo: ROTULOS[k2],
+    previsto: prev[k2],
+    nota: lidos[k2],
+    igual: lidos[k2] == null ? null : !comparacao.diferencas.some((d2) => d2.campo === k2)
+  }));
+  return { previa, comparacao, campos };
+}
+function lerIbsCbsDaNota(nfseXml) {
+  const g2 = (xml, n3) => {
+    const m2 = String(xml || "").match(new RegExp(`<(?:\\w+:)?${n3}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n3}>`));
+    return m2 ? m2[1] : "";
+  };
+  const t2 = (xml, n3) => g2(xml, n3).trim();
+  const inf = g2(nfseXml, "infNFSe").replace(/<(?:\w+:)?DPS[\s>][\s\S]*<\/(?:\w+:)?DPS>/, "");
+  const ib = g2(inf, "IBSCBS"), val2 = g2(ib, "valores"), tot = g2(ib, "totCIBS");
+  return {
+    bc: num4(t2(val2, "vBC")),
+    pIBSUF: num4(t2(g2(val2, "uf"), "pIBSUF")),
+    pIBSMun: num4(t2(g2(val2, "mun"), "pIBSMun")),
+    pCBS: num4(t2(g2(val2, "fed"), "pCBS")),
+    vIBSUF: num4(t2(g2(tot, "gIBSUFTot"), "vIBSUF")),
+    vIBSMun: num4(t2(g2(tot, "gIBSMunTot"), "vIBSMun")),
+    vCBS: num4(t2(g2(tot, "gCBS"), "vCBS"))
+  };
+}
+
+// src/envio.js
+var import_node_crypto5 = __toESM(require("node:crypto"), 1);
+var dig5 = (s2) => String(s2 ?? "").replace(/\D/g, "");
+var VALIDADE_CONFIRMACAO_MS = 30 * 60 * 1e3;
+var CONSEQUENCIAS_E0314 = "Sem o c\xF3digo municipal, a NFS-e sai com a descri\xE7\xE3o nacional do servi\xE7o (e n\xE3o a da lista da prefeitura). A prefeitura pode exigir o c\xF3digo municipal; se ele estiver errado ou desatualizado no cadastro da empresa, a nota pode precisar ser substitu\xEDda. Antes de confirmar, confira o c\xF3digo com a lista de servi\xE7os do munic\xEDpio ou com a prefeitura.";
+function proximaAcao(erros, opc, { tpAmb, emp, dados }) {
+  if (opc.confirmacao) return null;
+  const achar = (re2) => erros.find((m2) => re2.test(m2)) || "";
+  if (erroDeVersao(erros) && !opc.versaoTrocada) {
+    const v3 = outraVersao(opc.versao);
+    return { opc: { ...opc, versao: v3, versaoTrocada: true }, retirado: null, motivo: `Vers\xE3o do esquema ${opc.versao} recusada (E1235); reenvio na vers\xE3o ${v3}.` };
+  }
+  if (erroDeLeiaute(erros)) {
+    const l2 = LEIAUTES.find((x2) => x2 !== opc.leiaute);
+    return { opc: { ...opc, leiaute: l2 }, retirado: null, motivo: `Posi\xE7\xE3o do indDest recusada (E1235); reenvio no leiaute ${l2}.` };
+  }
+  if (erros.some((m2) => /E0120/.test(m2)) && !opc.semIm && dig5(emp.im)) {
+    return { opc: { ...opc, semIm: true }, retirado: "IM", motivo: `Inscri\xE7\xE3o municipal ${dig5(emp.im)} recusada (E0120); reenvio sem ela.` };
+  }
+  const cTribMun = dig5(dados.cTribMun || emp.cTribMun);
+  if (erros.some((m2) => /E0314/.test(m2)) && !opc.semCTribMun && cTribMun) {
+    if (Number(tpAmb) === 1) return { parar: "E0314", codigo: "E0314", mensagem: achar(/E0314/), cTribMun };
+    return { opc: { ...opc, semCTribMun: true }, retirado: "cTribMun", motivo: `O ambiente de teste recusou o c\xF3digo municipal ${cTribMun} (E0314); reenvio sem ele.` };
+  }
+  if (erroDePisCofins(erros) && !opc.semPisCofins) {
+    return { opc: { ...opc, semPisCofins: true }, retirado: "tribFed/piscofins", motivo: "Grupo PIS/COFINS recusado; reenvio sem ele (o grupo \xE9 opcional)." };
+  }
+  return null;
+}
+var AVISO = {
+  IM: (t2) => `A inscri\xE7\xE3o municipal foi retirada da DPS (recusa E0120).`,
+  cTribMun: (t2, c2) => Number(t2) === 1 ? `A NFS-e saiu sem o c\xF3digo municipal ${c2}: o Emissor Nacional recusou (E0314) e o envio sem ele foi confirmado pelo usu\xE1rio.` : `O ambiente de teste recusou o c\xF3digo municipal ${c2} (E0314); a nota de teste saiu sem ele.`,
+  "tribFed/piscofins": () => `O grupo PIS/COFINS foi retirado da DPS por recusa do Emissor Nacional.`
+};
+function avisosDeEnvio(tentativas, tpAmb, cTribMun) {
+  return [...new Set(tentativas.filter((t2) => t2.retirado).map((t2) => AVISO[t2.retirado]?.(tpAmb, cTribMun)).filter(Boolean))];
+}
+async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, enviar, guardar, max = 5, agora = () => /* @__PURE__ */ new Date() }) {
+  const tentativas = [];
+  let motivo = opc.semCTribMun && opc.confirmacao ? "Reenvio sem o c\xF3digo municipal confirmado pelo usu\xE1rio." : null;
+  let retirado = opc.semCTribMun && opc.confirmacao ? "cTribMun" : null;
+  for (let n3 = 1; ; n3++) {
+    const dps = montar(opc);
+    const t2 = { n: n3, em: agora().toISOString(), tpAmb: Number(tpAmb), versao: opc.versao, leiaute: opc.leiaute, retirado, motivoReenvio: motivo };
+    tentativas.push(t2);
+    let r3;
+    try {
+      r3 = await enviar(dps.xml);
+    } catch (e2) {
+      t2.arquivo = e2.assinado ? guardar(n3, e2.assinado) : void 0;
+      t2.resultado = e2.naoEnviado ? "nao_enviada" : e2.indeterminado ? "indeterminado" : "sem_resposta";
+      if (e2.http) t2.http = e2.http;
+      t2.erro = String(e2.message || e2).slice(0, 500);
+      return { opc, tentativas, erro: e2, dps };
+    }
+    t2.arquivo = r3.assinado ? guardar(n3, r3.assinado) : void 0;
+    if (r3.autorizada) {
+      t2.resultado = "autorizada";
+      return { r: r3, opc, tentativas, dps };
+    }
+    t2.resultado = "rejeitada";
+    t2.http = r3.status;
+    t2.erros = (r3.erros || []).map((m2) => String(m2).slice(0, 500));
+    if (n3 >= max) return { r: r3, opc, tentativas, dps };
+    const a2 = proximaAcao(r3.erros || [], opc, { tpAmb, emp, dados });
+    if (!a2) return { r: r3, opc, tentativas, dps };
+    if (a2.parar) return { r: r3, opc, tentativas, dps, parar: a2 };
+    opc = a2.opc;
+    retirado = a2.retirado;
+    motivo = a2.motivo;
+  }
+}
+var RESERVA_MAX_MS = 3 * 60 * 1e3;
+function normalizarDps(xml) {
+  return String(xml).replace(/(<infDPS\b[^>]*\bId=")[^"]*"/, '$1"').replace(/<dhEmi>[^<]*<\/dhEmi>/, "<dhEmi/>").replace(/<serie>[^<]*<\/serie>/, "<serie/>").replace(/<nDPS>[^<]*<\/nDPS>/, "<nDPS/>");
+}
+var hashDps = (xml) => import_node_crypto5.default.createHash("sha256").update(normalizarDps(xml)).digest("hex");
+var tagDe = (xml, n3) => (String(xml).match(new RegExp(`<${n3}>([^<]*)</${n3}>`)) || [])[1] || "";
+function parametrosDaTentativa(xml, opc, tpAmb) {
+  return {
+    tpAmb: Number(tpAmb),
+    versao: opc.versao,
+    leiaute: opc.leiaute,
+    semIm: !!opc.semIm,
+    semPisCofins: !!opc.semPisCofins,
+    subst: opc.subst || null,
+    dCompet: tagDe(xml, "dCompet"),
+    serie: tagDe(xml, "serie"),
+    nDPS: tagDe(xml, "nDPS")
+  };
+}
+function hashConteudoDps(emp, dados, params) {
+  const { xml } = montarDps(emp, { ...dados, competencia: params.dCompet || dados.competencia }, {
+    tpAmb: params.tpAmb,
+    serie: params.serie || 1,
+    nDPS: params.nDPS || 1,
+    versao: params.versao,
+    leiaute: params.leiaute,
+    semIm: params.semIm,
+    semPisCofins: params.semPisCofins,
+    semCTribMun: false,
+    subst: params.subst || null
+  });
+  return hashDps(xml);
+}
+var opcoesConfirmadas = (params, id) => ({
+  versao: params.versao,
+  leiaute: params.leiaute,
+  semIm: params.semIm,
+  semPisCofins: params.semPisCofins,
+  subst: params.subst || null,
+  semCTribMun: true,
+  confirmacao: id
+});
+function pedirConfirmacao({ xmlRecusado, opc, tpAmb, cTribMun, codigo, mensagem, agora = /* @__PURE__ */ new Date() }) {
+  return {
+    id: import_node_crypto5.default.randomUUID(),
+    tipo: "E0314",
+    hash: hashDps(xmlRecusado),
+    params: parametrosDaTentativa(xmlRecusado, opc, tpAmb),
+    cTribMun,
+    codigo,
+    mensagem: String(mensagem || "").slice(0, 500),
+    criadoEm: agora.toISOString(),
+    validoAte: new Date(agora.getTime() + VALIDADE_CONFIRMACAO_MS).toISOString(),
+    consequencias: CONSEQUENCIAS_E0314
+  };
+}
+function estadoConfirmacao(p2, agora = /* @__PURE__ */ new Date()) {
+  if (!p2) return null;
+  if (p2.canceladoEm) return "cancelada";
+  if (p2.consumidaEm || p2.usadoEm) return "consumida";
+  if (p2.transmissaoIniciadaEm) return "transmissao_iniciada";
+  if (p2.reservadaEm && agora.getTime() - Date.parse(p2.reservadaEm) < RESERVA_MAX_MS) return "reservada";
+  if (agora.getTime() > Date.parse(p2.validoAte)) return "expirada";
+  return "pendente";
+}
+var nao = (msg) => {
+  throw Object.assign(new Error(msg), { usuario: true });
+};
+var MSG = {
+  reservada: "Esta confirma\xE7\xE3o j\xE1 est\xE1 sendo usada (outro clique ou outro computador). Aguarde o resultado.",
+  transmissao_iniciada: 'A nota j\xE1 foi enviada com esta confirma\xE7\xE3o e o resultado n\xE3o chegou. N\xE3o reenvie: use "Consultar" em Notas emitidas.',
+  consumida: "Esta confirma\xE7\xE3o j\xE1 foi usada. Para outra tentativa, emita de novo.",
+  cancelada: "Esta emiss\xE3o foi interrompida pelo usu\xE1rio. Para tentar outra vez, emita de novo.",
+  expirada: "A confirma\xE7\xE3o venceu (30 minutos). Emita de novo para o Emissor Nacional conferir os dados outra vez."
+};
+function reservarConfirmacao(p2, { id, hash, por = "", agora = /* @__PURE__ */ new Date() }) {
+  if (!p2 || p2.id !== id) nao("N\xE3o h\xE1 confirma\xE7\xE3o pendente para esta nota. Emita de novo.");
+  const e2 = estadoConfirmacao(p2, agora);
+  if (e2 !== "pendente") nao(MSG[e2]);
+  if (p2.hash !== hash) nao("Os dados da nota ou da empresa mudaram depois da recusa. Emita de novo: a confirma\xE7\xE3o vale s\xF3 para os dados recusados.");
+  return { reservadaEm: agora.toISOString(), reservadaPor: por };
+}
+var liberarConfirmacao = (motivo, agora = /* @__PURE__ */ new Date()) => ({ reservadaEm: null, reservadaPor: null, ultimaFalhaLocal: { em: agora.toISOString(), motivo: String(motivo).slice(0, 300) } });
+var iniciarTransmissao = (novaChave, agora = /* @__PURE__ */ new Date()) => ({ transmissaoIniciadaEm: agora.toISOString(), novaNota: novaChave });
+var consumirConfirmacao = (resultado, agora = /* @__PURE__ */ new Date()) => ({ consumidaEm: agora.toISOString(), resultado });
+function cancelarPedido(p2, { id, por = "", agora = /* @__PURE__ */ new Date() }) {
+  if (!p2 || p2.id !== id) nao("N\xE3o h\xE1 confirma\xE7\xE3o pendente com esse identificador.");
+  const e2 = estadoConfirmacao(p2, agora);
+  if (e2 !== "pendente" && e2 !== "expirada") nao(MSG[e2]);
+  return { canceladoEm: agora.toISOString(), canceladoPor: por };
+}
+var pedidoParaTela = (p2, agora = /* @__PURE__ */ new Date()) => p2 ? { ...p2, estado: estadoConfirmacao(p2, agora) } : null;
+
+// src/simulado.js
+var import_node_os4 = __toESM(require("node:os"), 1);
+var import_node_path6 = __toESM(require("node:path"), 1);
+var falha = (msg) => {
+  throw new Error("Emissor Nacional simulado recusado: " + msg);
+};
+function configSimulado(env = process.env, base = env.EMITEJA_BASE) {
+  const v3 = env.EMITEJA_SEFIN_SIMULADO;
+  if (v3 === void 0 || v3 === "") return null;
+  if (env.EMITEJA_MODO_TESTE !== "1") falha("falta EMITEJA_MODO_TESTE=1.");
+  const m2 = /^http:\/\/127\.0\.0\.1:(\d{2,5})\/?$/.exec(String(v3));
+  if (!m2 || Number(m2[1]) < 1024 || Number(m2[1]) > 65535) falha("o endere\xE7o precisa ser exatamente http://127.0.0.1:<porta> (porta 1024 a 65535).");
+  if (!base) falha("falta EMITEJA_BASE apontando para uma pasta tempor\xE1ria.");
+  const tmp = import_node_path6.default.resolve(import_node_os4.default.tmpdir()) + import_node_path6.default.sep;
+  if (!(import_node_path6.default.resolve(base) + import_node_path6.default.sep).startsWith(tmp)) falha(`a pasta dos dados (${base}) n\xE3o est\xE1 dentro da pasta tempor\xE1ria do sistema.`);
+  return { origin: `http://127.0.0.1:${Number(m2[1])}` };
+}
+
+// src/cadastro.js
+var CAMPOS_PRESTADOR = ["razao", "fantasia", "ie", "im", "cep", "logradouro", "numero", "complemento", "bairro", "fone", "email"];
+var NOMES_CAMPOS = {
+  razao: "Raz\xE3o social",
+  fantasia: "Nome fantasia",
+  ie: "Inscri\xE7\xE3o estadual",
+  im: "Inscri\xE7\xE3o municipal",
+  cep: "CEP",
+  logradouro: "Logradouro",
+  numero: "N\xFAmero",
+  complemento: "Complemento",
+  bairro: "Bairro",
+  fone: "Telefone",
+  email: "E-mail"
+};
+var CAMPOS_TOMADOR = ["nome", "email", "fone", "cep", "logradouro", "numero", "complemento", "bairro", "cMun"];
+var SO_DIGITOS = /* @__PURE__ */ new Set(["cep", "fone", "ie", "im", "cMun"]);
+var semAcento2 = (s2) => s2.normalize("NFD").replace(/[̀-ͯ]/g, "");
+var normalizar = (campo2, v3) => {
+  const s2 = String(v3 ?? "").trim();
+  return SO_DIGITOS.has(campo2) ? s2.replace(/\D/g, "") : semAcento2(s2).toUpperCase().replace(/\s+/g, " ");
+};
+var vazio2 = (campo2, v3) => normalizar(campo2, v3) === "";
+var docId2 = (v3) => String(v3 || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+var instante = (d2) => {
+  const n3 = d2 ? new Date(d2).getTime() : NaN;
+  return Number.isFinite(n3) ? n3 : null;
+};
+var maisAntiga = (fonteEm, existenteEm) => {
+  const e2 = instante(existenteEm);
+  if (e2 === null) return false;
+  const f2 = instante(fonteEm);
+  return f2 === null || f2 < e2;
+};
+var semRecusa = (lista2, campo2, valor) => (lista2 || []).filter((r3) => !(r3.campo === campo2 && r3.valor === normalizar(campo2, valor)));
+function origemDe(emp, campo2) {
+  if (vazio2(campo2, emp?.[campo2])) return null;
+  return emp?.origens?.[campo2] || { origem: "manual", em: null, legado: true };
+}
+function aplicarEdicao(guardado, enviado, { campos = CAMPOS_PRESTADOR, carregado = null, origensTela = {}, em = (/* @__PURE__ */ new Date()).toISOString(), por = "" } = {}) {
+  const valores = {}, origens = { ...guardado.origens || {} }, mudados = [];
+  for (const c2 of campos) {
+    if (!(c2 in enviado)) continue;
+    let novo = String(enviado[c2] ?? "").trim();
+    if (carregado && c2 in carregado && normalizar(c2, novo) === normalizar(c2, carregado[c2])) novo = guardado[c2] ?? "";
+    valores[c2] = novo;
+    if (normalizar(c2, novo) === normalizar(c2, guardado[c2])) continue;
+    mudados.push(c2);
+    if (vazio2(c2, novo)) {
+      origens[c2] = { origem: "manual", em, por, apagado: true };
+      continue;
+    }
+    const t2 = origensTela[c2];
+    origens[c2] = t2 && t2.origem === "importacao" ? { origem: "importacao", fonte: String(t2.fonte || "consulta p\xFAblica").slice(0, 60), em, por } : { origem: "manual", em, por };
+  }
+  const sugestoes = (guardado.sugestoes || []).filter((s2) => !mudados.includes(s2.campo) && (!(s2.campo in valores) || normalizar(s2.campo, valores[s2.campo]) !== normalizar(s2.campo, s2.valor)));
+  let sugestoesRecusadas = guardado.sugestoesRecusadas || [];
+  for (const c2 of mudados) sugestoesRecusadas = semRecusa(sugestoesRecusadas, c2, valores[c2]);
+  return { valores, origens, sugestoes, sugestoesRecusadas };
+}
+var grupo4 = (xml, nome) => (String(xml || "").match(new RegExp(`<(?:\\w+:)?${nome}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${nome}>`)) || [])[1] || "";
+var desfaz = (s2) => String(s2).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+var tag6 = (xml, nome) => desfaz(grupo4(xml, nome)).trim();
+function dadosDoEmit(nfseXml) {
+  const inf = grupo4(nfseXml, "infNFSe"), emit = grupo4(inf, "emit"), end = grupo4(emit, "enderNac");
+  if (!emit) return null;
+  return {
+    cnpj: docId2(tag6(emit, "CNPJ") || tag6(emit, "CPF")),
+    em: tag6(inf, "dhProc") || null,
+    nNFSe: tag6(inf, "nNFSe") || null,
+    valores: {
+      razao: tag6(emit, "xNome"),
+      fantasia: tag6(emit, "xFant"),
+      im: tag6(emit, "IM"),
+      cep: tag6(end, "CEP"),
+      logradouro: tag6(end, "xLgr"),
+      numero: tag6(end, "nro"),
+      complemento: tag6(end, "xCpl"),
+      bairro: tag6(end, "xBairro"),
+      fone: tag6(emit, "fone"),
+      email: tag6(emit, "email")
+    }
+  };
+}
+function sugerirDoEmit(emp, dados, { chave = null, tpAmb = null } = {}) {
+  const lista2 = [...emp.sugestoes || []];
+  if (!dados || !dados.cnpj || dados.cnpj !== docId2(emp.cnpj)) return lista2;
+  const recusadas = emp.sugestoesRecusadas || [];
+  for (const c2 of CAMPOS_PRESTADOR) {
+    const valor = String(dados.valores?.[c2] ?? "").trim();
+    if (vazio2(c2, valor) || normalizar(c2, valor) === normalizar(c2, emp[c2])) continue;
+    const o2 = emp.origens?.[c2];
+    if (o2 && maisAntiga(dados.em, o2.em)) continue;
+    if (recusadas.some((r3) => r3.campo === c2 && r3.valor === normalizar(c2, valor))) continue;
+    const i2 = lista2.findIndex((s3) => s3.campo === c2);
+    if (i2 >= 0 && maisAntiga(dados.em, lista2[i2].em)) continue;
+    const s2 = {
+      campo: c2,
+      valor,
+      atual: String(emp[c2] ?? ""),
+      tipo: vazio2(c2, emp[c2]) ? "vazio" : "conflito",
+      origem: "cadastro_nacional",
+      em: dados.em,
+      nota: { chave, nNFSe: dados.nNFSe, tpAmb }
+    };
+    if (i2 >= 0) lista2[i2] = s2;
+    else lista2.push(s2);
+  }
+  return lista2;
+}
+var falha2 = (m2) => {
+  const e2 = new Error(m2);
+  e2.usuario = true;
+  throw e2;
+};
+function acharSugestao(emp, campo2, valor) {
+  const s2 = (emp.sugestoes || []).find((x2) => x2.campo === campo2 && x2.valor === valor);
+  if (!s2) falha2("Essa sugest\xE3o n\xE3o existe mais. Atualize a tela.");
+  return s2;
+}
+function aceitarSugestao(emp, campo2, valor, { agora = /* @__PURE__ */ new Date(), por = "" } = {}) {
+  const s2 = acharSugestao(emp, campo2, valor);
+  if (normalizar(campo2, emp[campo2]) !== normalizar(campo2, s2.atual)) falha2("O campo mudou depois da sugest\xE3o. Confira o valor atual antes de trocar.");
+  return {
+    [campo2]: s2.valor,
+    origens: { ...emp.origens || {}, [campo2]: { origem: "cadastro_nacional", em: s2.em, nota: s2.nota, aceitoEm: agora.toISOString(), aceitoPor: por } },
+    sugestoes: (emp.sugestoes || []).filter((x2) => x2.campo !== campo2),
+    sugestoesRecusadas: semRecusa(emp.sugestoesRecusadas, campo2, s2.valor)
+  };
+}
+function recusarSugestao(emp, campo2, valor, { agora = /* @__PURE__ */ new Date(), por = "" } = {}) {
+  const s2 = acharSugestao(emp, campo2, valor);
+  return {
+    sugestoes: (emp.sugestoes || []).filter((x2) => x2 !== s2),
+    sugestoesRecusadas: [...emp.sugestoesRecusadas || [], { campo: campo2, valor: normalizar(campo2, s2.valor), em: agora.toISOString(), por }].slice(-200)
+  };
+}
+function cadastroParaTela(emp, { campos = CAMPOS_PRESTADOR, nomes = NOMES_CAMPOS } = {}) {
+  const origens = {};
+  for (const c2 of campos) origens[c2] = origemDe(emp, c2);
+  return { origens, sugestoes: (emp.sugestoes || []).map((s2) => ({ ...s2, nome: nomes[s2.campo] })) };
+}
+function tomadorDaNota(atual2, t2, { em, nota = null } = {}) {
+  const doc = docId2(t2.doc);
+  const r3 = atual2 ? JSON.parse(JSON.stringify(atual2)) : { doc };
+  r3.origens = { ...r3.origens || {} };
+  r3.sugestoes = [...r3.sugestoes || []];
+  const recusadas = r3.sugestoesRecusadas || [];
+  for (const c2 of CAMPOS_TOMADOR) {
+    const valor = String(t2[c2] ?? "").trim();
+    if (vazio2(c2, valor) || normalizar(c2, valor) === normalizar(c2, r3[c2])) continue;
+    const o2 = r3.origens[c2];
+    if (o2 && maisAntiga(em, o2.em)) continue;
+    if (recusadas.some((x2) => x2.campo === c2 && x2.valor === normalizar(c2, valor))) continue;
+    if (vazio2(c2, r3[c2])) {
+      r3[c2] = valor;
+      r3.origens[c2] = { origem: "nota", em, nota };
+      r3.sugestoes = r3.sugestoes.filter((s3) => s3.campo !== c2);
+      continue;
+    }
+    const i2 = r3.sugestoes.findIndex((s3) => s3.campo === c2);
+    if (i2 >= 0 && maisAntiga(em, r3.sugestoes[i2].em)) continue;
+    const s2 = { campo: c2, valor, atual: String(r3[c2] ?? ""), tipo: "conflito", origem: "nota", em, nota };
+    if (i2 >= 0) r3.sugestoes[i2] = s2;
+    else r3.sugestoes.push(s2);
+  }
+  return r3;
+}
+function aceitarSugestaoTomador(r3, campo2, valor, { agora = /* @__PURE__ */ new Date(), por = "" } = {}) {
+  const s2 = acharSugestao(r3, campo2, valor);
+  if (normalizar(campo2, r3[campo2]) !== normalizar(campo2, s2.atual)) falha2("O campo mudou depois da sugest\xE3o. Confira o valor atual antes de trocar.");
+  return {
+    [campo2]: s2.valor,
+    origens: { ...r3.origens || {}, [campo2]: { origem: s2.origem, em: s2.em, ...s2.nota ? { nota: s2.nota } : {}, ...s2.fonte ? { fonte: s2.fonte } : {}, aceitoEm: agora.toISOString(), aceitoPor: por } },
+    sugestoes: (r3.sugestoes || []).filter((x2) => x2.campo !== campo2),
+    sugestoesRecusadas: semRecusa(r3.sugestoesRecusadas, campo2, s2.valor)
+  };
+}
+
+// src/copia.js
+var GRUPOS_COPIA = [
+  { id: "descricao", nome: "Descri\xE7\xE3o do servi\xE7o", campos: ["descricao"] },
+  { id: "valor", nome: "Valor", campos: ["valor"] },
+  { id: "observacoes", nome: "Informa\xE7\xF5es complementares", campos: ["observacoes"] },
+  { id: "iss", nome: "Reten\xE7\xE3o e al\xEDquota do ISS", campos: ["retencao", "aliquota"] },
+  { id: "codigos", nome: "C\xF3digos do servi\xE7o (nacional, municipal e NBS)", campos: ["cTribNac", "cTribMun", "cNBS"] },
+  { id: "local", nome: "Local da presta\xE7\xE3o", campos: ["cLocPrestacao"] },
+  { id: "tomador", nome: "Tomador (do cadastro atual)", campos: ["toma"] }
+];
+var NUNCA_COPIADOS = ["Compet\xEAncia (vem da nova opera\xE7\xE3o)", "Classifica\xE7\xE3o IBS/CBS: CST, cClassTrib e indicador da opera\xE7\xE3o (vem da configura\xE7\xE3o atual da empresa)"];
+var CAMPOS_TOMA = ["nome", "email", "fone", "cep", "logradouro", "numero", "complemento", "bairro", "cMun"];
+var dig6 = (v3) => String(v3 ?? "").replace(/\D/g, "");
+var docId3 = (v3) => String(v3 || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+var vazio3 = (v3) => v3 === void 0 || v3 === null || String(v3).trim() === "";
+var falha3 = (m2) => {
+  const e2 = new Error(m2);
+  e2.usuario = true;
+  throw e2;
+};
+function competenciaValida(v3) {
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v3 ?? ""));
+  if (!m2) return false;
+  const [a2, mes, dia] = [Number(m2[1]), Number(m2[2]), Number(m2[3])];
+  if (a2 < 2e3 || a2 > 2099) return false;
+  const d2 = new Date(Date.UTC(a2, mes - 1, dia));
+  return d2.getUTCFullYear() === a2 && d2.getUTCMonth() === mes - 1 && d2.getUTCDate() === dia;
+}
+var MSG_COMPETENCIA = "Informe uma compet\xEAncia v\xE1lida para a nova nota (a da nova opera\xE7\xE3o), como 15/11/2026.";
+function montarCopia(origem, { grupos = [], competencia, tomadorCadastro = null, emp = {} } = {}) {
+  if (!competenciaValida(competencia)) falha3(MSG_COMPETENCIA);
+  const escolhidos = new Set(grupos.filter((g2) => GRUPOS_COPIA.some((x2) => x2.id === g2)));
+  const o2 = JSON.parse(JSON.stringify(origem || {}));
+  const dados = { competencia }, avisos = [];
+  for (const g2 of GRUPOS_COPIA) {
+    if (!escolhidos.has(g2.id) || g2.id === "tomador") continue;
+    for (const c2 of g2.campos) if (!vazio3(o2[c2])) dados[c2] = o2[c2];
+  }
+  let tomadorForaDoCadastro = false, camposVazios = [];
+  const docOrig = docId3(o2.toma?.doc);
+  if (escolhidos.has("tomador")) {
+    if (tomadorCadastro && docId3(tomadorCadastro.doc) === docOrig && docOrig) {
+      dados.toma = { doc: docOrig };
+      for (const c2 of CAMPOS_TOMA) if (!vazio3(tomadorCadastro[c2])) dados.toma[c2] = tomadorCadastro[c2];
+      const vazios = CAMPOS_TOMA.filter((c2) => vazio3(tomadorCadastro[c2]) && !vazio3(o2.toma?.[c2]));
+      const mudou = CAMPOS_TOMA.filter((c2) => !vazio3(o2.toma?.[c2]) && !vazio3(tomadorCadastro[c2]) && String(o2.toma[c2]).trim().toUpperCase() !== String(tomadorCadastro[c2]).trim().toUpperCase());
+      if (mudou.length) avisos.push(`Tomador com os dados do cadastro atual, diferentes da nota antiga em: ${mudou.map((c2) => NOMES_TOMA[c2]).join(", ")}.`);
+      if (vazios.length) avisos.push(`Ficam vazios (est\xE3o vazios no cadastro atual do tomador; a nota antiga tinha): ${vazios.map((c2) => NOMES_TOMA[c2]).join(", ")}. Confira antes de emitir.`);
+      camposVazios = vazios;
+    } else if (docOrig) {
+      tomadorForaDoCadastro = true;
+      dados.toma = { doc: docOrig };
+      for (const c2 of CAMPOS_TOMA) if (!vazio3(o2.toma?.[c2])) dados.toma[c2] = o2.toma[c2];
+      avisos.push("Este tomador n\xE3o est\xE1 no cadastro desta empresa: os dados vieram da nota antiga. Confira antes de emitir.");
+    }
+  }
+  if (!escolhidos.has("iss") && Number(o2.retencao) === 2) avisos.push("A nota antiga tinha ISS retido pelo cliente. A reten\xE7\xE3o n\xE3o foi copiada: confira.");
+  const rtAntigo = o2.ibsCbs && o2.ibsCbs.cst ? o2.ibsCbs : null;
+  const rtAtual = emp.cstIbsCbs && emp.cClassTrib ? { cst: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp } : null;
+  const txt3 = (r3) => `CST ${dig6(r3.cst)}, cClassTrib ${dig6(r3.cClassTrib)}${dig6(r3.cIndOp) ? `, indicador ${dig6(r3.cIndOp)}` : ""}`;
+  if (rtAntigo && (!rtAtual || txt3(rtAntigo) !== txt3(rtAtual)))
+    avisos.push(`A nota antiga usou ${txt3(rtAntigo)}. A nova usa a classifica\xE7\xE3o atual da empresa: ${rtAtual ? txt3(rtAtual) : "nenhuma (sai sem o grupo IBS/CBS)"}.`);
+  const copiado = GRUPOS_COPIA.filter((g2) => escolhidos.has(g2.id) && (g2.id !== "tomador" || dados.toma)).map((g2) => g2.nome);
+  const naoCopiado = GRUPOS_COPIA.filter((g2) => !copiado.includes(g2.nome)).map((g2) => g2.nome);
+  return { dados, copiado, naoCopiado, nuncaCopiado: NUNCA_COPIADOS, avisos, tomadorForaDoCadastro, camposVazios };
+}
+var NOMES_TOMA = { nome: "nome", email: "e-mail", fone: "telefone", cep: "CEP", logradouro: "logradouro", numero: "n\xFAmero", complemento: "complemento", bairro: "bairro", cMun: "c\xF3digo IBGE" };
+
 // src/server.js
 function ehSea() {
   try {
@@ -89325,17 +90077,26 @@ function ehSea() {
 }
 function pastaBase() {
   if (process.env.EMITEJA_BASE) return process.env.EMITEJA_BASE;
-  if (ehSea()) return import_node_path6.default.dirname(process.execPath);
-  const dir = import_node_path6.default.dirname(import_node_path6.default.resolve(process.argv[1]));
-  return import_node_path6.default.basename(dir).toLowerCase() === "programa" ? import_node_path6.default.dirname(dir) : dir;
+  if (ehSea()) return import_node_path7.default.dirname(process.execPath);
+  const dir = import_node_path7.default.dirname(import_node_path7.default.resolve(process.argv[1]));
+  return import_node_path7.default.basename(dir).toLowerCase() === "programa" ? import_node_path7.default.dirname(dir) : dir;
 }
 var BASE = pastaBase();
+var SIMULADO = null;
+try {
+  SIMULADO = configSimulado(process.env, BASE);
+} catch (e2) {
+  console.error(e2.message);
+  process.exit(2);
+}
+usarSimulado(SIMULADO);
+if (SIMULADO) console.log(`*** MODO DE TESTE: Emissor Nacional SIMULADO em ${SIMULADO.origin}. Nenhuma nota vai ao governo. ***`);
 var store = criarStore(BASE);
 iniciar(store.DADOS);
 iniciar2(store.DADOS);
 var icp = String(icp_brasil_default || "").match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
 carregarCAs(store.caExtraPath, icp);
-var TOKEN = import_node_crypto5.default.randomBytes(24).toString("hex");
+var TOKEN = import_node_crypto6.default.randomBytes(24).toString("hex");
 var certs = /* @__PURE__ */ new Map();
 var cert = null;
 var ocupado = 0;
@@ -89352,10 +90113,10 @@ async function comTrava(fn3) {
   }
 }
 var abrindoSalvas = false;
-var arqSenha = (pasta) => import_node_path6.default.join(pasta, nomeArquivo());
+var arqSenha = (pasta) => import_node_path7.default.join(pasta, nomeArquivo());
 async function abrirSalvas() {
   if (!disponivel) return;
-  const alvos = store.empresas().map((e2) => ({ id: e2.id, pasta: store.pastaDe(e2.id) })).concat([{ id: null, pasta: PASTA_PROC }]).filter((e2) => import_node_fs7.default.existsSync(arqSenha(e2.pasta)) && import_node_fs7.default.existsSync(import_node_path6.default.join(e2.pasta, "certificado.pfx")));
+  const alvos = store.empresas().map((e2) => ({ id: e2.id, pasta: store.pastaDe(e2.id) })).concat([{ id: null, pasta: PASTA_PROC }]).filter((e2) => import_node_fs7.default.existsSync(arqSenha(e2.pasta)) && import_node_fs7.default.existsSync(import_node_path7.default.join(e2.pasta, "certificado.pfx")));
   if (!alvos.length) return;
   abrindoSalvas = true;
   try {
@@ -89363,7 +90124,7 @@ async function abrirSalvas() {
     alvos.forEach((e2, i2) => {
       if (ditas[i2] == null) return;
       try {
-        const c2 = abrirCertificado(import_node_fs7.default.readFileSync(import_node_path6.default.join(e2.pasta, "certificado.pfx")), ditas[i2]);
+        const c2 = abrirCertificado(import_node_fs7.default.readFileSync(import_node_path7.default.join(e2.pasta, "certificado.pfx")), ditas[i2]);
         if (e2.id === null) certProc = c2;
         else certs.set(e2.id, c2);
       } catch {
@@ -89377,8 +90138,8 @@ async function abrirSalvas() {
     trocarCert();
   }
 }
-var PASTA_PROC = import_node_path6.default.join(store.DADOS, "procurador");
-var pfxProc = import_node_path6.default.join(PASTA_PROC, "certificado.pfx");
+var PASTA_PROC = import_node_path7.default.join(store.DADOS, "procurador");
+var pfxProc = import_node_path7.default.join(PASTA_PROC, "certificado.pfx");
 var certProc = null;
 var usaProcurador = () => store.config().nfse?.certificado === "procurador";
 var certNfse = () => usaProcurador() ? certProc : cert;
@@ -89399,12 +90160,12 @@ function aposRenomear(r3) {
   }
   trocarCert();
 }
-var dig4 = (s2) => String(s2 ?? "").replace(/\D/g, "");
+var dig7 = (s2) => String(s2 ?? "").replace(/\D/g, "");
 function json(res, code, obj) {
   res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(obj));
 }
-function falha(res, e2) {
+function falha4(res, e2) {
   if (e2 && e2.usuario) return json(res, 400, { erro: e2.message });
   console.error(e2);
   return json(res, 502, { erro: e2 && e2.message || "Erro inesperado." });
@@ -89423,6 +90184,11 @@ function usuario(msg) {
 function exigirCert() {
   if (!cert) throw usuario("Abra o certificado digital antes (tela Configura\xE7\xE3o).");
 }
+function exigirValido(c2) {
+  const p2 = problemaValidade(c2);
+  if (p2) throw Object.assign(usuario(p2), { certVencido: true });
+  return c2;
+}
 function tpAmbDe(v3) {
   const t2 = Number(v3);
   if (t2 !== 1 && t2 !== 2) throw usuario("Ambiente inv\xE1lido.");
@@ -89433,18 +90199,21 @@ function estado() {
   const notas = store.notas();
   return {
     ativa: store.ativa,
+    ...SIMULADO ? { simulado: SIMULADO.origin } : {},
     empresas: store.empresas().map((e2) => ({ ...e2, aberto: certs.has(e2.id) })),
     certificado: {
-      ...cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade } : { aberto: false, arquivo: import_node_fs7.default.existsSync(store.pfxPath) },
+      ...cert ? { aberto: true, titular: cert.titular, cnpj: cert.cnpj, validade: cert.validade, problema: problemaValidade(cert) } : { aberto: false, arquivo: import_node_fs7.default.existsSync(store.pfxPath) },
       lembrada: import_node_fs7.default.existsSync(arqSenha(store.atual.pasta)),
       podeLembrar: disponivel,
       abrindoSalvas
     },
     procurador: {
-      ...certProc ? { aberto: true, titular: certProc.titular, doc: docCert(certProc), validade: certProc.validade } : { aberto: false, arquivo: import_node_fs7.default.existsSync(pfxProc) },
+      ...certProc ? { aberto: true, titular: certProc.titular, doc: docCert(certProc), validade: certProc.validade, problema: problemaValidade(certProc) } : { aberto: false, arquivo: import_node_fs7.default.existsSync(pfxProc) },
       lembrada: import_node_fs7.default.existsSync(arqSenha(PASTA_PROC))
     },
     empresa: cfg.empresa,
+    cadastro: cadastroParaTela(cfg.empresa),
+    copia: { grupos: GRUPOS_COPIA.map(({ id, nome }) => ({ id, nome })), nunca: NUNCA_COPIADOS },
     nfe: cfg.nfe,
     nfse: cfg.nfse,
     pendentes: notas.filter((n3) => n3.status === "pendente" && !enviandoAgora(n3)).map((n3) => n3.chave),
@@ -89480,6 +90249,7 @@ async function comRegistro(acao, b2, fn3) {
 }
 async function emitirNFe(b2) {
   exigirCert();
+  exigirValido(cert);
   if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b2.tpAmb);
   if (tpAmb === 1 && b2.confirmarProducao !== true) throw usuario("Confirme que esta \xE9 uma nota real antes de emitir em produ\xE7\xE3o.");
@@ -89530,6 +90300,13 @@ async function emitirNFeUmaVez(b2, tpAmb, cfg) {
     throw e2;
   }
   store.salvarXml(reg, "assinada", assinada);
+  const venc = problemaValidade(cert);
+  if (venc) {
+    Object.assign(reg, { status: "nao_enviada", enviandoDesde: void 0, motivo: `${venc} A nota n\xE3o foi enviada; o n\xFAmero continua livre.` });
+    store.salvarNota(reg);
+    anotarResultado("emitir", reg);
+    throw usuario(venc);
+  }
   let r3;
   try {
     r3 = await autorizar(tpAmb, assinada, cert);
@@ -89553,6 +90330,20 @@ async function emitirNFeUmaVez(b2, tpAmb, cfg) {
 }
 var NFE_NUMERO_USADO = ["539", "206"];
 var numeroDpsUsado = (erros) => (erros || []).some((m2) => /E0014/.test(m2));
+var dataBr = (iso) => {
+  const d2 = new Date(iso);
+  return isNaN(d2) ? "data desconhecida" : d2.toLocaleString("pt-BR", { timeZone: "America/Belem" });
+};
+function envioAnteriorDoNumero(reg) {
+  for (const n3 of store.notas()) {
+    if (n3 === reg || n3.tipo !== "nfse" || n3.tpAmb !== reg.tpAmb || Number(n3.serie) !== Number(reg.serie) || Number(n3.numero) !== Number(reg.numero)) continue;
+    if (n3.enviandoDesde === reg.enviandoDesde && n3.dhEmi === reg.dhEmi) continue;
+    const saiu = (n3.tentativas || []).filter((t2) => t2.resultado && t2.resultado !== "nao_enviada");
+    if (saiu.length) return { nota: n3, em: saiu[saiu.length - 1].em };
+    if (!n3.tentativas && n3.status && !["nao_enviada", "numero_usado"].includes(n3.status)) return { nota: n3, em: n3.dhEmi };
+  }
+  return null;
+}
 var MAX_PULOS = 30;
 function pularNumero(reg, motivo) {
   Object.assign(reg, { status: "numero_usado", enviandoDesde: void 0, motivo: `N\xFAmero j\xE1 usado fora do EmiteJ\xE1 (${motivo}). A nota foi reenviada com o n\xFAmero seguinte.` });
@@ -89562,7 +90353,7 @@ function pularNumero(reg, motivo) {
   return reg;
 }
 function avisarPulados(reg, pulados) {
-  const txt3 = `Os n\xFAmeros ${pulados.join(", ")} j\xE1 tinham sido usados fora do EmiteJ\xE1; a nota saiu com o n\xBA ${reg.numero}.`.replace(/^Os números (\d+) já tinham/, "O n\xFAmero $1 j\xE1 tinha");
+  const txt3 = `Os n\xFAmeros ${pulados.join(", ")} j\xE1 tinham sido usados fora do EmiteJ\xE1; a nota saiu com o n\xBA ${reg.numero}.`.replace(/^Os números (\d+) já tinham sido usados/, "O n\xFAmero $1 j\xE1 tinha sido usado");
   reg.mensagem = reg.mensagem ? `${txt3} ${reg.mensagem}` : txt3;
   reg.pulados = pulados;
 }
@@ -89622,6 +90413,7 @@ async function cancelarNFe(b2) {
   const reg = store.nota(String(b2.chave));
   if (reg && reg.tipo === "nfse") return cancelarNFSe(reg, b2);
   exigirCert();
+  exigirValido(cert);
   if (!reg || reg.status !== "autorizada") throw usuario("S\xF3 d\xE1 para cancelar nota autorizada.");
   if (reg.tpAmb === 1 && b2.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b2.justificativa || "").replace(/\s+/g, " ").trim();
@@ -89645,6 +90437,16 @@ async function cancelarNFe(b2) {
 function avancarDps(reg) {
   store.avancar("nfse", reg.tpAmb, reg.numero);
 }
+function sugerirCadastroDaNota(reg, nfseXml) {
+  try {
+    const dados = dadosDoEmit(nfseXml);
+    if (!dados) return;
+    store.atualizarConfig((c2) => {
+      c2.empresa.sugestoes = sugerirDoEmit(c2.empresa, dados, { chave: reg.chave, tpAmb: reg.tpAmb });
+    });
+  } catch {
+  }
+}
 function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   try {
     const comp = reg.dados?.competencia || reg.competencia;
@@ -89655,7 +90457,12 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   }
 }
 async function emitirNFSe(b2) {
-  const cert2 = exigirCertNfse();
+  if (b2.confirmacao) {
+    if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Selecione a empresa da nota recusada.");
+    const o2 = store.notas().find((n3) => n3.confirmacao && n3.confirmacao.id === String(b2.confirmacao.id || ""));
+    if (o2) conferirOrigem(o2.confirmacao);
+  }
+  const cert2 = exigirValido(exigirCertNfse());
   const procuracao = usaProcurador();
   if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b2.tpAmb);
@@ -89663,6 +90470,132 @@ async function emitirNFSe(b2) {
   const cfg = store.config();
   const emp = cfg.empresa;
   if (!procuracao && cert2.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert2.cnpj).slice(0, 8)) throw usuario(`O certificado aberto \xE9 do CNPJ ${cert2.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
+  let confirmada = null;
+  if (b2.confirmacao) {
+    const id = String(b2.confirmacao.id || "");
+    const orig = store.notas().find((n3) => n3.confirmacao && n3.confirmacao.id === id);
+    if (!orig) throw usuario("N\xE3o h\xE1 confirma\xE7\xE3o pendente com esse identificador. Emita de novo.");
+    if (orig.tpAmb !== tpAmb) throw usuario("A confirma\xE7\xE3o \xE9 de outro ambiente.");
+    const ped = orig.confirmacao;
+    conferirOrigem(ped, emp);
+    const hash = hashConteudoDps(emp, orig.dados, ped.params);
+    store.mudarConfirmacao(id, (n3, p2) => reservarConfirmacao(p2, { id, hash, por: `${quem().usuario} em ${quem().computador}` }));
+    operacao("confirmar envio sem c\xF3digo municipal", { ...resumo2(orig), confirmacao: id });
+    confirmada = { id, orig, ped, iniciou: false };
+    b2 = { ...b2, dados: { ...orig.dados, competencia: ped.params.dCompet || orig.dados.competencia }, substituir: ped.substituir || void 0 };
+  }
+  try {
+    return await emitirNFSeComOpcoes(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada });
+  } catch (e2) {
+    if (confirmada && !confirmada.iniciou) store.mudarConfirmacao(confirmada.id, () => liberarConfirmacao(e2.message));
+    throw e2;
+  }
+}
+function versaoAtual(c2, tpAmb) {
+  return {
+    versao: VERSOES.includes(c2.nfse.versao?.[tpAmb]) ? c2.nfse.versao[tpAmb] : versaoPadrao(tpAmb),
+    leiaute: LEIAUTES.includes(c2.nfse.leiaute?.[tpAmb]) ? c2.nfse.leiaute[tpAmb] : leiautePadrao(tpAmb)
+  };
+}
+function guardarVersaoAceita(tpAmb, aceito, reg) {
+  const atual2 = versaoAtual(store.config(), tpAmb);
+  const muda = Object.fromEntries(Object.entries(aceito).filter(([k2, v3]) => v3 && v3 !== atual2[k2]));
+  if (!Object.keys(muda).length) return null;
+  const txt3 = Object.entries(muda).map(([k2, v3]) => `${k2 === "versao" ? "vers\xE3o do esquema" : "leiaute"} ${atual2[k2]} \u2192 ${v3}`).join(" e ");
+  if (Number(tpAmb) === 1) {
+    const sug = { ...atual2, ...muda, de: atual2, em: (/* @__PURE__ */ new Date()).toISOString(), nota: reg?.chave || null, numero: reg?.numero || null };
+    store.atualizarConfig((c2) => {
+      c2.nfse.trocaSugerida = { ...c2.nfse.trocaSugerida || {}, 1: sug };
+    });
+    operacao("troca de vers\xE3o sugerida (produ\xE7\xE3o)", { empresa: store.ativa, tpAmb: 1, de: atual2, para: { ...atual2, ...muda }, nota: reg?.chave || null });
+    return `O Emissor Nacional de produ\xE7\xE3o recusou a configura\xE7\xE3o atual e aceitou ${txt3} nesta nota. A configura\xE7\xE3o de produ\xE7\xE3o N\xC3O foi mudada: confirme a troca em Configura\xE7\xE3o.`;
+  }
+  store.atualizarConfig((c2) => {
+    if (muda.versao) c2.nfse.versao = { ...c2.nfse.versao || {}, [tpAmb]: muda.versao };
+    if (muda.leiaute) c2.nfse.leiaute = { ...c2.nfse.leiaute || {}, [tpAmb]: muda.leiaute };
+  });
+  operacao("troca de vers\xE3o (teste)", { empresa: store.ativa, tpAmb: Number(tpAmb), de: atual2, para: { ...atual2, ...muda }, nota: reg?.chave || null });
+  return `Ambiente de teste: o EmiteJ\xE1 passou a usar ${txt3}, que o Emissor Nacional aceitou.`;
+}
+function decidirTrocaVersao(b2) {
+  const sug = store.config().nfse.trocaSugerida?.[1];
+  if (!sug) throw usuario("N\xE3o h\xE1 troca de vers\xE3o sugerida para a produ\xE7\xE3o.");
+  const aceitar = b2.acao === "aceitar";
+  if (aceitar && b2.confirmar !== true) throw usuario("Confirme a troca da vers\xE3o de produ\xE7\xE3o.");
+  store.atualizarConfig((c2) => {
+    if (aceitar) {
+      c2.nfse.versao = { ...c2.nfse.versao || {}, 1: sug.versao };
+      c2.nfse.leiaute = { ...c2.nfse.leiaute || {}, 1: sug.leiaute };
+    }
+    const t2 = { ...c2.nfse.trocaSugerida || {} };
+    delete t2[1];
+    c2.nfse.trocaSugerida = t2;
+  });
+  operacao(aceitar ? "troca de vers\xE3o confirmada (produ\xE7\xE3o)" : "troca de vers\xE3o recusada (produ\xE7\xE3o)", { empresa: store.ativa, tpAmb: 1, de: sug.de, para: { versao: sug.versao, leiaute: sug.leiaute }, por: `${quem().usuario} em ${quem().computador}` });
+  return estado();
+}
+var TRAVA_EMISSAO_VELHA_MS = 2 * 60 * 1e3;
+var TRAVA_EMISSAO_ESPERA_MS = 3 * 60 * 1e3;
+async function travarEmissao(tpAmb) {
+  const f2 = import_node_path7.default.join(store.atual.pasta, `.trava-emissao-nfse-${tpAmb}`);
+  const ate = Date.now() + TRAVA_EMISSAO_ESPERA_MS;
+  for (; ; ) {
+    try {
+      import_node_fs7.default.writeFileSync(f2, JSON.stringify({ quem: `${quem().usuario} em ${quem().computador}`, desde: (/* @__PURE__ */ new Date()).toISOString() }), { flag: "wx" });
+      break;
+    } catch (e2) {
+      if (e2.code !== "EEXIST") throw e2;
+      try {
+        if (Date.now() - import_node_fs7.default.statSync(f2).mtimeMs > TRAVA_EMISSAO_VELHA_MS) {
+          import_node_fs7.default.rmSync(f2, { force: true });
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      if (Date.now() > ate) throw usuario("Outra emiss\xE3o de NFS-e desta empresa est\xE1 em andamento (consulta ou envio). Tente de novo em instantes.");
+      await new Promise((ok) => setTimeout(ok, 200 + Math.random() * 200));
+    }
+  }
+  let solta = false;
+  return () => {
+    if (!solta) {
+      solta = true;
+      import_node_fs7.default.rmSync(f2, { force: true });
+    }
+  };
+}
+async function resolverPendente(tpAmb, pedidoEm) {
+  const pend = store.notas().find((n3) => n3.tipo === "nfse" && n3.tpAmb === tpAmb && n3.status === "pendente" && !enviandoAgora(n3));
+  if (!pend) {
+    const res = store.notas().find((n3) => n3.tipo === "nfse" && n3.tpAmb === tpAmb && n3.resolvidaEm && Date.parse(n3.resolvidaEm) >= pedidoEm);
+    if (res) throw usuario(`Nenhuma nota nova foi enviada: enquanto este pedido esperava, a NFS-e anterior (DPS n\xBA ${res.numero}) com resultado indeterminado foi consultada e ficou "${res.status}". Confira em Notas emitidas e clique em Emitir de novo se for outra opera\xE7\xE3o.`);
+    return;
+  }
+  const ref = `a NFS-e anterior (DPS n\xBA ${pend.numero}${pend.cliente ? `, ${pend.cliente}` : ""})`;
+  let r3;
+  try {
+    r3 = await consultarNFSe(pend);
+    operacao("consultar antes de emitir", { ...resumo2(r3), resultado: r3.status });
+  } catch (e2) {
+    operacao("consultar antes de emitir", { ...resumo2(pend), resultado: "erro", erro: String(e2.message).slice(0, 500) });
+    throw usuario(`Nenhuma nota nova foi enviada: ${ref} est\xE1 com resultado indeterminado e n\xE3o consegui consultar o Emissor Nacional agora (${e2.message}). Tente "Consultar" nela em Notas emitidas.`);
+  }
+  if (r3.status === "autorizada") throw usuario(`Nenhuma nota nova foi enviada. Consultei ${ref}: ela FOI autorizada${r3.nNFSe ? ` (NFS-e n\xBA ${r3.nNFSe})` : ""}. Se esta emiss\xE3o \xE9 a mesma opera\xE7\xE3o, ela j\xE1 est\xE1 feita. Se \xE9 outra, clique em Emitir de novo.`);
+  if (r3.status === "pendente") throw usuario(`Nenhuma nota nova foi enviada: ${ref} continua com resultado indeterminado. Tente "Consultar" nela mais tarde.`);
+  throw usuario(`Nenhuma nota nova foi enviada. Consultei ${ref}: o Emissor Nacional n\xE3o a recebeu (${r3.status}). Confira os dados e clique em Emitir de novo.`);
+}
+async function emitirNFSeComOpcoes(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada }) {
+  const pedidoEm = Date.now();
+  const soltar = await travarEmissao(tpAmb);
+  try {
+    return await emitirNFSeTravado(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar });
+  } finally {
+    soltar();
+  }
+}
+async function emitirNFSeTravado(b2, { cert: cert2, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar }) {
+  await resolverPendente(tpAmb, pedidoEm);
   let subst = null, original = null;
   if (b2.substituir) {
     original = store.nota(String(b2.substituir.chave || ""));
@@ -89671,16 +90604,22 @@ async function emitirNFSe(b2) {
     if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
     subst = { chave: original.chaveNfse, cMotivo: String(b2.substituir.cMotivo || ""), xMotivo: String(b2.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
   }
+  if (b2.origem && !confirmada) {
+    if (!competenciaValida(b2.dados?.competencia)) throw usuario(MSG_COMPETENCIA);
+    const ja2 = (copiasPorOrigem()[String(b2.origem)] || []).filter((c2) => c2.tpAmb === tpAmb);
+    if (ja2.length && b2.confirmarNovaCopia !== true) throw usuario(`Esta nota j\xE1 foi emitida de novo (${ja2.map((c2) => c2.numero).join(", ")}). Para emitir outra c\xF3pia, marque de novo e confirme.`);
+  }
   let opc = {
     leiaute: LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : leiautePadrao(tpAmb),
     semIm: emp.imNaDps === false,
     subst,
     versao: VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : versaoPadrao(tpAmb)
   };
+  if (confirmada) opc = { ...opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
   montarDps(emp, b2.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc });
   const pulados = [];
   for (let tent = 0; ; tent++) {
-    const fim = await emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc });
+    const fim = await emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc, confirmada, aoReservar: soltar });
     if (fim.pular && tent < MAX_PULOS) {
       pulados.push(fim.reg.numero);
       opc = fim.opc;
@@ -89688,10 +90627,20 @@ async function emitirNFSe(b2) {
     }
     const reg = fim.reg ?? fim;
     if (pulados.length) avisarPulados(reg, pulados);
-    return reg;
+    if (confirmada) concluirConfirmacao(confirmada, reg);
+    return comPedidoParaTela(reg);
   }
 }
-async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc }) {
+function concluirConfirmacao(c2, reg) {
+  if (!c2.iniciou) {
+    store.mudarConfirmacao(c2.id, () => liberarConfirmacao(reg.motivo || "n\xE3o transmitida"));
+    return;
+  }
+  if (["autorizada", "rejeitada"].includes(reg.status)) store.mudarConfirmacao(c2.id, () => consumirConfirmacao({ status: reg.status, nota: reg.chave, nNFSe: reg.nNFSe || null }));
+  else if (reg.status === "nao_enviada") store.mudarConfirmacao(c2.id, () => ({ ...liberarConfirmacao(reg.motivo), transmissaoIniciadaEm: null }));
+}
+var comPedidoParaTela = (reg) => reg && reg.confirmacao ? { ...reg, confirmacao: pedidoParaTela(reg.confirmacao) } : reg;
+async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst, original, opc, confirmada, aoReservar }) {
   let dps;
   const reg = await reservarNumero("nfse", tpAmb, (numero2, serie2) => {
     dps = montarDps(emp, b2.dados, { tpAmb, serie: serie2, nDPS: numero2, ...opc });
@@ -89710,51 +90659,87 @@ async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst
       dados: b2.dados,
       ...procuracao ? { procurador: docCert(cert2) } : {},
       ...b2.origem ? { origem: String(b2.origem) } : {},
-      ...original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}
+      ...original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {},
+      ...SIMULADO ? { simulado: true } : {},
+      ...confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}
     };
   });
+  aoReservar?.();
   const { serie, numero } = reg;
-  let r3;
-  try {
-    r3 = await emitir(tpAmb, dps.xml, cert2);
-    for (let t2 = 0; t2 < 4 && !r3.autorizada; t2++) {
-      if (erroDeVersao(r3.erros) && !opc.versaoTrocada) opc = { ...opc, versao: outraVersao(opc.versao), versaoTrocada: true };
-      else if (erroDeLeiaute(r3.erros)) opc = { ...opc, leiaute: LEIAUTES.find((l2) => l2 !== opc.leiaute) };
-      else if (r3.erros.some((m2) => /E0120/.test(m2)) && !opc.semIm && dig4(emp.im)) opc = { ...opc, semIm: true };
-      else if (r3.erros.some((m2) => /E0314/.test(m2)) && !opc.semCTribMun && dig4(b2.dados.cTribMun || emp.cTribMun)) opc = { ...opc, semCTribMun: true };
-      else if (erroDePisCofins(r3.erros) && !opc.semPisCofins) opc = { ...opc, semPisCofins: true };
-      else break;
-      dps = montarDps(emp, b2.dados, { tpAmb, serie, nDPS: numero, ...opc });
-      r3 = await emitir(tpAmb, dps.xml, cert2);
+  const marca = (/* @__PURE__ */ new Date()).toISOString().replace(/\D/g, "").slice(0, 14);
+  const guardar = (n3, xml) => import_node_path7.default.basename(store.salvarXml(reg, `dps-tentativa-${marca}-${n3}`, xml));
+  const res = await enviarComTentativas({
+    opc,
+    tpAmb,
+    emp,
+    dados: b2.dados,
+    guardar,
+    montar: (o2) => dps = montarDps(emp, b2.dados, { tpAmb, serie, nDPS: numero, ...o2 }),
+    enviar: (xml) => {
+      const venc = problemaValidade(cert2);
+      if (venc) throw Object.assign(new Error(venc), { naoEnviado: true, certVencido: true });
+      if (confirmada && !confirmada.iniciou) {
+        store.mudarConfirmacao(confirmada.id, () => iniciarTransmissao(reg.chave));
+        confirmada.iniciou = true;
+      }
+      return emitir(tpAmb, xml, cert2);
     }
-    if (!r3.autorizada && numeroDpsUsado(r3.erros)) {
-      store.salvarXml(reg, "dps", r3.assinado);
-      return { pular: true, opc, reg: pularNumero(reg, r3.erros.join(" | ")) };
-    }
-    store.atualizarConfig((c2) => {
-      if (!erroDeLeiaute(r3.erros || [])) c2.nfse.leiaute = { ...c2.nfse.leiaute || {}, [tpAmb]: opc.leiaute };
-      if (!erroDeVersao(r3.erros || [])) c2.nfse.versao = { ...c2.nfse.versao || {}, [tpAmb]: opc.versao };
-      if (opc.semIm && !(r3.erros || []).some((m2) => /E0120/.test(m2))) c2.empresa.imNaDps = false;
-    });
-  } catch (e2) {
-    erroComunicacao("Emissor Nacional", { ...resumo2(reg), acao: "emitir", erro: e2.message, naoEnviado: !!e2.naoEnviado });
+  });
+  opc = res.opc;
+  reg.tentativas = [...reg.tentativas || [], ...res.tentativas];
+  const avisos = avisosDeEnvio(reg.tentativas, tpAmb, dig7(b2.dados.cTribMun || emp.cTribMun));
+  reg.avisoEnvio = avisos.length ? avisos.join(" ") : void 0;
+  if (res.erro) {
+    const e2 = res.erro;
+    erroComunicacao("Emissor Nacional", { ...resumo2(reg), acao: "emitir", erro: e2.message, naoEnviado: !!e2.naoEnviado, tentativas: reg.tentativas.length });
     if (e2.naoEnviado) {
-      Object.assign(reg, { status: "nao_enviada", enviandoDesde: void 0, motivo: `Sem conex\xE3o com o Emissor Nacional: ${e2.message}. O n\xFAmero continua livre.` });
+      Object.assign(reg, { status: "nao_enviada", enviandoDesde: void 0, motivo: e2.certVencido ? `${e2.message} A nota n\xE3o foi enviada; o n\xFAmero continua livre.` : `Sem conex\xE3o com o Emissor Nacional: ${e2.message}. O n\xFAmero continua livre.` });
       store.salvarNota(reg);
       anotarResultado("emitir", reg);
       return reg;
     }
-    reg.enviandoDesde = void 0;
+    Object.assign(reg, {
+      enviandoDesde: void 0,
+      indeterminado: true,
+      motivo: `Resultado indeterminado: ${String(e2.message).replace(/[.\s]*$/, ".")} Nada foi reenviado. Use "Consultar" para saber se a NFS-e foi gerada.`
+    });
     store.salvarNota(reg);
     anotarResultado("emitir", reg);
-    return { ...reg, mensagem: `N\xE3o tive resposta do Emissor Nacional (${e2.message}). A nota pode ter sido gerada: use "Consultar" em Notas emitidas.` };
+    return { ...reg, mensagem: `N\xE3o tive resposta confirmada do Emissor Nacional (${e2.message}). A nota pode ter sido gerada: use "Consultar" em Notas emitidas. Nenhuma outra NFS-e desta empresa sai antes disso.` };
   }
+  const r3 = res.r;
+  if (!r3.autorizada && numeroDpsUsado(r3.erros)) {
+    store.salvarXml(reg, "dps", r3.assinado);
+    const antes = envioAnteriorDoNumero(reg);
+    if (antes) {
+      Object.assign(reg, {
+        status: "pendente",
+        enviandoDesde: void 0,
+        indeterminado: true,
+        verificarDps: true,
+        motivo: `O Emissor Nacional diz que a DPS n\xBA ${reg.numero} j\xE1 existe (E0014), e o EmiteJ\xE1 j\xE1 tinha enviado este n\xFAmero em ${dataBr(antes.em)}. Aquele envio pode ter gerado uma NFS-e. Nenhuma nota nova foi emitida e o n\xFAmero n\xE3o foi pulado. Use "Consultar" nesta nota.`
+      });
+      store.salvarNota(reg);
+      anotarResultado("emitir", reg);
+      return { reg: { ...reg, mensagem: reg.motivo } };
+    }
+    return { pular: true, opc, reg: pularNumero(reg, r3.erros.join(" | ")) };
+  }
+  const troca = guardarVersaoAceita(tpAmb, {
+    ...!erroDeLeiaute(r3.erros || []) ? { leiaute: opc.leiaute } : {},
+    ...!erroDeVersao(r3.erros || []) ? { versao: opc.versao } : {}
+  }, reg);
+  if (troca) reg.avisoEnvio = [reg.avisoEnvio, troca].filter(Boolean).join(" ");
+  store.atualizarConfig((c2) => {
+    if (opc.semIm && !(r3.erros || []).some((m2) => /E0120/.test(m2))) c2.empresa.imNaDps = false;
+  });
   reg.enviandoDesde = void 0;
   store.salvarXml(reg, "dps", r3.assinado);
   if (r3.autorizada) {
     if (r3.nfseXml) {
       store.salvarXml(reg, "nfse", r3.nfseXml);
       conferirIbsCbsDaNota(reg, r3.nfseXml, emp);
+      sugerirCadastroDaNota(reg, r3.nfseXml);
     }
     const nNFSe = r3.nfseXml ? campo(r3.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r3.chave, nNFSe, motivo: r3.alertas.length ? "Alertas: " + r3.alertas.join("; ") : "NFS-e gerada" });
@@ -89772,18 +90757,71 @@ async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r3.erros.join(" | ") || `Erro HTTP ${r3.status}` });
     if (procuracao && r3.erros.some((m2) => /E0718/.test(m2))) reg.motivo += " | " + DICA_PROCURACAO;
+    if (res.parar) {
+      reg.confirmacao = pedirConfirmacao({ xmlRecusado: res.dps.xml, opc, tpAmb, cTribMun: res.parar.cTribMun, codigo: res.parar.codigo, mensagem: res.parar.mensagem });
+      reg.confirmacao.origem = origemDaEmpresa(emp);
+      if (subst) reg.confirmacao.substituir = b2.substituir;
+      reg.motivo += ` | O Emissor Nacional recusou o c\xF3digo municipal ${res.parar.cTribMun}. A nota N\xC3O foi reenviada: confirme o envio sem o c\xF3digo ou cancele.`;
+    }
     if (!r3.status || r3.status >= 500) erroComunicacao("Emissor Nacional", { ...resumo2(reg), acao: "emitir", http: r3.status, erro: reg.motivo.slice(0, 500) });
   }
   store.salvarNota(reg);
   anotarResultado("emitir", reg);
   return reg;
 }
+function idPasta() {
+  const f2 = import_node_path7.default.join(store.atual.pasta, "id-pasta.txt");
+  try {
+    import_node_fs7.default.writeFileSync(f2, import_node_crypto6.default.randomUUID(), { flag: "wx" });
+  } catch {
+  }
+  return import_node_fs7.default.readFileSync(f2, "utf8").trim();
+}
+var origemDaEmpresa = (emp) => ({ empresa: store.ativa, cnpj: docId(emp.cnpj), pasta: idPasta() });
+function conferirOrigem(ped, emp = store.config().empresa) {
+  const o2 = ped && ped.origem, aqui = origemDaEmpresa(emp);
+  if (!o2 || o2.empresa !== aqui.empresa || o2.cnpj !== aqui.cnpj || o2.pasta !== aqui.pasta) throw usuario("Esta confirma\xE7\xE3o \xE9 de outra empresa ou de outra pasta de dados. Selecione a empresa da nota recusada.");
+}
+function cancelarConfirmacao(b2) {
+  const id = String(b2.id || "");
+  if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Selecione a empresa da nota recusada.");
+  const antes = store.notas().find((x2) => x2.confirmacao && x2.confirmacao.id === id);
+  if (antes) conferirOrigem(antes.confirmacao);
+  const n3 = store.mudarConfirmacao(
+    id,
+    (nota, p2) => cancelarPedido(p2, { id, por: `${quem().usuario} em ${quem().computador}` }),
+    { motivoCancelamento: "Emiss\xE3o interrompida pelo usu\xE1rio depois da recusa do c\xF3digo municipal (E0314)." }
+  );
+  operacao("cancelar envio sem c\xF3digo municipal", { ...resumo2(n3), confirmacao: id });
+  return comPedidoParaTela(n3);
+}
+function verConfirmacao(chave, id) {
+  const n3 = store.notas().find((x2) => x2.confirmacao && (id ? x2.confirmacao.id === id : x2.chave === chave));
+  if (!n3) throw usuario("Esta nota n\xE3o tem confirma\xE7\xE3o pendente.");
+  conferirOrigem(n3.confirmacao);
+  return comPedidoParaTela(n3);
+}
+function recuperadaPelaConsulta(reg, nfseXml) {
+  const toma = (String(nfseXml).match(/<toma>[\s\S]*?<\/toma>/) || [""])[0];
+  const nome = (toma.match(/<xNome>([^<]*)</) || [])[1];
+  const vServ = (String(nfseXml).match(/<vServ>([^<]*)</) || [])[1];
+  const aviso = reg.verificarDps ? "NFS-e recuperada pela consulta: ela foi gerada por um envio anterior deste mesmo n\xFAmero (E0014). Cliente e valor mostrados s\xE3o os da NFS-e; confira no DANFSe." : "NFS-e recuperada pela consulta depois de um envio sem resposta confirmada. Nada foi reenviado.";
+  if (reg.verificarDps) {
+    if (nome) reg.cliente = nome;
+    if (vServ && !isNaN(Number(vServ))) reg.total = Number(vServ);
+  }
+  reg.recuperada = { em: (/* @__PURE__ */ new Date()).toISOString(), motivo: reg.verificarDps ? "E0014" : "indeterminado" };
+  reg.avisoEnvio = [reg.avisoEnvio, aviso].filter(Boolean).join(" ");
+  reg.indeterminado = void 0;
+  reg.verificarDps = void 0;
+}
 async function consultarNFSe(reg) {
   const cert2 = exigirCertNfse();
+  const eraPendente = reg.status === "pendente";
   if (!reg.chaveNfse) {
     const c2 = await consultarDps(reg.tpAmb, reg.chave, cert2);
     if (!c2.encontrada) {
-      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional n\xE3o recebeu esta DPS. O n\xFAmero fica livre." });
+      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional n\xE3o recebeu esta DPS. O n\xFAmero fica livre.", indeterminado: void 0, verificarDps: void 0, resolvidaEm: (/* @__PURE__ */ new Date()).toISOString() });
       store.salvarNota(reg);
       return reg;
     }
@@ -89791,8 +90829,11 @@ async function consultarNFSe(reg) {
   }
   const r3 = await consultarNfse(reg.tpAmb, reg.chaveNfse, cert2);
   store.salvarXml(reg, "nfse", r3.nfseXml);
+  if (reg.indeterminado || reg.verificarDps) recuperadaPelaConsulta(reg, r3.nfseXml);
   conferirIbsCbsDaNota(reg, r3.nfseXml);
+  sugerirCadastroDaNota(reg, r3.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: void 0, nNFSe: campo(r3.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
+  if (eraPendente) reg.resolvidaEm = (/* @__PURE__ */ new Date()).toISOString();
   avancarDps(reg);
   store.salvarNota(reg);
   try {
@@ -89816,7 +90857,7 @@ async function guardarEventos(reg) {
   return reg;
 }
 async function cancelarNFSe(reg, b2) {
-  const cert2 = exigirCertNfse();
+  const cert2 = exigirValido(exigirCertNfse());
   if (reg.status !== "autorizada" || !reg.chaveNfse) throw usuario("S\xF3 d\xE1 para cancelar NFS-e autorizada.");
   if (reg.tpAmb === 1 && b2.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b2.justificativa || "").replace(/\s+/g, " ").trim();
@@ -89829,19 +90870,21 @@ async function cancelarNFSe(reg, b2) {
     xMotivo: just,
     versao: VERSOES.includes(cfgV) ? cfgV : versaoPadrao(reg.tpAmb)
   };
-  let r3 = await cancelar2(reg.tpAmb, dadosCanc, cert2);
+  const cancelar3 = (d2) => {
+    exigirValido(cert2);
+    return cancelar2(reg.tpAmb, d2, cert2);
+  };
+  let r3 = await cancelar3(dadosCanc);
   if (!r3.cancelada && erroDeVersao(r3.erros)) {
     dadosCanc.versao = outraVersao(dadosCanc.versao);
-    r3 = await cancelar2(reg.tpAmb, dadosCanc, cert2);
+    r3 = await cancelar3(dadosCanc);
   }
   if (!r3.cancelada && !erroDeVersao(r3.erros || []) && usaProcurador() && docCert(cert2)) {
-    const r22 = await cancelar2(reg.tpAmb, { ...dadosCanc, autor: docCert(cert2) }, cert2);
-    if (r22.cancelada) r3 = r22;
-    else r3.erros = [...r3.erros, ...r22.erros.map((m2) => "(com o escrit\xF3rio como autor) " + m2)];
+    const r23 = await cancelar3({ ...dadosCanc, autor: docCert(cert2) });
+    if (r23.cancelada) r3 = r23;
+    else r3.erros = [...r3.erros, ...r23.erros.map((m2) => "(com o escrit\xF3rio como autor) " + m2)];
   }
-  if (!erroDeVersao(r3.erros || [])) store.atualizarConfig((c2) => {
-    c2.nfse.versao = { ...c2.nfse.versao || {}, [reg.tpAmb]: r3.versao };
-  });
+  if (!erroDeVersao(r3.erros || [])) guardarVersaoAceita(reg.tpAmb, { versao: r3.versao }, reg);
   if (!r3.cancelada) throw usuario("O Emissor Nacional recusou o cancelamento: " + r3.erros.join(" | ") + (usaProcurador() && r3.erros.some((m2) => /E0718/.test(m2)) ? " | " + DICA_PROCURACAO : ""));
   store.salvarXml(reg, "cancelamento", r3.eventoXml);
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
@@ -89885,6 +90928,51 @@ function loteOrigem(mes) {
     ...dadosDaNota(n3)
   }));
 }
+function previaNfse(b2) {
+  const loja = b2.empresa ? store.lojaDe(String(b2.empresa)) : store.atual;
+  const emp = loja.config().empresa || {};
+  const d2 = b2.dados || {};
+  const crt = Number(emp.crt || 1);
+  const comp = String(d2.competencia || "");
+  const regime = crt === 4 ? "mei" : crt === 3 ? "normal" : /^\d{4}-\d{2}/.test(comp) ? regimeIbsCbs(emp, comp) : null;
+  const p2 = previaIbsCbs({
+    competencia: comp,
+    valor: d2.valor,
+    classificacao: classificacaoDaNota(emp, d2),
+    nbs: d2.cNBS || emp.cNBS,
+    regime,
+    simples: crt !== 3,
+    tpAmb: Number(b2.tpAmb) || void 0
+  });
+  const f2 = p2.classificacao.naTabela ? fundamento(p2.classificacao.cClassTrib, { nbs: d2.cNBS || emp.cNBS, token: TOKEN }) : null;
+  if (f2) p2.classificacao.url = f2.url;
+  return p2;
+}
+function copiarNfse(b2) {
+  if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+  const grupos = Array.isArray(b2.grupos) ? b2.grupos.map(String) : [];
+  const competencia = String(b2.competencia || "");
+  if (!competenciaValida(competencia)) throw usuario(MSG_COMPETENCIA);
+  const emp = store.config().empresa, tomadores = store.tomadores(), ja2 = copiasPorOrigem();
+  return (Array.isArray(b2.itens) ? b2.itens : []).slice(0, 300).map((it2) => {
+    try {
+      let origem;
+      if (it2 && it2.chave) {
+        const reg = store.nota(String(it2.chave));
+        if (!reg || reg.tipo !== "nfse") return { erro: "Nota n\xE3o encontrada nesta empresa." };
+        const d2 = dadosDaNota(reg);
+        if (d2.erro) return { erro: d2.erro };
+        origem = d2.dados;
+      } else if (it2 && it2.dados && typeof it2.dados === "object") origem = it2.dados;
+      else return { erro: "Nada para copiar." };
+      const doc = docId(origem.toma?.doc);
+      const tomadorCadastro = doc ? tomadores.find((t2) => t2.doc === doc) || null : null;
+      return { ...montarCopia(origem, { grupos, competencia, tomadorCadastro, emp }), jaCopiada: it2.chave ? ja2[String(it2.chave)] || [] : [] };
+    } catch (e2) {
+      return { erro: e2.usuario ? e2.message : "N\xE3o consegui copiar esta nota (" + e2.message + ")." };
+    }
+  });
+}
 async function lerPdfNota(a2) {
   const p2 = lerDanfse(await textosPdf(Buffer.from(String(a2.pdfBase64 || ""), "base64")));
   if (certNfse() && p2.chave && (p2.tpAmb === 1 || p2.tpAmb === 2)) {
@@ -89916,7 +91004,7 @@ async function loteImportar(b2) {
   return saida;
 }
 async function buscarCep(cep2) {
-  cep2 = dig4(cep2);
+  cep2 = dig7(cep2);
   if (cep2.length !== 8) throw usuario("CEP inv\xE1lido.");
   let j2;
   try {
@@ -89973,7 +91061,7 @@ async function buscarCnpj(cnpj) {
       municipio: j2.municipio || "",
       cMun: String(j2.codigo_municipio_ibge || ""),
       uf: j2.uf || "",
-      fone: dig4(j2.ddd_telefone_1),
+      fone: dig7(j2.ddd_telefone_1),
       email: j2.email || "",
       ie: "",
       simples: j2.opcao_pelo_simples === true,
@@ -90007,19 +91095,12 @@ async function pdfDaNota(reg, xml, loja = store.atual) {
 function lembrarTomador(t2, reg) {
   if (!t2 || !t2.doc) return;
   try {
-    store.salvarTomador({
-      doc: t2.doc,
-      nome: t2.nome,
-      email: t2.email,
-      fone: t2.fone,
-      cep: t2.cep,
-      logradouro: t2.logradouro,
-      numero: t2.numero,
-      complemento: t2.complemento,
-      bairro: t2.bairro,
-      cMun: t2.cMun,
-      ultimaNota: reg.dhEmi
-    });
+    if (docId(t2.doc) === docId(store.config().empresa.cnpj)) return;
+    const nota = { chave: reg.chave, nNFSe: reg.nNFSe || null, tpAmb: reg.tpAmb };
+    store.mudarTomador(t2.doc, (atual2) => ({
+      ...tomadorDaNota(atual2, t2, { em: reg.dhEmi, nota }),
+      ultimaNota: atual2 && atual2.ultimaNota && maisAntiga(reg.dhEmi, atual2.ultimaNota) ? atual2.ultimaNota : reg.dhEmi
+    }));
   } catch (e2) {
     console.error("N\xE3o consegui guardar o tomador:", e2.message);
   }
@@ -90116,7 +91197,7 @@ function zipNotas(q2) {
   }
   return arqs;
 }
-var semAcento2 = (t2) => String(t2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+var semAcento3 = (t2) => String(t2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function linhaNota(n3, e2) {
   const toma = n3.dados?.toma || n3.dados?.dest || {};
   return {
@@ -90139,7 +91220,11 @@ function linhaNota(n3, e2) {
     motivo: n3.motivo,
     enviandoDesde: n3.enviandoDesde,
     enviadoPor: n3.enviadoPor,
-    validacao: n3.validacao || null
+    validacao: n3.validacao || null,
+    avisoIbsCbs: n3.avisoIbsCbs,
+    avisoEnvio: n3.avisoEnvio,
+    tentativas: n3.tentativas ? n3.tentativas.length : void 0,
+    confirmacao: n3.confirmacao ? { id: n3.confirmacao.id, estado: estadoConfirmacao(n3.confirmacao) } : void 0
   };
 }
 function todasNotas() {
@@ -90153,7 +91238,7 @@ function todasNotas() {
   return out.sort((a2, b2) => String(b2.dhEmi).localeCompare(String(a2.dhEmi)));
 }
 function buscarNotas(q2, limite = 500) {
-  const texto = semAcento2(q2.get("q")).trim(), dig5 = texto.replace(/\D/g, "");
+  const texto = semAcento3(q2.get("q")).trim(), dig8 = texto.replace(/\D/g, "");
   const f2 = { comp: q2.get("comp") || "", de: q2.get("de") || "", ate: q2.get("ate") || "", sit: q2.get("sit") || "", amb: q2.get("amb") || "", emp: q2.get("emp") || "", tipo: q2.get("tipo") || "" };
   const lista2 = todasNotas().filter((n3) => {
     if (f2.emp && n3.empresa !== f2.emp) return false;
@@ -90165,15 +91250,15 @@ function buscarNotas(q2, limite = 500) {
     if (f2.de && dia < f2.de) return false;
     if (f2.ate && dia > f2.ate) return false;
     if (texto) {
-      const nome = semAcento2(n3.cliente + " " + n3.empresaNome).includes(texto);
-      const num4 = dig5 && (String(n3.nNFSe || "") === dig5 || String(n3.numero) === dig5 || dig5.length >= 8 && (String(n3.docTomador).includes(dig5) || String(n3.cnpjPrestador).includes(dig5)) || dig5.length >= 20 && String(n3.chaveNfse || n3.chave).includes(dig5));
-      if (!nome && !num4) return false;
+      const nome = semAcento3(n3.cliente + " " + n3.empresaNome).includes(texto);
+      const num5 = dig8 && (String(n3.nNFSe || "") === dig8 || String(n3.numero) === dig8 || dig8.length >= 8 && (String(n3.docTomador).includes(dig8) || String(n3.cnpjPrestador).includes(dig8)) || dig8.length >= 20 && String(n3.chaveNfse || n3.chave).includes(dig8));
+      if (!nome && !num5) return false;
     }
     return true;
   });
   return { total: lista2.length, notas: lista2.slice(0, limite) };
 }
-var server = import_node_http.default.createServer(async (req2, res) => {
+var server = import_node_http2.default.createServer(async (req2, res) => {
   try {
     const host = String(req2.headers.host || "").replace(/:\d+$/, "");
     if (host !== "127.0.0.1" && host !== "localhost") {
@@ -90201,6 +91286,13 @@ var server = import_node_http.default.createServer(async (req2, res) => {
       const opts = { cancelada: reg.status === "cancelada", substituida: reg.status === "substituida" };
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(reg.tipo === "nfse" ? danfseHtml(xml, opts) : danfeHtml(xml, opts));
+    }
+    if (req2.method === "GET" && url.pathname === "/api/nfse/conferir-ibscbs") {
+      const loja = lojaPedida(url);
+      const reg = loja.nota(String(url.searchParams.get("chave") || ""));
+      const xml = reg && reg.tipo === "nfse" && loja.lerXml(reg, "nfse");
+      if (!xml) return json(res, 404, { erro: "Esta nota n\xE3o tem XML autorizado de NFS-e." });
+      return json(res, 200, { numero: reg.nNFSe || reg.numero, tpAmb: reg.tpAmb, ...conferirNotaAutorizada(xml) });
     }
     if (req2.method === "GET" && /^\/(pdf|zip)\//.test(url.pathname)) {
       const [, tipo, chave] = url.pathname.split("/");
@@ -90240,6 +91332,7 @@ var server = import_node_http.default.createServer(async (req2, res) => {
     if (req2.method === "GET" && url.pathname === "/api/notas") return json(res, 200, store.notas());
     if (req2.method === "GET" && url.pathname === "/api/notas/busca") return json(res, 200, buscarNotas(url.searchParams));
     if (req2.method === "GET" && url.pathname === "/api/tomadores") return json(res, 200, store.tomadores());
+    if (req2.method === "GET" && url.pathname === "/api/nfse/confirmacao") return json(res, 200, verConfirmacao(String(url.searchParams.get("chave") || ""), String(url.searchParams.get("id") || "")));
     if (req2.method === "GET" && url.pathname === "/api/painel") {
       const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
       return json(res, 200, painel(comp, url.searchParams.get("amb") === "2" ? "2" : "1"));
@@ -90297,13 +91390,18 @@ var server = import_node_http.default.createServer(async (req2, res) => {
         "/api/empresas/excluir": "administrador",
         "/api/empresas/nova": "administrador",
         "/api/empresa": "administrador",
+        "/api/empresa/sugestao": "administrador",
         "/api/usuarios": "administrador",
         "/api/backup/config": "administrador",
         "/api/nfe/emitir": "emissor",
         "/api/nfse/emitir": "emissor",
+        "/api/nfse/versao": "administrador",
+        "/api/nfse/confirmacao": "emissor",
         "/api/nfe/consultar": "emissor",
         "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor",
+        "/api/tomadores/sugestao": "emissor",
+        "/api/nfse/copiar": "emissor",
         "/api/tomadores/excluir": "emissor",
         "/api/lote/importar": "emissor",
         "/api/backup/fazer": "emissor",
@@ -90386,7 +91484,7 @@ var server = import_node_http.default.createServer(async (req2, res) => {
           let para;
           try {
             const pasta = store.pastaDe(id);
-            for (const f2 of import_node_fs7.default.readdirSync(pasta)) if (/^senha-.*\.dpapi$/.test(f2)) import_node_fs7.default.rmSync(import_node_path6.default.join(pasta, f2), { force: true });
+            for (const f2 of import_node_fs7.default.readdirSync(pasta)) if (/^senha-.*\.dpapi$/.test(f2)) import_node_fs7.default.rmSync(import_node_path7.default.join(pasta, f2), { force: true });
             para = store.excluir(id);
           } catch (e2) {
             throw usuario(e2.message);
@@ -90417,14 +91515,29 @@ var server = import_node_http.default.createServer(async (req2, res) => {
           if (outra) throw usuario(`Esse CNPJ j\xE1 est\xE1 cadastrado como "${outra.nome}". Selecione essa empresa no topo.`);
           if (cert && cert.cnpj && docId(b2.empresa?.cnpj) && docId(b2.empresa.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8))
             throw usuario(`O certificado aberto \xE9 do CNPJ ${cert.cnpj}. Para outra empresa, use "Nova empresa" no topo.`);
+          const { origens: _o2, sugestoes: _s2, sugestoesRecusadas: _r2, ...enviada } = b2.empresa || {};
           store.atualizarConfig((cfg) => {
-            cfg.empresa = { ...cfg.empresa, ...b2.empresa, conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: (/* @__PURE__ */ new Date()).toISOString() };
-            const ajusta = (tipo, grupo4, novo, sMin, sMax) => {
+            const ed = aplicarEdicao(cfg.empresa, enviada, {
+              carregado: b2.carregado && typeof b2.carregado === "object" ? b2.carregado : null,
+              origensTela: b2.origensTela && typeof b2.origensTela === "object" ? b2.origensTela : {},
+              por: `${quem().usuario} em ${quem().computador}`
+            });
+            cfg.empresa = {
+              ...cfg.empresa,
+              ...enviada,
+              ...ed.valores,
+              origens: ed.origens,
+              sugestoes: ed.sugestoes,
+              sugestoesRecusadas: ed.sugestoesRecusadas,
+              conferidoPor: `${quem().usuario} em ${quem().computador}`,
+              conferidoEm: (/* @__PURE__ */ new Date()).toISOString()
+            };
+            const ajusta = (tipo, grupo5, novo, sMin, sMax) => {
               if (!novo) return;
               for (const t2 of [1, 2]) {
                 const s2 = Number(novo.serie?.[t2]), p2 = Number(novo.proximo?.[t2]);
-                if (s2 >= sMin && s2 <= sMax) grupo4.serie[t2] = s2;
-                if (p2 >= 1) grupo4.proximo[t2] = Math.max(p2, store.minimoLivre(tipo, t2, grupo4.serie[t2]));
+                if (s2 >= sMin && s2 <= sMax) grupo5.serie[t2] = s2;
+                if (p2 >= 1) grupo5.proximo[t2] = Math.max(p2, store.minimoLivre(tipo, t2, grupo5.serie[t2]));
               }
             };
             ajusta("nfe", cfg.nfe, b2.nfe, 0, 889);
@@ -90432,6 +91545,23 @@ var server = import_node_http.default.createServer(async (req2, res) => {
           });
           aposRenomear(store.renomearPeloCnpj());
           operacao("salvar empresa", { empresa: store.ativa });
+          return json(res, 200, estado());
+        }
+        case "/api/empresa/sugestao": {
+          if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const campo2 = String(b2.campo || ""), valor = String(b2.valor ?? "");
+          if (!CAMPOS_PRESTADOR.includes(campo2)) throw usuario("Campo inv\xE1lido.");
+          const por = `${quem().usuario} em ${quem().computador}`;
+          store.atualizarConfig((cfg) => {
+            const mudar = b2.acao === "aceitar" ? aceitarSugestao : b2.acao === "recusar" ? recusarSugestao : null;
+            if (!mudar) throw usuario("A\xE7\xE3o inv\xE1lida.");
+            try {
+              Object.assign(cfg.empresa, mudar(cfg.empresa, campo2, valor, { por }));
+            } catch (e2) {
+              throw e2.usuario ? usuario(e2.message) : e2;
+            }
+          });
+          operacao(b2.acao === "aceitar" ? "aceitar dado do Cadastro Nacional" : "recusar dado do Cadastro Nacional", { empresa: store.ativa, campo: campo2 });
           return json(res, 200, estado());
         }
         case "/api/sefaz/status": {
@@ -90443,13 +91573,54 @@ var server = import_node_http.default.createServer(async (req2, res) => {
           return json(res, 200, await comTrava(() => emitirNFe(b2)));
         case "/api/nfse/emitir":
           return json(res, 200, await comTrava(() => emitirNFSe(b2)));
+        case "/api/nfse/versao":
+          return json(res, 200, decidirTrocaVersao(b2));
+        case "/api/nfse/confirmacao":
+          return json(res, 200, b2.acao === "cancelar" ? cancelarConfirmacao(b2) : await comTrava(() => emitirNFSe({ ...b2, confirmacao: { id: b2.id } })));
         case "/api/nfe/consultar":
           return json(res, 200, await comTrava(() => comRegistro("consultar", b2, consultarNFe)));
         case "/api/nfe/cancelar":
           return json(res, 200, await comTrava(() => comRegistro("cancelar", b2, cancelarNFe)));
         case "/api/tomadores/salvar": {
-          const t2 = store.salvarTomador({ ...b2.tomador, ultimaNota: void 0 });
+          if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const doc = docId(b2.tomador?.doc);
+          if (doc && doc === docId(store.config().empresa.cnpj)) throw usuario("Esse \xE9 o CNPJ da pr\xF3pria empresa: os dados dela ficam em Configura\xE7\xE3o, n\xE3o em tomadores.");
+          const por = `${quem().usuario} em ${quem().computador}`;
+          const t2 = store.mudarTomador(doc, (atual2) => {
+            const base = atual2 || { doc };
+            const ed = aplicarEdicao(base, b2.tomador || {}, {
+              campos: CAMPOS_TOMADOR,
+              carregado: b2.carregado && typeof b2.carregado === "object" ? b2.carregado : null,
+              origensTela: b2.origensTela && typeof b2.origensTela === "object" ? b2.origensTela : {},
+              por
+            });
+            return { ...base, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas };
+          });
           if (!t2) throw usuario("Informe um CPF ou CNPJ v\xE1lido.");
+          operacao("salvar tomador", { empresa: store.ativa });
+          return json(res, 200, store.tomadores());
+        }
+        case "/api/nfse/copiar":
+          return json(res, 200, { grupos: GRUPOS_COPIA, itens: copiarNfse(b2) });
+        case "/api/nfse/previa-ibscbs":
+          return json(res, 200, previaNfse(b2));
+        case "/api/tomadores/sugestao": {
+          if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const campo2 = String(b2.campo || ""), valor = String(b2.valor ?? "");
+          if (!CAMPOS_TOMADOR.includes(campo2)) throw usuario("Campo inv\xE1lido.");
+          const mudar = b2.acao === "aceitar" ? aceitarSugestaoTomador : b2.acao === "recusar" ? recusarSugestao : null;
+          if (!mudar) throw usuario("A\xE7\xE3o inv\xE1lida.");
+          const por = `${quem().usuario} em ${quem().computador}`;
+          const t2 = store.mudarTomador(b2.doc, (atual2) => {
+            if (!atual2) throw usuario("Tomador n\xE3o encontrado nesta empresa.");
+            try {
+              return { ...atual2, ...mudar(atual2, campo2, valor, { por }) };
+            } catch (e2) {
+              throw e2.usuario ? usuario(e2.message) : e2;
+            }
+          });
+          if (!t2) throw usuario("Tomador n\xE3o encontrado nesta empresa.");
+          operacao(b2.acao === "aceitar" ? "aceitar dado do tomador" : "recusar dado do tomador", { empresa: store.ativa, campo: campo2 });
           return json(res, 200, store.tomadores());
         }
         case "/api/tomadores/excluir":
@@ -90486,7 +91657,7 @@ var server = import_node_http.default.createServer(async (req2, res) => {
         }
         case "/api/backup/fazer": {
           const r3 = await fazer(store.DADOS, String(b2.destino || config(store.DADOS).destino || ""));
-          operacao("backup", { destino: r3.destino, copiados: r3.copiados, conferidos: r3.conferidos, problemas: r3.totalProblemas });
+          operacao("backup", { destino: r3.destino, copiados: r3.copiados, conferidos: r3.conferidos, problemas: r3.totalProblemas, preservados: r3.preservados, recusados: r3.totalRecusados });
           return json(res, 200, r3);
         }
         case "/api/lote/importar":
@@ -90499,7 +91670,7 @@ var server = import_node_http.default.createServer(async (req2, res) => {
     }
     json(res, 404, { erro: "N\xE3o encontrado." });
   } catch (e2) {
-    falha(res, e2);
+    falha4(res, e2);
   }
 });
 function abrirNavegador(url) {
@@ -90536,7 +91707,7 @@ setTimeout(async () => {
   if (bc2.destino && bc2.automatico !== false && (!bc2.ultimo || Date.now() - Date.parse(bc2.ultimo.quando) > 20 * 36e5)) {
     try {
       const r3 = await fazer(store.DADOS, bc2.destino);
-      operacao("backup autom\xE1tico", { destino: r3.destino, copiados: r3.copiados, problemas: r3.totalProblemas });
+      operacao("backup autom\xE1tico", { destino: r3.destino, copiados: r3.copiados, problemas: r3.totalProblemas, preservados: r3.preservados, recusados: r3.totalRecusados });
       console.log(`Backup feito em ${r3.destino}.`);
     } catch (e2) {
       erroComunicacao("Backup", { erro: e2.message });

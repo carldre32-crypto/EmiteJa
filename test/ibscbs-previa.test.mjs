@@ -1,0 +1,151 @@
+// Etapa 6: prévia informativa do IBS/CBS. Cenários válidos, incompletos, divergentes e com dados ausentes.
+// Referências reais: nota 55 (produção, competência 12/2026) e nota 9 (Produção Restrita, que calculou com 2027).
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.join(AQUI, "..");
+const require = createRequire(import.meta.url);
+let previaIbsCbs, compararComNfse, classificacaoDaNota, montarDps;
+
+before(async () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-previa-")), "previa.cjs");
+  await build({ stdin: { contents: 'export * from "./src/ibscbs-previa.js"; export { montarDps } from "./src/nfse.js";', resolveDir: RAIZ, loader: "js" },
+    bundle: true, platform: "node", format: "cjs", outfile: out, loader: { ".pem": "text" }, logLevel: "error" });
+  ({ previaIbsCbs, compararComNfse, classificacaoDaNota, montarDps } = require(out));
+});
+
+const CL = { cst: "200", cClassTrib: "200052", cIndOp: "100301", origem: "empresa" };
+const base = (extra = {}) => ({ competencia: "2026-12-01", valor: 1621, classificacao: CL, nbs: "113022100", regime: 1, simples: true, tpAmb: 1, ...extra });
+const tipos = (p) => [...p.pendencias, ...p.avisos].map((x) => `${x.tipo}:${x.campo}`).sort();
+
+test("Válido, competência 12/2026 em produção: confere com a nota 55 (IBS 1,13 + 0,00; CBS 10,21)", () => {
+  const p = previaIbsCbs(base());
+  assert.equal(p.informativa, true);
+  assert.equal(p.situacao, "completa", JSON.stringify(tipos(p)));
+  assert.equal(p.base.bc, 1621);
+  assert.deepEqual([p.aliquotas.ibsUf.cheia, p.aliquotas.ibsUf.reducao, p.aliquotas.ibsUf.efetiva], [0.1, 30, 0.07]);
+  assert.deepEqual([p.aliquotas.cbs.cheia, p.aliquotas.cbs.efetiva], [0.9, 0.63]);
+  // valores impressos no DANFSe da nota 55 (produção, 01/12/2026)
+  assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.cbs, p.valores.total], [1.13, 0, 10.21, 11.34]);
+  assert.equal(p.classificacao.descricao, "Prestação de serviços de profissões intelectuais");
+  assert.equal(p.classificacao.admitidaPeloNbs, true);
+  assert.deepEqual(p.pendencias, []);
+});
+
+test("Válido, 2027 com parâmetros provisórios: confere com a nota 9 (0,57 + 0,57; CBS 127,09) e avisa que a CBS é provisória", () => {
+  const p = previaIbsCbs(base({ competencia: "2027-01", regime: 3 }));
+  assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.ibs, p.valores.cbs], [0.57, 0.57, 1.14, 127.09]);
+  assert.equal(p.situacao, "incompleta");
+  assert.deepEqual(tipos(p), ["incerto:aliquotaCbs", "informativo:cIndOp"]);
+});
+
+test("Critério de \"Completa\": só com classificação e NBS conferidos e sem ressalva; os valores não mudam", () => {
+  const ok = previaIbsCbs(base());
+  assert.equal(ok.situacao, "completa");
+  assert.deepEqual(ok.conferencias, { cstCombina: true, usoEmNfse: true, nbsAdmite: true, vigenciaDefinitiva: true, cIndOp: "formato" });
+  const valores = JSON.stringify(ok.valores);
+  // cada ponto não conferido rebaixa para "incompleta", sem mexer na conta
+  const casos = {
+    "sem NBS": base({ nbs: "" }),
+    "NBS fora da tabela": base({ nbs: "999999999" }),
+    "NBS com dígitos a menos": base({ nbs: "11302210" }),
+    "cClassTrib não listado para o NBS": base({ classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }),
+    "sem cIndOp": base({ classificacao: { ...CL, cIndOp: "" } }),
+    "CBS provisória (2027)": base({ competencia: "2027-01", regime: 3 }),
+    "empresa fora do Simples (base sem ISS)": base({ regime: "normal", simples: false }),
+  };
+  for (const [nome, e] of Object.entries(casos)) {
+    const p = previaIbsCbs(e);
+    assert.equal(p.situacao, "incompleta", nome);
+    if (nome === "sem NBS" || nome === "NBS fora da tabela" || nome === "NBS com dígitos a menos" || nome === "sem cIndOp" || nome === "empresa fora do Simples (base sem ISS)") assert.equal(JSON.stringify(p.valores), valores, nome);
+  }
+  // ressalva do contador: sem conta, nunca "completa"
+  assert.equal(previaIbsCbs(base({ regime: "mei" })).situacao, "sem-calculo");
+  assert.equal(previaIbsCbs(base({ classificacao: { cst: "410", cClassTrib: "410001", cIndOp: "100301" } })).situacao, "sem-calculo");
+});
+
+test("Comparação com a NFS-e autorizada: nota 9 (teste) difere da prévia de 12/2026 por causa do ambiente, não do EmiteJá", () => {
+  const xml = fs.readFileSync(path.join(AQUI, "fixtures", "nfse-nota9-anonima.xml"), "utf8");
+  const p = previaIbsCbs(base({ competencia: "2026-12-08", tpAmb: 2 }));
+  const c = compararComNfse(p, xml, { tpAmb: 2 });
+  assert.equal(c.ok, false);
+  assert.equal(c.causaProvavel, "ambiente");
+  assert.deepEqual(c.diferencas.map((d) => d.campo).sort(), ["pCBS", "pIBSMun", "pIBSUF", "vCBS", "vIBSMun", "vIBSUF"]);
+  assert.ok(p.avisos.some((a) => a.campo === "ambiente" && /não é erro do EmiteJá/.test(a.texto)));
+  // com os parâmetros que a Produção Restrita usou (2027), tudo bate
+  assert.deepEqual(compararComNfse(previaIbsCbs(base({ competencia: "2027-01", regime: 3 })), xml, { tpAmb: 2 }), { ok: true, diferencas: [], causaProvavel: null });
+  assert.equal(compararComNfse(p, "<NFSe><infNFSe></infNFSe></NFSe>"), null);  // nota sem IBS/CBS: nada a comparar
+});
+
+test("Incompleto: sem classificação, sem cIndOp, sem competência ou sem valor não gera valor", () => {
+  let p = previaIbsCbs(base({ classificacao: { cst: "", cClassTrib: "", cIndOp: "", origem: null } }));
+  assert.equal(p.situacao, "sem-calculo"); assert.equal(p.valores, null);
+  assert.ok(tipos(p).includes("ausente:classificacao") && tipos(p).includes("ausente:cIndOp"));
+  p = previaIbsCbs(base({ classificacao: { ...CL, cIndOp: "" } }));
+  assert.equal(p.situacao, "incompleta"); assert.deepEqual(tipos(p), ["ausente:cIndOp"]);
+  assert.ok(p.valores);                                            // cIndOp não muda a conta, mas fica marcado
+  p = previaIbsCbs(base({ competencia: "" }));
+  assert.equal(p.valores, null); assert.deepEqual(tipos(p), ["ausente:competencia"]);
+  p = previaIbsCbs(base({ valor: "" }));
+  assert.equal(p.valores, null); assert.deepEqual(tipos(p), ["ausente:valor"]);
+  p = previaIbsCbs(base({ competencia: "2029-03" }));
+  assert.equal(p.valores, null); assert.deepEqual(tipos(p), ["incerto:competencia"]);
+});
+
+test("Divergente: CST que não combina com o cClassTrib e cClassTrib fora da lista do NBS", () => {
+  let p = previaIbsCbs(base({ classificacao: { ...CL, cst: "000" } }));
+  assert.ok(tipos(p).includes("divergente:cst")); assert.equal(p.valores, null);  // não calcula com combinação errada
+  p = previaIbsCbs(base({ classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }));
+  assert.ok(tipos(p).includes("divergente:nbs"));
+  assert.equal(p.classificacao.admitidaPeloNbs, false);
+  assert.equal(p.classificacao.cClassTrib, "000001");             // nada trocado pela tabela
+  assert.deepEqual([p.valores.ibsUf, p.valores.cbs], [1.62, 14.59]); // conta sem redução, marcada como incompleta
+  assert.equal(p.situacao, "incompleta");
+});
+
+test("Dados ausentes ou não calculáveis: código fora da tabela, CST sem conta simples, MEI, empresa fora do Simples", () => {
+  let p = previaIbsCbs(base({ classificacao: { ...CL, cClassTrib: "200999" } }));
+  assert.ok(tipos(p).includes("incerto:cClassTrib")); assert.equal(p.valores, null);
+  p = previaIbsCbs(base({ classificacao: { cst: "410", cClassTrib: "410001", cIndOp: "100301" }, nbs: "" }));
+  assert.ok(tipos(p).includes("contabil:cst")); assert.equal(p.valores, null);
+  assert.ok(tipos(p).includes("incerto:nbs"));
+  p = previaIbsCbs(base({ regime: "mei" }));
+  assert.ok(tipos(p).includes("contabil:regime")); assert.equal(p.valores, null);
+  p = previaIbsCbs(base({ regime: "normal", simples: false }));
+  assert.ok(tipos(p).includes("incerto:base"));                     // ISS fora da base: não presume o valor
+  assert.equal(p.base.bc, 1621);
+  p = previaIbsCbs(base({ regime: null }));
+  assert.ok(tipos(p).includes("incerto:regime")); assert.equal(p.valores, null);
+  p = previaIbsCbs(base({ competencia: "2027-02", regime: 1 }));
+  assert.ok(tipos(p).includes("incerto:regime"));                   // Simples puro 2027: dentro do DAS
+});
+
+test("Classificação: só a da nota ou a da empresa; nunca deduzida por CNPJ ou NBS", () => {
+  assert.deepEqual(classificacaoDaNota({ cnpj: "11343899000161", cNBS: "113022100" }, {}), { cst: "", cClassTrib: "", cIndOp: "", origem: null });
+  assert.equal(classificacaoDaNota({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" }, {}).origem, "empresa");
+  const daNota = classificacaoDaNota({ cstIbsCbs: "200", cClassTrib: "200052" }, { ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "" } });
+  assert.deepEqual(daNota, { cst: "000", cClassTrib: "000001", cIndOp: "", origem: "nota" });
+});
+
+test("A prévia não entra na DPS: a DPS leva só CST, cClassTrib e cIndOp, iguais à classificação mostrada", () => {
+  const emp = { cnpj: "11343899000161", crt: 1, cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", fone: "9132428603" };
+  const d = { valor: 1621, descricao: "SERVICO", competencia: "2026-12-01" };
+  const opts = { tpAmb: 2, serie: 1, nDPS: 1, agora: new Date("2026-12-10T12:00:00Z") };
+  const antes = montarDps(emp, d, opts);
+  const p = previaIbsCbs({ ...base(), classificacao: classificacaoDaNota(emp, d) });
+  const depois = montarDps(emp, d, opts);
+  const xml = typeof antes === "string" ? antes : antes.xml;
+  assert.equal(JSON.stringify(depois), JSON.stringify(antes));      // calcular a prévia não muda a DPS
+  const grupo = xml.match(/<IBSCBS>[\s\S]*<\/IBSCBS>/)[0];
+  assert.match(grupo, new RegExp(`<cIndOp>${p.classificacao.cIndOp}</cIndOp>`));
+  assert.match(grupo, new RegExp(`<CST>${p.classificacao.cst}</CST><cClassTrib>${p.classificacao.cClassTrib}</cClassTrib>`));
+  assert.doesNotMatch(grupo, /vBC|pIBS|pCBS|vIBS|vCBS|pRed/);       // nenhum valor da prévia
+  assert.equal(d.ibsCbs, undefined);                                // e os dados da nota continuam sem ibsCbs
+});

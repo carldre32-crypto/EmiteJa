@@ -41,9 +41,13 @@ Dê dois cliques em **atualizar.bat**. Ele busca a versão mais nova direto no G
 
 ## Primeira vez: aba Configuração
 
-1. **Certificado A1:** escolha o arquivo .pfx, digite a senha e clique em **Abrir certificado**. Nas próximas vezes, basta digitar a senha, que nunca fica gravada.
+1. **Certificado A1:** escolha o arquivo .pfx, digite a senha e clique em **Abrir certificado**. Nas próximas vezes, basta digitar a senha. A senha só fica guardada se você marcar **Lembrar a senha neste computador**: aí ela é cifrada pelo Windows (DPAPI), presa ao seu login, e não serve em outro computador nem em outro usuário. A senha e a chave privada nunca são gravadas em texto, nem nos registros.
 2. **Empresa:** razão social, CNPJ, inscrição estadual e endereço. Em "Regime", escolha **Simples Nacional**.
-3. **NFS-e:** inscrição municipal, código de tributação nacional (6 dígitos, do item da LC 116) e alíquota de ISS do Simples. Confira os valores com o contador.
+3. **NFS-e:** inscrição municipal, código de tributação nacional (6 dígitos, do item da LC 116) e alíquota de ISS do Simples. Confira os valores com o contador. Preencha também:
+   - **Município (código IBGE)** da empresa. Empresa nova já vem com Belém (1501402). Sem esse código, a tela mostra o local da prestação como "Não informado", mas a nota segue usando 1501402.
+   - **Telefone e e-mail**: saem na nota (grupo do prestador) e aparecem no DANFSe.
+   - **Código de tributação municipal** e **NBS**, se o contador indicar.
+   - **IBS/CBS (reforma tributária)**: CST, cClassTrib e indicador da operação (cIndOp). Vazio: a nota sai sem o grupo IBS/CBS. A classificação é decisão do contador; o EmiteJá só confere com a tabela oficial e avisa.
 4. **NF-e:** CSOSN (normalmente 102), CFOP (normalmente 5102) e CST de PIS e COFINS. Também confira com o contador.
 5. **Numeração:** se a empresa já emitiu notas por outro sistema, continue a partir do próximo número.
 6. Clique em **Testar conexão com a SEFAZ**. A resposta deve ser "107 Serviço em Operação".
@@ -59,6 +63,45 @@ A nota continua saindo no CNPJ da empresa. Se a procuração não existir ou est
 
 A **NF-e (produto) não aceita procuração**: a SEFAZ exige que a nota seja assinada com um certificado da própria empresa (mesma raiz de CNPJ; senão, rejeição 213).
 
+## Emitir uma NFS-e (tela em cinco seções)
+
+A aba **Serviço (NFS-e)** é dividida em cinco seções. Clique no título para abrir ou fechar; o resumo ao lado do título mostra o que já está preenchido. O computador lembra quais seções você deixa abertas (vale para todas as empresas e não muda nenhum campo).
+
+1. **Dados da operação:** competência, valor, descrição e informações complementares. A data de emissão é a hora do envio.
+2. **Tomador e serviço:** o cliente (escolha um cadastrado ou digite) e o código de tributação nacional. O código municipal e o NBS aparecem só para conferir (vêm da Configuração ou da nota copiada).
+3. **Tributação municipal e federal:** alíquota e retenção do ISS. PIS/COFINS/CSLL e retenções federais aparecem só para conferir (veja "Limitações").
+4. **IBS/CBS:** o "Imposto previsto" e a **Prévia IBS/CBS**. A prévia é só informativa e **não vai na nota**: mostra base, redução do cClassTrib, alíquotas da competência e valores, e marca o que falta (**Falta**), o que é incerto (**Incerto**), o que depende do contador (**Contador**) e o que não combina com a tabela (**Divergente**). "Completa" só aparece quando tudo foi conferido.
+5. **Destinatário e local:** só conferência (destinatário = o próprio tomador; local da prestação; o município de incidência é o governo que define).
+
+Clique em **Revisar e emitir NFS-e**, confira o resumo e confirme.
+
+### Copiar uma nota (cópia personalizada)
+
+Em **Notas**, o botão **Copiar** abre "Escolher o que copiar": marque só os grupos que quer trazer (descrição, valor, informações complementares, retenção e alíquota do ISS, códigos do serviço, local, tomador). A competência é sempre a nova (obrigatória). A classificação IBS/CBS nunca é copiada: vem da Configuração. O tomador vem do cadastro atual; se algum campo do cadastro estiver vazio, ele fica vazio e aparece um aviso. A nota original e os XMLs dela não mudam. Uma nota que já foi copiada só sai de novo se você confirmar.
+
+### Cadastro de clientes (tomadores) e da empresa
+
+Cada campo guarda **de onde veio e quando** (digitado, consulta pública, nota autorizada, importação). Uma NFS-e autorizada só **preenche o que está vazio**; se o dado da nota for diferente do cadastro, vira uma **sugestão** para você aceitar ou recusar (aba **Clientes**, ou Configuração para a empresa). Nada é trocado sozinho, e uma nota mais antiga nunca passa por cima de um dado mais novo. Tomadores de uma empresa não aparecem na outra.
+
+### Recusa E0314 (código municipal) e tentativas de envio
+
+Cada tentativa de envio fica registrada na nota, com o XML enviado (dps-1.xml, dps-2.xml…), sem regravar nada.
+
+- **Homologação (teste):** se o governo recusar o código de tributação municipal (E0314), o EmiteJá reenvia sem ele, avisa e registra.
+- **Produção:** o EmiteJá **para** e mostra um cartão. Só reenvia sem o código se você confirmar aquela emissão específica. A confirmação vale uma vez, só para aquela DPS, aquela empresa e aquela pasta de dados, e vence se não for usada.
+
+**Resposta sem resultado confirmado (proteção contra nota em duplicidade).** Se o governo não responde, ou responde com erro 502/503, uma página HTML ou qualquer coisa que não seja a NFS-e ou a lista de erros dele, o EmiteJá **não** trata a nota como recusada: ela fica **pendente** ("resultado indeterminado"), o XML enviado fica guardado e **nada é reenviado**. Enquanto houver nota pendente, nenhuma NFS-e nova daquela empresa e ambiente sai: ao clicar em Emitir, o EmiteJá primeiro consulta o Emissor Nacional, mostra o que aconteceu com a nota anterior (autorizada ou não recebida) e para, para você decidir. Você também pode clicar em **Consultar** na nota. Se o governo disser que o número já existe (E0014) e o próprio EmiteJá já tinha enviado aquele número, o EmiteJá não pula para o seguinte: a nota fica pendente até a consulta.
+
+**Certificado fora da validade.** Certificado vencido (ou que ainda não começou a valer) abre, mas a emissão e o cancelamento ficam bloqueados, com aviso vermelho no topo e a data na Configuração. A validade é conferida ao clicar em Emitir e de novo logo antes de transmitir. Senha errada e arquivo que não é .pfx têm mensagens próprias.
+
+## Notas emitidas (aba Notas)
+
+Para cada nota: **DANFSe** (abre o documento), **XML**, **PDF**, **ZIP** (XML + PDF), **Validar** (confere a nota com as regras e a LC 214) e **Conferir IBS/CBS** (refaz a prévia com o que foi enviado e mostra, lado a lado com a nota, o que é igual e o que é diferente). Nenhum desses botões muda a nota ou o XML, e nenhum transmite nada.
+
+### DANFSe
+
+Desde 03/08/2026 o governo não gera mais o PDF da NFS-e: o EmiteJá monta o DANFSe (leiaute v2.0 da NT 008/2026) a partir do XML autorizado, sem inventar dado. Campo que não existe no XML sai com "-". Telefone e e-mail do prestador são os que foram na nota (não os do Cadastro Nacional). No ambiente de teste aparece "SEM VALIDADE JURÍDICA". O PDF é guardado junto da nota na primeira vez em que é gerado; um PDF já guardado não é refeito.
+
 ## Teste antes de valer
 
 Com **Homologação (teste)** selecionado no topo:
@@ -67,11 +110,15 @@ Com **Homologação (teste)** selecionado no topo:
 
 Nenhuma dessas notas tem valor fiscal. Só mude para **Produção** depois que as notas de teste saírem autorizadas.
 
+Atenção: o ambiente de teste (Produção Restrita) tem calculado IBS/CBS com os parâmetros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em competência de 2026. Na produção, 2026 usa IBS 0,1% e CBS 0,9%. Essa diferença é do governo, não do EmiteJá; a conferência IBS/CBS marca como "ambiente".
+
+Versões da nota: no teste o EmiteJá usa a DPS 1.02; em produção, a 1.01 (leiaute de 20/10/2026). Se o governo recusar a versão ou o leiaute (E1235), o EmiteJá tenta a outra na mesma nota e registra a tentativa (a recusa E1235 não gera nota). No teste, passa a usar a que funcionou e avisa. **Na produção a configuração não muda sozinha:** a nota mostra o aviso e a Configuração mostra a troca sugerida, que alguém precisa confirmar (marcar "Confirmo" e clicar em Confirmar troca) ou recusar. As duas coisas ficam no registro de operações.
+
 ## Lote do mês (repetir as notas do mês passado)
 
 Na aba **Lote do mês**, escolha o mês (vem marcado o mês passado) e clique em **Buscar notas do mês**. O EmiteJá traz as notas autorizadas daquele mês com cliente, serviço ou produtos e valores. Também dá para usar **Importar PDF ou XML…**: aceita o PDF do DANFSe (o da nota do Emissor Nacional) e XMLs de NFS-e ou NF-e, só da própria empresa. Com o certificado aberto, o EmiteJá usa a chave do PDF para baixar o XML oficial da nota; sem ele, lê o PDF e pede para você conferir.
 
-Cada nota nova sai com a data de hoje e o próximo número. A competência da NFS-e anda um mês (outubro vira novembro), e o mês escrito na descrição também é trocado ("outubro/2026" vira "novembro/2026"). Confira, mude o que precisar, desmarque o que não for emitir e clique em **Revisar e emitir**. As notas vão uma de cada vez. Uma nota que já foi repetida aparece desmarcada, para não cobrar duas vezes.
+Cada nota nova sai com a data de hoje e o próximo número. A **competência das novas NFS-e é obrigatória** e é exatamente a que você escolher em "Competência das novas NFS-e" (não é tirada da nota antiga). Se a opção estiver marcada, o mês escrito na descrição e nas observações é atualizado ("outubro/2026" vira "novembro/2026"). Em "Escolher o que copiar" você marca os grupos que vêm da nota antiga, como na cópia avulsa. Confira, mude o que precisar, desmarque o que não for emitir e clique em **Revisar e emitir**. As notas vão uma de cada vez. Uma nota que já foi repetida aparece desmarcada e só sai de novo se você marcar e confirmar, para não cobrar duas vezes.
 
 ## Base legal da reforma tributária (LC 214/2025)
 
@@ -81,15 +128,41 @@ Na validação de uma NFS-e (aba **Notas**, botão **Validar**), a conferência 
 
 A tabela de cClassTrib vem do IT 2025.002 v1.60 e da Calculadora da Receita. Para atualizar a lei ou a tabela, troque `assets/lc214/lc214.pdf` e rode `node scripts/gerar-lc214.mjs`.
 
+## Backup e recuperação dos XMLs
+
+**A lei pede que os XMLs sejam guardados por 5 anos.** Em **Configuração > Backup**, escolha uma pasta de destino (outro disco, pendrive, servidor ou pasta sincronizada com OneDrive/Google Drive) e clique em **Fazer backup agora** (ou deixe marcado "Fazer sozinho uma vez por dia, ao abrir o EmiteJá"). O backup copia só o que é novo ou mudou, **nunca apaga nada no destino** e, no fim, confere cada XML copiado pelo SHA-256 guardado no manifesto da nota. **Uma cópia íntegra nunca é trocada por um XML danificado:** antes de copiar um documento da nota, o backup confere o SHA-256 dele na pasta de dados; se não bater com o manifesto, o arquivo não vai e a cópia boa do backup fica (aparece um aviso). Se o backup tiver outra versão de um documento, ela é guardada com o final `.anterior-<data>` antes de receber a nova. Um manifesto que perdeu registros também não substitui o do backup. Senhas lembradas não vão para o backup (só funcionam no login de quem salvou).
+
+Para recuperar: feche o EmiteJá, copie a pasta `dados` do backup para o lugar da pasta `dados` (ao lado do EmiteJa.bat) e abra de novo. Cada nota tem um `manifesto.json` com o SHA-256 de cada arquivo: o backup usa isso para conferir se nada foi corrompido.
+
+Os XMLs nunca são regravados: se chegar um documento diferente com o mesmo nome, o original fica e o novo ganha outro nome.
+
 ## Onde ficam as notas
 
 Tudo fica na pasta `dados`, ao lado do EmiteJa.bat. Cada empresa tem a própria pasta em `dados\empresas\<CNPJ>\`, com o certificado, a numeração e os XMLs (em `notas\AAAA-MM\`). Para trocar de empresa, use o campo "Emitindo por" no topo da tela; "+ Nova empresa" cadastra outra, e "Excluir esta empresa" (em Configuração) tira uma da lista, guardando os arquivos em `dados\excluidas\`. Se marcar "Lembrar a senha neste computador", o certificado abre sozinho; a senha fica cifrada pelo Windows e só funciona no seu login. **A lei pede que os XMLs sejam guardados por 5 anos**, então coloque a pasta `dados` no backup do OneDrive ou do Google Drive.
 
 O DANFE (NF-e) e o DANFSe (NFS-e) abrem no navegador. Para mandar ao cliente, use **Imprimir ou salvar em PDF**.
 
+## Limitações conhecidas (dezembro/2026)
+
+- **Compatibilidade com a produção da NFS-e não está comprovada.** A DPS do EmiteJá passa nos esquemas (XSD) públicos de teste (1.02 e as duas 1.01 de 20/10 e 24/11/2026), mas o pacote oficial de XSD do ambiente de produção ainda não foi conferido. Até lá, a primeira emissão real deve ser acompanhada.
+- **Retenções federais (IRRF, CP, CSLL, PIS/COFINS retidos):** não estão na tela. Para optante do Simples a nota vai com "PIS/COFINS/CSLL não retidos" (padrão aceito pelo governo). Regras de retenção são uma etapa separada e dependem de aprovação do responsável contábil.
+- **Intermediário:** não incluído (o grupo nunca foi testado no governo).
+- **Classificação IBS/CBS por serviço (etapa 4b):** ainda não feita. Hoje a classificação vem da Configuração da empresa (ou da nota copiada no lote/substituição), igual para todos os serviços.
+- **Prévia IBS/CBS:** não calcula isenção, imunidade, suspensão, diferimento e outros tratamentos especiais, nem MEI; fora do Simples a base não desconta ISS e PIS/COFINS. A CBS de 2027/2028 (11,2%) é provisória até a resolução do Senado.
+- **Código municipal, NBS e local da prestação** não são editáveis por nota na tela (vêm da Configuração ou da cópia).
+- **NF-e:** a homologação na SEFAZ (SVAN) ainda não foi testada.
+- **Testes no Windows real** (atualizar.bat, senha lembrada, PDF pelo Edge, backup) ainda precisam ser feitos no escritório.
+
+## Como foi testado
+
+Todos os testes automáticos (`npm run testar`) rodam sem internet: o Emissor Nacional é **simulado** no próprio computador e **nenhuma NFS-e foi transmitida** durante o desenvolvimento e os testes desta versão. O simulado só liga com três condições juntas (variável de modo de teste, endereço 127.0.0.1 e pasta de dados temporária); o EmiteJa.bat não liga nenhuma delas. Os dados reais usados para conferência (notas 8, 9 e 55) foram só lidos.
+
 ## Se algo der errado
 
-- **"Situação incerta":** o governo não respondeu a tempo. Abra **Notas emitidas** e clique em **Consultar** nessa nota antes de emitir outra.
+- **"Situação incerta" ou "Resultado indeterminado":** o governo não respondeu, ou respondeu algo que não confirma o resultado. A NFS-e pode ter sido gerada. Abra **Notas emitidas** e clique em **Consultar** nessa nota (ou clique em Emitir: o EmiteJá consulta antes e para). Não emita a mesma operação de novo antes disso.
+- **"O certificado digital venceu":** renove o certificado e abra o novo em Configuração. As notas antigas continuam lá.
 - **"Recusou a nota":** aparece o código e o motivo. Corrija e emita de novo. O número não se perde.
 - **Erro sobre "certificado do site":** me avise.
+- **Recusa E0314 em produção:** veja o cartão na tela; só confirme o reenvio sem o código municipal se o contador concordar.
+- **Diferença de IBS/CBS no teste:** normal (o ambiente de teste usa parâmetros de 2027). Em produção, use **Conferir IBS/CBS** e fale com o contador.
 - **Cancelamento:** a NF-e só pode ser cancelada até 24 horas depois da autorização. Para a NFS-e, o prazo depende das regras do município.
