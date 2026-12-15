@@ -1534,7 +1534,7 @@ a{color:var(--accent)}
           if(x.chave){ $("h-q").value=x.chave; $("h-emp").value=x.empresaId; $("h-amb").value=String($("d-amb").value); $("h-sit").value=["falha","numero_usado"].includes(x.tipo)?"falha":x.tipo==="incerta"?"pendente":""; document.querySelector('nav.menu button[data-p="p-hist"]').click(); }
           else if(x.tipo==="mensal") { setAmb(1); $("l-mes").value=x.competencia; $("l-comp").value=x.competencia+"-01"; $("l-tipo").value="nfse"; document.querySelector('nav.menu button[data-p="p-lote"]').click(); }
           else { document.querySelector('nav.menu button[data-p="p-cfg"]').click(); }
-        }},x.chave?"Abrir nota":"Abrir empresa")))) : [el("div",{class:"empty"},"Nenhuma pendência identificada para esta competência e ambiente.")]));
+        }},x.chave?"Abrir nota":"Abrir empresa"))) : [el("div",{class:"empty"},"Nenhuma pendência identificada para esta competência e ambiente.")]));
     } catch(e){ $("d-fila").replaceChildren(el("div",{class:"result err"},"Não consegui carregar a fila: "+e.message)); }
     const c = p.porCompetencia, m = p.noMesDeEmissao;
     const kpi = (v, t, cls) => el("div",{class:"kpi"+(cls?" "+cls:"")}, el("b",{}, v), el("span",{}, t));

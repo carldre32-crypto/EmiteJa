@@ -76,3 +76,17 @@ test("Programa abre normal sem simulado e com o simulado completo (com aviso)", 
   const sim = await abrir({ EMITEJA_BASE: fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-abrir-")), EMITEJA_MODO_TESTE: "1", EMITEJA_SEFIN_SIMULADO: "http://127.0.0.1:5000" });
   assert.match(sim.s, /MODO DE TESTE: Emissor Nacional SIMULADO/); assert.match(sim.s, /aberto em/);
 });
+
+// 404 em JSON = o Emissor diz que a DPS não existe (número livre); 404 em HTML (proxy/rota) = resultado incerto.
+test("consultarDps: 404 do Emissor libera, 404 sem JSON fica incerto", async () => {
+  const http = await import("node:http");
+  let corpo = "{}";
+  const srv = http.createServer((q, r) => { r.writeHead(404); r.end(corpo); }).listen(0, "127.0.0.1");
+  await new Promise((ok) => srv.once("listening", ok));
+  try {
+    nfse.usarSimulado({ origin: `http://127.0.0.1:${srv.address().port}` });
+    assert.deepEqual(await nfse.consultarDps(2, "DPS1", {}), { encontrada: false });
+    corpo = "<html>Not Found</html>";
+    await assert.rejects(nfse.consultarDps(2, "DPS1", {}), (e) => e.indeterminado === true);
+  } finally { nfse.usarSimulado(null); srv.close(); }
+});

@@ -30,7 +30,7 @@ const quemTxt = () => { const q = quem(); return `${q.usuario} em ${q.computador
 
 // Trava entre computadores: um arquivo ".trava" criado de forma exclusiva na pasta da empresa.
 // Só protege trechos curtos (ler e gravar os arquivos JSON); o envio ao governo acontece fora dela.
-// Travas do mesmo PC só são recolhidas se o processo dono estiver encerrado. Travas remotas não são apagadas pelo relógio local.
+// Travas do mesmo PC são recolhidas quando o processo dono já fechou; de outro PC (ou de versão antiga), só depois de 10 min.
 const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export function comTravaArquivo(pasta, fn, { espera = 15000, velha = 30000 } = {}) {
   const f = path.join(pasta, ".trava");
@@ -58,16 +58,19 @@ export const enviandoAgora = (n) => n.status === "pendente" && n.enviandoDesde &
 const OCUPA_NUMERO = ["pendente", "autorizada", "cancelada", "denegada", "substituida", "numero_usado"];
 
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+// A trava só cobre ler+gravar JSON (segundos). 10 min cobre relógios bem desacertados entre PCs da rede.
+const TRAVA_REMOTA_VELHA = 10 * 60 * 1000;
 function travaAbandonada(f, velha) {
   const idade = Date.now() - fs.statSync(f).mtimeMs;
   if (idade <= velha) return false;
   let dono; try { dono = JSON.parse(fs.readFileSync(f, "utf8")); } catch { dono = null; }
   if (dono?.host && dono?.pid) {
-    if (dono.host !== os.hostname()) return false; // não usa relógios de PCs diferentes para remover uma trava remota
+    // Outro PC: o relógio dele pode estar diferente do nosso, então só uma trava muito velha é descartada.
+    if (dono.host !== os.hostname()) return idade > TRAVA_REMOTA_VELHA;
     try { process.kill(Number(dono.pid), 0); return false; } catch (e) { return e.code === "ESRCH"; }
   }
-  // Trava antiga sem hostname/PID: não há como saber se o relógio remoto está correto.
-  return false;
+  // Trava de versão antiga (sem hostname/PID): mesma regra da trava de outro PC.
+  return idade > TRAVA_REMOTA_VELHA;
 }
 // Competência da nota (AAAA-MM): a informada na emissão ou, sem ela, o mês de emissão.
 export const competenciaDe = (reg) => (/^\d{4}-\d{2}/.test(String(reg.competencia || "")) ? String(reg.competencia).slice(0, 7) : String(reg.dhEmi || new Date().toISOString()).slice(0, 7));
