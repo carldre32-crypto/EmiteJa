@@ -188,16 +188,9 @@ async function emitirNFe(b) {
   }
   montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
 
-  // O número é automático: o próximo livre. Se a SEFAZ disser que ele já foi usado (539, emitido fora do EmiteJá)
-  // ou inutilizado (206), anota como usado, pula para o seguinte e reenvia sozinho.
-  const pulados = [];
-  for (let tent = 0; ; tent++) {
-    const fim = await emitirNFeUmaVez(b, tpAmb, cfg);
-    if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); continue; }
-    const reg = fim.reg ?? fim;
-    if (pulados.length) avisarPulados(reg, pulados);
-    return reg;
-  }
+  // Número já usado/inutilizado exige revisão e consulta. Não repetir a transmissão automaticamente.
+  const fim = await emitirNFeUmaVez(b, tpAmb, cfg);
+  return fim.reg ?? fim;
 }
 
 async function emitirNFeUmaVez(b, tpAmb, cfg) {
@@ -228,7 +221,7 @@ async function emitirNFeUmaVez(b, tpAmb, cfg) {
     reg.enviandoDesde = undefined; store.salvarNota(reg); anotarResultado("emitir", reg);
     return { ...reg, mensagem: `Não tive resposta da SEFAZ (${e.message}). A nota pode ter sido autorizada: use "Consultar" em Notas emitidas.` };
   }
-  if (NFE_NUMERO_USADO.includes(r.cStat)) return { pular: true, reg: pularNumero(reg, `${r.cStat} ${r.xMotivo}`) };
+  if (NFE_NUMERO_USADO.includes(r.cStat)) return { reg: pularNumero(reg, `${r.cStat} ${r.xMotivo}`, { reenviar: false }) };
   const fim = registrarResultado(reg, r, cfg);
   anotarResultado("emitir", fim);
   return fim;
@@ -252,8 +245,10 @@ function envioAnteriorDoNumero(reg) {
   return null;
 }
 const MAX_PULOS = 30;
-function pularNumero(reg, motivo) {
-  Object.assign(reg, { status: "numero_usado", enviandoDesde: undefined, motivo: `Número já usado fora do EmiteJá (${motivo}). A nota foi reenviada com o número seguinte.` });
+function pularNumero(reg, motivo, { reenviar = true } = {}) {
+  Object.assign(reg, { status: "numero_usado", enviandoDesde: undefined, motivo: reenviar
+    ? `Número já usado fora do EmiteJá (${motivo}). A nota será reenviada com o número seguinte.`
+    : `A SEFAZ informou que o número já foi usado ou inutilizado (${motivo}). Nenhuma nova transmissão foi feita; confira a situação no portal oficial antes de emitir novamente.` });
   store.salvarNota(reg);
   store.avancar(reg.tipo, reg.tpAmb, reg.numero);
   anotarResultado("emitir", reg);
@@ -276,8 +271,8 @@ function registrarResultado(reg, r) {
   } else if (["110", "301", "302", "303", "304", "305", "306"].includes(r.cStat)) {
     Object.assign(reg, { status: "denegada", cStat: r.cStat, motivo: r.xMotivo });
     avancarNumero(reg);
-  } else if (r.cStat === "204") {
-    Object.assign(reg, { status: "pendente", cStat: r.cStat, motivo: r.xMotivo + " Use Consultar." });
+  } else if (["103", "104", "105", "204"].includes(r.cStat)) {
+    Object.assign(reg, { status: "pendente", cStat: r.cStat, motivo: r.xMotivo + " O processamento ainda não foi confirmado; use Consultar." });
   } else {
     // Rejeição: o número não é usado e fica livre para a próxima tentativa.
     Object.assign(reg, { status: "rejeitada", cStat: r.cStat, motivo: r.xMotivo });
@@ -911,7 +906,7 @@ function resumoClientes(comp) {
     const ultima = notas.filter((n) => n.status === "autorizada").map((n) => n.dhEmi).sort().pop() || null;
     return { ...e, aberto: certs.has(e.id), autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
       canceladas: daComp.filter((n) => ["cancelada", "substituida"].includes(n.status)).length, pendentes: daComp.filter((n) => n.status === "pendente").length,
-      falhas: daComp.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length, ultimaNota: ultima,
+      falhas: daComp.filter((n) => ["rejeitada", "nao_enviada", "denegada", "numero_usado"].includes(n.status)).length, ultimaNota: ultima,
       situacao: aut.length ? "emitida" : e.emiteTodoMes ? "pendente" : "sem previsão" };
   });
 }
@@ -924,7 +919,7 @@ function painel(comp, amb) {
     const aut = l.filter((n) => n.status === "autorizada");
     return { autorizadas: aut.length, valor: Math.round(aut.reduce((s, n) => s + (Number(n.total) || 0), 0) * 100) / 100,
       canceladas: l.filter((n) => ["cancelada", "substituida"].includes(n.status)).length, pendentes: l.filter((n) => n.status === "pendente").length,
-      falhas: l.filter((n) => ["rejeitada", "nao_enviada", "denegada"].includes(n.status)).length };
+      falhas: l.filter((n) => ["rejeitada", "nao_enviada", "denegada", "numero_usado"].includes(n.status)).length };
   };
   const comps = []; let [a, m] = comp.split("-").map(Number);
   for (let i = 0; i < 6; i++) { comps.unshift(`${a}-${String(m).padStart(2, "0")}`); if (--m === 0) { m = 12; a--; } }
@@ -935,6 +930,31 @@ function painel(comp, amb) {
     historico: comps.map((c) => ({ competencia: c, ...conta(todas.filter((n) => n.competencia === c)) })),
     clientes: amb === "1" ? resumoClientes(comp) : [],
   };
+}
+// Fila de trabalho: sinaliza casos para conferência humana; nunca inicia emissão sozinha.
+function filaTrabalho(comp, amb) {
+  const itens = [];
+  const adicionar = (x) => itens.push({ ...x, id: `${x.empresaId || ""}:${x.chave || x.tipo}:${itens.length}` });
+  for (const e of store.empresas()) {
+    let loja; try { loja = store.lojaDe(e.id); } catch { continue; }
+    const notas = loja.notas().filter((n) => Number(n.tpAmb) === Number(amb) && competenciaDe(n) === comp);
+    for (const n of notas) {
+      const base = { empresaId: e.id, empresa: e.nome, chave: n.chave, cliente: n.cliente || "", competencia: comp };
+      if (n.status === "pendente" && !enviandoAgora(n)) adicionar({ ...base, tipo: "incerta", prioridade: 1, titulo: "Confirmar resultado de emissão", detalhe: `${n.tipo === "nfse" ? "NFS-e" : "NF-e"} ${n.numero || n.nNFSe || ""} ainda precisa de consulta oficial.` });
+      else if (["rejeitada", "nao_enviada", "denegada"].includes(n.status)) adicionar({ ...base, tipo: "falha", prioridade: 2, titulo: "Revisar emissão com falha", detalhe: `${n.tipo === "nfse" ? "NFS-e" : "NF-e"}: ${n.motivo || n.status}` });
+      else if (n.status === "numero_usado") adicionar({ ...base, tipo: "numero_usado", prioridade: 1, titulo: "Conferir número fiscal", detalhe: n.motivo || "A SEFAZ informou que este número já foi usado." });
+    }
+    if (Number(amb) === 1 && e.emiteTodoMes && !notas.some((n) => n.status === "autorizada")) {
+      adicionar({ empresaId: e.id, empresa: e.nome, competencia: comp, tipo: "mensal", prioridade: 3, titulo: "Conferir emissão mensal", detalhe: `Cliente marcado como recorrente sem NFS-e autorizada em ${comp}. Confira se houve serviço antes de emitir.` });
+    }
+    const c = certs.get(e.id);
+    if (c?.validade) {
+      const dias = Math.ceil((new Date(c.validade).getTime() - Date.now()) / 86400000);
+      if (dias < 0) adicionar({ empresaId: e.id, empresa: e.nome, tipo: "certificado", prioridade: 0, titulo: "Certificado vencido", detalhe: `Validade terminou em ${new Date(c.validade).toLocaleDateString("pt-BR")}. Emissão está bloqueada até abrir um certificado válido.` });
+      else if (dias <= 30) adicionar({ empresaId: e.id, empresa: e.nome, tipo: "certificado", prioridade: dias <= 7 ? 1 : 2, titulo: dias <= 7 ? "Certificado vence em breve" : "Planejar renovação do certificado", detalhe: `Validade até ${new Date(c.validade).toLocaleDateString("pt-BR")}${dias === 0 ? " (vence hoje)" : ` (em ${dias} dias)`}.` });
+    }
+  }
+  return itens.sort((a, b) => a.prioridade - b.prioridade || a.empresa.localeCompare(b.empresa, "pt-BR"));
 }
 // Planilha (CSV com ; para abrir direto no Excel) das notas filtradas.
 function csvNotas(q) {
@@ -983,7 +1003,7 @@ function buscarNotas(q, limite = 500) {
     if (f.emp && n.empresa !== f.emp) return false;
     if (f.amb && String(n.tpAmb) !== f.amb) return false;
     if (f.tipo && n.tipo !== f.tipo) return false;
-    if (f.sit && (f.sit === "falha" ? !["rejeitada", "nao_enviada", "denegada"].includes(n.status) : n.status !== f.sit)) return false;
+    if (f.sit && (f.sit === "falha" ? !["rejeitada", "nao_enviada", "denegada", "numero_usado"].includes(n.status) : n.status !== f.sit)) return false;
     if (f.comp && n.competencia !== f.comp) return false;
     const dia = String(n.dhEmi || "").slice(0, 10);
     if (f.de && dia < f.de) return false;
@@ -1068,6 +1088,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/painel") {
       const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
       return json(res, 200, painel(comp, url.searchParams.get("amb") === "2" ? "2" : "1"));
+    }
+    if (req.method === "GET" && url.pathname === "/api/fila") {
+      const comp = /^\d{4}-\d{2}$/.test(url.searchParams.get("comp") || "") ? url.searchParams.get("comp") : agoraBelem().iso.slice(0, 7);
+      return json(res, 200, filaTrabalho(comp, url.searchParams.get("amb") === "2" ? "2" : "1"));
     }
     if (req.method === "GET" && url.pathname === "/relatorio/notas.csv") {
       res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="notas-${agoraBelem().iso.slice(0, 10)}.csv"` });
@@ -1332,6 +1356,13 @@ const server = http.createServer(async (req, res) => {
         case "/api/backup/fazer": {
           const r = await backup.fazer(store.DADOS, String(b.destino || backup.config(store.DADOS).destino || ""));
           registro.operacao("backup", { destino: r.destino, copiados: r.copiados, conferidos: r.conferidos, problemas: r.totalProblemas, preservados: r.preservados, recusados: r.totalRecusados });
+          return json(res, 200, r);
+        }
+        case "/api/backup/conferir": {
+          const destino = String(b.destino || backup.config(store.DADOS).destino || "").trim();
+          if (!destino) throw usuario("Informe a pasta do backup que deseja conferir.");
+          const r = await backup.conferir(path.join(destino, "EmiteJa-backup"));
+          registro.operacao("conferir backup", { destino, conferidos: r.conferidos, problemas: r.totalProblemas });
           return json(res, 200, r);
         }
         case "/api/lote/importar": return json(res, 200, await loteImportar(b));

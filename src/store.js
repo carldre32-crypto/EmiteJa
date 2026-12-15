@@ -5,7 +5,13 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 
-const ler = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
+const erroArquivoJson = (f, motivo) => Object.assign(new Error(`Não foi possível ler ${path.basename(f)} (${motivo}). O arquivo original foi preservado. Restaure uma cópia íntegra antes de continuar.`), { usuario: true, arquivoDados: f });
+const ler = (f, d) => {
+  let texto;
+  try { texto = fs.readFileSync(f, "utf8"); }
+  catch (e) { if (e.code === "ENOENT") return d; throw erroArquivoJson(f, e.message); }
+  try { return JSON.parse(texto); } catch { throw erroArquivoJson(f, "JSON inválido"); }
+};
 // Grava num arquivo temporário e troca, para não corromper se o PC desligar no meio.
 // No Windows a troca falha (EPERM/EBUSY) se outro computador estiver lendo o arquivo naquele instante: tenta de novo.
 const gravar = (f, obj) => {
@@ -24,7 +30,7 @@ const quemTxt = () => { const q = quem(); return `${q.usuario} em ${q.computador
 
 // Trava entre computadores: um arquivo ".trava" criado de forma exclusiva na pasta da empresa.
 // Só protege trechos curtos (ler e gravar os arquivos JSON); o envio ao governo acontece fora dela.
-// Uma trava com mais de 30 s é de um programa que fechou no meio e pode ser descartada.
+// Travas do mesmo PC só são recolhidas se o processo dono estiver encerrado. Travas remotas não são apagadas pelo relógio local.
 const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export function comTravaArquivo(pasta, fn, { espera = 15000, velha = 30000 } = {}) {
   const f = path.join(pasta, ".trava");
@@ -33,15 +39,15 @@ export function comTravaArquivo(pasta, fn, { espera = 15000, velha = 30000 } = {
   for (;;) {
     try { fd = fs.openSync(f, "wx"); break; } catch (e) {
       if (e.code !== "EEXIST") throw e;
-      try { if (Date.now() - fs.statSync(f).mtimeMs > velha) { fs.rmSync(f, { force: true }); continue; } } catch { continue; }
+      try { if (travaAbandonada(f, velha)) { fs.rmSync(f, { force: true }); continue; } } catch { continue; }
       if (Date.now() > ate) {
         let dono = ""; try { dono = JSON.parse(fs.readFileSync(f, "utf8")).quem; } catch {}
-        throw Object.assign(new Error(`Os dados desta empresa estão sendo gravados por outro computador${dono ? " (" + dono + ")" : ""}. Tente de novo em alguns segundos.`), { usuario: true });
+        throw Object.assign(new Error(`Os dados desta empresa estão sendo gravados por outro computador${dono ? " (" + dono + ")" : ""}. Tente de novo em alguns segundos. Se persistir, peça ao administrador para conferir a trava no computador indicado antes de removê-la.`), { usuario: true });
       }
       dorme(40 + Math.random() * 60);
     }
   }
-  try { fs.writeSync(fd, JSON.stringify({ quem: quemTxt(), desde: new Date().toISOString() })); } catch {}
+  try { fs.writeSync(fd, JSON.stringify({ quem: quemTxt(), host: os.hostname(), pid: process.pid, desde: new Date().toISOString() })); } catch {}
   try { return fn(); } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(f, { force: true }); }
 }
 
@@ -52,6 +58,17 @@ export const enviandoAgora = (n) => n.status === "pendente" && n.enviandoDesde &
 const OCUPA_NUMERO = ["pendente", "autorizada", "cancelada", "denegada", "substituida", "numero_usado"];
 
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+function travaAbandonada(f, velha) {
+  const idade = Date.now() - fs.statSync(f).mtimeMs;
+  if (idade <= velha) return false;
+  let dono; try { dono = JSON.parse(fs.readFileSync(f, "utf8")); } catch { dono = null; }
+  if (dono?.host && dono?.pid) {
+    if (dono.host !== os.hostname()) return false; // não usa relógios de PCs diferentes para remover uma trava remota
+    try { process.kill(Number(dono.pid), 0); return false; } catch (e) { return e.code === "ESRCH"; }
+  }
+  // Trava antiga sem hostname/PID: não há como saber se o relógio remoto está correto.
+  return false;
+}
 // Competência da nota (AAAA-MM): a informada na emissão ou, sem ela, o mês de emissão.
 export const competenciaDe = (reg) => (/^\d{4}-\d{2}/.test(String(reg.competencia || "")) ? String(reg.competencia).slice(0, 7) : String(reg.dhEmi || new Date().toISOString()).slice(0, 7));
 
@@ -67,11 +84,15 @@ function lojaEmpresa(pasta) {
   return {
     pasta,
     pfxPath: path.join(pasta, "certificado.pfx"),
-    config() { const p = padrao(); const c = ler(CONFIG, p); c.empresa = { ...p.empresa, ...c.empresa }; c.nfe = { ...p.nfe, ...c.nfe }; c.nfse = { ...p.nfse, ...c.nfse }; return c; },
+    config() {
+      const p = padrao(), c = ler(CONFIG, p);
+      if (!c || typeof c !== "object" || Array.isArray(c) || ["empresa", "nfe", "nfse"].some((k) => c[k] != null && (typeof c[k] !== "object" || Array.isArray(c[k])))) throw erroArquivoJson(CONFIG, "estrutura inválida");
+      c.empresa = { ...p.empresa, ...c.empresa }; c.nfe = { ...p.nfe, ...c.nfe }; c.nfse = { ...p.nfse, ...c.nfse }; return c;
+    },
     salvarConfig(c) { comTravaArquivo(pasta, () => gravar(CONFIG, c)); },
     // Lê, altera e grava a configuração sob a trava, sem apagar o que outro computador acabou de gravar.
     atualizarConfig(fn) { return comTravaArquivo(pasta, () => { const c = this.config(); const r = fn(c); gravar(CONFIG, c); return r; }); },
-    notas() { return ler(INDICE, []); },
+    notas() { const l = ler(INDICE, []); if (!Array.isArray(l) || l.some((n) => !n || typeof n !== "object" || Array.isArray(n) || typeof n.chave !== "string")) throw erroArquivoJson(INDICE, "o índice precisa ser uma lista de notas válida"); return l; },
     nota(chave) { return this.notas().find((n) => n.chave === chave); },
     salvarNota(reg) {
       comTravaArquivo(pasta, () => {
@@ -94,7 +115,7 @@ function lojaEmpresa(pasta) {
       });
     },
     // Tomadores (clientes da empresa emitente), guardados a cada nota autorizada ou cadastrados à mão.
-    tomadores() { return ler(path.join(pasta, "tomadores.json"), []); },
+    tomadores() { const f = path.join(pasta, "tomadores.json"), l = ler(f, []); if (!Array.isArray(l) || l.some((t) => !t || typeof t !== "object" || Array.isArray(t) || !t.doc)) throw erroArquivoJson(f, "o cadastro precisa ser uma lista válida"); return l; },
     // Muda um tomador sob a trava da empresa: mudar(atual ou null) devolve o registro novo (ou null para não gravar).
     mudarTomador(doc, mudar) {
       doc = String(doc || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
