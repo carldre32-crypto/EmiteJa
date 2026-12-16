@@ -49,7 +49,12 @@ Na primeira abertura, o login atual do Windows é cadastrado como administrador.
    - **Município (código IBGE)** da empresa. Empresa nova já vem com Belém (1501402). Sem esse código, a tela mostra o local da prestação como "Não informado", mas a nota segue usando 1501402.
    - **Telefone e e-mail**: saem na nota (grupo do prestador) e aparecem no DANFSe.
    - **Código de tributação municipal** e **NBS**, se o contador indicar.
-   - **IBS/CBS (reforma tributária)**: CST, cClassTrib e indicador da operação (cIndOp). Vazio: a nota sai sem o grupo IBS/CBS. A classificação é decisão do contador; o EmiteJá só confere com a tabela oficial e avisa.
+   - **IBS/CBS (reforma tributária)**: CST, cClassTrib e indicador da operação (cIndOp). A classificação é decisão do contador; o EmiteJá só confere com a tabela oficial. Regras na emissão (avulsa, cópia e lote), pelo cronograma oficial (Ato Conjunto RFB/CGIBS nº 4/2026, art. 1º, III e § 1º, com a redação do Ato Conjunto nº 7/2026), contado pela competência da nota:
+     - **Vazio antes da data obrigatória:** a nota só sai se você confirmar que vai sem o grupo; a confirmação fica gravada na nota. Nota autorizada não quer dizer imposto em ordem.
+     - **Vazio a partir da data obrigatória:** a emissão é bloqueada. Simples Nacional (e MEI): 01/01/2027; subitens 1.03, 1.05, 1.09, 16.01 e plataforma digital: 01/03/2027. Fora do Simples: serviços da lista da LC 116, 01/10/2026; 1.03, 1.05, 1.09, 16.01 e plataforma digital, 01/03/2027; fornecimentos fora da lista, 01/01/2027.
+     - **Preenchido:** é conferido por inteiro e bloqueia se houver erro: CST e cClassTrib juntos, CST que combina com o cClassTrib, cClassTrib de uso em NFS-e, NBS obrigatório e que admite o cClassTrib, cIndOp com 6 dígitos, competência a partir de 01/2026.
+     - **Plataforma digital:** marque na Configuração se for o caso; muda a data.
+     - A tela de emissão lista o que falta na Configuração, item por item, e diz o que só é aviso e o que impede a emissão.
 4. **NF-e:** CSOSN (normalmente 102), CFOP (normalmente 5102) e CST de PIS e COFINS. Também confira com o contador.
 5. **Numeração:** se a empresa já emitiu notas por outro sistema, continue a partir do próximo número.
 6. Clique em **Testar conexão com a SEFAZ**. A resposta deve ser "107 Serviço em Operação".

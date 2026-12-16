@@ -27,7 +27,7 @@ before(async () => {
   // Cadastro Nacional (emit) com outro telefone, para provar que o DANFSe usa o da DPS
   gov.recebidos = []; gov.modo = "normal"; gov.completa = true;
   gov.emit = { razao: "EMPRESA DE TESTE", logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", fone: "9132412526", email: "outro@exemplo.com" };
-  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: DADOS });
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: DADOS, confirmarSemIbsCbs: true });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   nota = Object.values(await api("/api/notas")).find((n) => n.tipo === "nfse" && n.status === "autorizada");
   assert.ok(nota?.chave);

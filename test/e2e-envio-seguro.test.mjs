@@ -46,7 +46,7 @@ function falso() {
 const TOMA = { doc: "11222333000181", nome: "TOMADOR DE TESTE LTDA", cMun: "1501402", cep: "66000000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" };
 let srv, porta, prog, api, BASE, ativa;
 const notas = async () => Object.values(await api("/api/notas")).filter((n) => n && n.tipo === "nfse");
-const emitir = (desc, extra = {}) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA }, ...extra });
+const emitir = (desc, extra = {}) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA }, confirmarSemIbsCbs: true, ...extra });
 const geradas = () => [...gov.notas.values()].filter((x) => x.chave).length;
 const pfxValidade = (de, ate, senha = "teste") => {
   const k = forge.pki.rsa.generateKeyPair(1024), c = forge.pki.createCertificate();

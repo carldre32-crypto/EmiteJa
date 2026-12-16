@@ -54,7 +54,7 @@ const pfxCpf = (de, ate, senha = "esc") => { // e-CPF do escritório com validad
 const TOMA = { doc: "11222333000181", nome: "TOMADOR DE TESTE LTDA", cMun: "1501402", cep: "66000000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" };
 const ENV = { EMITEJA_DPAPI_FALSO: "1" }; // senha lembrada sem Windows: só vale com o modo de teste (abrirPrograma liga)
 let srv, prog, api, BASE, ativa;
-const emitir = (desc) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA } });
+const emitir = (desc) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA }, confirmarSemIbsCbs: true });
 const geradas = () => gov.notas.size;
 const procurador = (pfxBase64, extra = {}) => api("/api/procurador", { pfxBase64, senha: "esc", ...extra });
 

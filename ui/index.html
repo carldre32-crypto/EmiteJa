@@ -583,9 +583,10 @@ a{color:var(--accent)}
         <label><b>Alíquota ISS (%)</b><input id="e-aliqIss" class="num"><span class="hint">Do anexo do Simples. Obrigatória se o ISS for retido.</span></label>
         <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num" placeholder="opcional"></label>
         <label><b>E-mail da empresa</b><input id="e-email" type="email"><span class="hint">Sai no quadro do prestador da NFS-e, junto com o telefone. Vazio: sai em branco.</span></label>
-        <label><b>CST do IBS/CBS</b><input id="e-cstIbsCbs" class="num" placeholder="opcional, ex.: 200"><span class="hint">Reforma tributária. Vazio: a nota sai sem o grupo IBS/CBS.</span></label>
+        <label><b>CST do IBS/CBS</b><input id="e-cstIbsCbs" class="num" placeholder="opcional, ex.: 200"><span class="hint">Reforma tributária. Vazio: até a data do cronograma oficial a nota sai sem o grupo IBS/CBS, com confirmação a cada emissão; depois dela, a emissão é bloqueada (Simples Nacional, serviço contábil: 01/01/2027).</span></label>
         <label><b>cClassTrib</b><input id="e-cClassTrib" class="num" placeholder="opcional, ex.: 200052"></label>
         <label><b>Indicador de operação</b><input id="e-cIndOp" class="num" placeholder="opcional, ex.: 100301"></label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-plataformaDigital"> Plataforma digital (LC 214/2025, art. 22, § 1º)<span class="hint">Muda a data em que o IBS/CBS passa a ser obrigatório na NFS-e (01/03/2027).</span></label>
       </div>
     </fieldset>
     <fieldset>
@@ -674,7 +675,7 @@ a{color:var(--accent)}
   async function api(path, body){
     const r = await fetch(path, { method: body===undefined ? "GET" : "POST", headers: { "Content-Type":"application/json", "X-EmiteJa-Token": TOKEN }, body: body===undefined ? undefined : JSON.stringify(body) });
     let j = {}; try { j = await r.json(); } catch {}
-    if(!r.ok) throw new Error(j.erro || (r.status===403 ? "Sessão expirada. Feche esta aba e abra o EmiteJá pelo atalho." : "Erro "+r.status));
+    if(!r.ok) throw Object.assign(new Error(j.erro || (r.status===403 ? "Sessão expirada. Feche esta aba e abra o EmiteJá pelo atalho." : "Erro "+r.status)), { codigo: j.codigo });
     return j;
   }
   const link = (p) => p + "?t=" + encodeURIComponent(TOKEN);
@@ -738,6 +739,7 @@ a{color:var(--accent)}
     cadCarregado = {}; CAD.forEach(k => cadCarregado[k] = $("e-"+k).value); origensTela = {};
     mostrarCadastro(estado.cadastro || {}); $("e-cnpj-dif").hidden = true;
     $("e-todoMes").checked = emp.emiteTodoMes === true;
+    $("e-plataformaDigital").checked = emp.plataformaDigital === true;
     if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";
     rtcVer();
     $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
@@ -750,11 +752,11 @@ a{color:var(--accent)}
     $("y-s1").value = estado.nfse.serie[1]; $("y-p1").value = estado.nfse.proximo[1];
     $("y-s2").value = estado.nfse.serie[2]; $("y-p2").value = estado.nfse.proximo[2];
     if(!$("s-ctn").value) $("s-ctn").value = emp.cTribNac || ""; if(!$("s-aliq").value) $("s-aliq").value = emp.aliqIss || ""; mostrarPrev("s"); agendarPreviaRtc(); mostrarPrev("n");
-    { // Dados do prestador que saem na NFS-e e ficam em branco se a Configuração não tiver (o EmiteJá não inventa).
-      const f = [!emp.fone && "telefone", !emp.email && "e-mail", !emp.cTribMun && "código de tributação municipal"].filter(Boolean);
+    { // Configuração incompleta para NFS-e (servidor: ibscbs-regra.js, avisosConfiguracao). Só o que se aplica a esta empresa.
+      const av = estado.avisosConfig || [];
       const nSug = (estado.cadastro?.sugestoes || []).length;
-      $("s-cad-hint").textContent = (f.length ? "Configuração sem " + f.join(", ") + ": " + (f.length > 1 ? "esses campos saem" : "esse campo sai") + " em branco na NFS-e." + (!emp.cTribMun ? " Sem o código municipal, a nota mostra a descrição nacional do serviço em vez da usada pela prefeitura." : "") : "")
-        + (nSug ? (f.length ? " " : "") + `Há ${nSug} ${nSug>1?"dados":"dado"} do Cadastro Nacional para conferir em Configuração.` : ""); }
+      $("s-cad-hint").replaceChildren(...av.map(x => el("div",{style: x.nivel==="bloqueio" ? "color:var(--bad);font-weight:600" : ""}, (x.nivel==="bloqueio" ? "Impede a emissão: " : "Configuração: ") + x.texto)),
+        ...(nSug ? [el("div",{}, `Há ${nSug} ${nSug>1?"dados":"dado"} do Cadastro Nacional para conferir em Configuração.`)] : [])); }
     $("h-pasta").textContent = "Os XMLs ficam em " + estado.pastaDados + ". Faça backup dessa pasta: a lei pede guardar os XMLs por 5 anos.";
     const c = estado.certificado;
     $("c-lembrar-box").hidden = !c.podeLembrar; $("c-lembrar").checked = !!c.lembrada;
@@ -893,6 +895,7 @@ a{color:var(--accent)}
     const empresa = {};
     CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
     empresa.emiteTodoMes = $("e-todoMes").checked;
+    empresa.plataformaDigital = $("e-plataformaDigital").checked;
     empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
       await api("/api/empresa", { empresa, carregado: cadCarregado, origensTela, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
@@ -1490,11 +1493,22 @@ a{color:var(--accent)}
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
-    go.onclick = async () => {
+    const enviar = async (extra = {}) => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}) }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
-      catch(e){ $("s-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}), ...extra }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
+      catch(e){
+        go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo";
+        if(e.codigo==="confirmar-sem-ibscbs"){ // IBS/CBS ainda não obrigatório: só segue com confirmação explícita desta nota
+          const ok = el("input",{type:"checkbox"}), b2 = el("button",{type:"button",class:"btn"+(prod?" prod":""),disabled:true,"data-sem-ibscbs":""}, "Emitir sem IBS/CBS");
+          ok.onchange = () => b2.disabled = !ok.checked; b2.onclick = () => { $("s-result").replaceChildren(); enviar({ confirmarSemIbsCbs: true }); };
+          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, "Nota sem IBS/CBS"), el("span",{}, e.message),
+            el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, ok, "Entendo que a nota sai sem o grupo IBS/CBS e que isso fica registrado nela."), el("div",{class:"row"}, b2)));
+          return;
+        }
+        $("s-result").replaceChildren(el("div",{class:"result err"}, e.message));
+      }
     };
+    go.onclick = () => enviar();
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
       el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), el("span",{class:"hint"}, prod ? "Vai para: sefin.nfse.gov.br/v2 · versão 1.02" : "Vai para: Produção Restrita (sefin.producaorestrita.nfse.gov.br) · versão 1.02"), dl,
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
@@ -2145,16 +2159,18 @@ a{color:var(--accent)}
       const ok = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? `Emitir ${sel.length} nota(s) reais` : `Emitir ${sel.length} nota(s) em teste`);
       if(prod){ ok.disabled = true; chk.onchange = () => ok.disabled = !chk.checked; }
       const nf = sel.filter(i => i.o.tipo==="nfse").length;
-      ok.onclick = () => emitirLote(sel, prod);
+      const semIb = el("input",{type:"checkbox","data-lote-sem-ibscbs":""});
+      ok.onclick = () => emitirLote(sel, prod, semIb.checked);
       box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
         el("strong",{}, prod ? "Lote em PRODUÇÃO" : "Lote em teste (sem valor fiscal)"),
         el("dl",{}, ...[["Emitente", nomeEmpresa()],["Notas", `${nf} NFS-e e ${sel.length-nf} NF-e`],["Total", brl(total)],["Numeração", "a próxima de cada tipo, uma depois da outra"]].flatMap(([k,v]) => [el("dt",{},k), el("dd",{},v)])),
         prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi as notas. Elas têm valor fiscal.") : null,
+        nf ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, semIb, "Se a Configuração estiver sem IBS/CBS, emitir assim as NFS-e em que ele ainda não é obrigatório (fica registrado em cada nota). Desmarcado, essas notas param e as outras seguem.") : null,
         el("div",{class:"row"}, ok, el("button",{type:"button",class:"btn",onclick:rodapeLote},"Voltar e editar"))));
     };
     box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));
   }
-  async function emitirLote(sel, prod){
+  async function emitirLote(sel, prod, semIbsCbs){
     // Todas as NFS-e com exatamente a competência escolhida agora; se mudou depois de preparar, prepara de novo antes.
     const comp = $("l-comp").value;
     if(sel.some(i => i.o.tipo==="nfse" && (!comp || i.d.competencia !== comp))){ $("l-msg").textContent = "A competência mudou ou está vazia. Confira a competência acima e revise as notas de novo."; await refazer(); return; }
@@ -2165,7 +2181,7 @@ a{color:var(--accent)}
       i.ultimo = null; i.erroEnvio = null;
       i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando…"));
       try {
-        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}) });
+        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}), ...(semIbsCbs && i.o.tipo==="nfse" ? { confirmarSemIbsCbs: true } : {}) });
         mostrarEm(i.st, r); i.ultimo = r;
         if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;
         if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situação incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }

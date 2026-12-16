@@ -12,7 +12,7 @@ const TOMA = { doc: DOC, nome: "INSTITUTO PROGRAMADORES DO AMANHA", email: "cont
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, A, nav;
 const arqTomadores = (emp = ativa) => path.join(BASE, "dados", "empresas", emp, "tomadores.json");
 const tomador = (emp = ativa) => JSON.parse(fs.readFileSync(arqTomadores(emp), "utf8")).find((t) => t.doc === DOC);
-const emitirTeste = (toma = TOMA) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", toma } });
+const emitirTeste = (toma = TOMA) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", toma }, confirmarSemIbsCbs: true });
 
 before(async () => {
   if (!chromium) return;

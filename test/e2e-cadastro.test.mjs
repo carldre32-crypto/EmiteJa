@@ -13,7 +13,7 @@ const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, compe
   toma: { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS", fone: "3133334444", email: "tomador@exemplo.com" } };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
 const config = () => JSON.parse(fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "config.json"), "utf8"));
-const emitirTeste = () => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: DADOS });
+const emitirTeste = () => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: DADOS, confirmarSemIbsCbs: true }); // teste de cadastro: nota de 2026 sem IBS/CBS, confirmada
 const prestDaUltimaDps = () => gov.recebidos.at(-1).xml.match(/<prest>[\s\S]*?<\/prest>/)[0];
 
 before(async () => {
