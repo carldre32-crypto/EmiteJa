@@ -11,7 +11,7 @@ const DOC = "44641193000135";
 const TOMA = { doc: DOC, nome: "INSTITUTO PROGRAMADORES DO AMANHA", email: "antigo@instituto.org", fone: "3133334444", cMun: "3106200", cep: "30130011",
   logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" };
 const ORIGINAL = { descricao: "SERVICOS DE ASSESSORIA CONTABIL REF. OUTUBRO/2026", valor: 1621, observacoes: "Pagamento ref. outubro/2026", retencao: 2, aliquota: 2,
-  cNBS: "113031000", competencia: "2026-10-15", ibsCbs: { cst: "000", cClassTrib: "000001" }, toma: TOMA };
+  cNBS: "113031000", competencia: "2026-10-15", ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "100301" }, toma: TOMA };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav, original;
 const pastaEmp = () => path.join(BASE, "dados", "empresas", ativa);
 const notas = () => JSON.parse(fs.readFileSync(path.join(pastaEmp(), "notas.json"), "utf8"));
