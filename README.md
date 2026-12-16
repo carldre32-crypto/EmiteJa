@@ -8,7 +8,7 @@ Baixe o **EmiteJa-windows.zip** em [Releases](../../releases), extraia e abra o 
 
 ## O que já faz
 
-- **NFS-e** pelo Sistema Nacional (Emissor Nacional / SEFIN; DPS 1.02 no teste e 1.01 em produção, com troca automática registrada se o governo recusar a versão): emitir, consultar, cancelar, copiar escolhendo os campos e gerar o DANFSe v2.0. Belém usa esse sistema para ME/EPP do Simples desde 01/11/2026. Prévia e conferência IBS/CBS informativas (não vão na nota).
+- **NFS-e** pelo Sistema Nacional (Emissor Nacional / SEFIN; DPS 1.02 nos dois ambientes; produção no endereço novo /v2): emitir, consultar, cancelar, copiar escolhendo os campos e gerar o DANFSe v2.0. Belém usa esse sistema para ME/EPP do Simples desde 01/11/2026. Prévia e conferência IBS/CBS informativas (não vão na nota).
 - **NF-e** 4.00 direto na SEFAZ Virtual do Ambiente Nacional (SVAN), que atende o Pará: emitir, consultar, cancelar e gerar o DANFE.
 - Ambiente de teste, que é a homologação ou produção restrita, e produção com confirmação extra.
 - Controle de numeração. Uma nota sem resposta fica com "situação incerta" e bloqueia novas emissões até ser consultada, para não repetir números.

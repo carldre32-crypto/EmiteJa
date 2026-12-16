@@ -75,21 +75,17 @@ test("Produção com confirmação: a tentativa já sai sem o código e registra
 
 test("Recusas conhecidas: cada reenvio registra campo retirado e motivo; nenhum campo sai em silêncio", async () => {
   const g = governo([
-    { autorizada: false, erros: ["E1235 · Falha no esquema: TVerNFSe 'versao'"] },
-    { autorizada: false, erros: ["E1235 · elemento indDest não esperado"] },
     { autorizada: false, erros: ["E0120 · inscrição municipal"] },
     { autorizada: false, erros: ["E0730 · tpRetPisCofins inválido para PIS"] },
     { autorizada: true, chave: "X" },
   ]);
   const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar });
-  assert.equal(r.tentativas.length, 5);
-  assert.deepEqual(r.tentativas.map((t) => t.retirado), [null, null, null, "IM", "tribFed/piscofins"]);
-  assert.match(r.tentativas[1].motivoReenvio, /versão 1.01/);
-  assert.match(r.tentativas[2].motivoReenvio, /leiaute 20261020/);
-  assert.doesNotMatch(g.recebidos[3], /<IM>/);
-  assert.doesNotMatch(g.recebidos[4], /<piscofins>/);
+  assert.equal(r.tentativas.length, 3);
+  assert.deepEqual(r.tentativas.map((t) => t.retirado), [null, "IM", "tribFed/piscofins"]);
+  assert.doesNotMatch(g.recebidos[1], /<IM>/);
+  assert.doesNotMatch(g.recebidos[2], /<piscofins>/);
   // Todo XML anterior a uma retirada continha o campo retirado.
-  assert.match(g.recebidos[2], /<IM>123456<\/IM>/); assert.match(g.recebidos[3], /<piscofins>/);
+  assert.match(g.recebidos[0], /<IM>123456<\/IM>/); assert.match(g.recebidos[1], /<piscofins>/);
   assert.equal(envio.avisosDeEnvio(r.tentativas, 2, "001").length, 2);
 });
 
@@ -205,6 +201,15 @@ test("Reenvio confirmado não faz outras mudanças automáticas: qualquer recusa
   const g = governo([{ autorizada: false, erros: ["E1235 · Falha no esquema: TVerNFSe 'versao'"] }, { autorizada: true }]);
   const r = await envio.enviarComTentativas({ opc: { ...OPC(1), semCTribMun: true, confirmacao: "id" }, tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: cofre().guardar });
   assert.equal(g.recebidos.length, 1); assert.equal(r.tentativas.length, 1); assert.equal(r.r.autorizada, false);
+});
+
+test("E1235 (versão ou leiaute) não troca nada sozinho: um envio só, nos dois ambientes", async () => {
+  for (const tpAmb of [1, 2]) for (const erro of ["E1235 · Falha no esquema: TVerNFSe 'versao'", "E1235 · elemento indDest não esperado"]) {
+    const g = governo([{ autorizada: false, erros: [erro] }, { autorizada: true }]);
+    const r = await envio.enviarComTentativas({ opc: OPC(tpAmb), tpAmb, emp: EMP, dados: DADOS, montar: montar(tpAmb), enviar: g.enviar, guardar: cofre().guardar });
+    assert.equal(g.recebidos.length, 1, `${tpAmb} ${erro}`); assert.equal(r.r.autorizada, false);
+    assert.equal(r.tentativas[0].endereco, tpAmb === 1 ? "https://sefin.nfse.gov.br/v2" : "https://sefin.producaorestrita.nfse.gov.br/SefinNacional");
+  }
 });
 
 // ---------- gravação (pasta temporária, dados reais nunca são tocados) ----------

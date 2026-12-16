@@ -34,8 +34,8 @@ function falso() {
         if (modo === "html") return responder(res, 200, "<html><body>Aguarde...</body></html>", "text/html");
         return responder(res, 201, { chaveAcesso: chave, nfseXmlGZipB64: zlib.gzipSync(gov.notas.get(id).xml).toString("base64"), alertas: [] });
       }
-      const mDps = req.method === "GET" && req.url.match(/\/dps\/([^/?]+)$/);
-      if (mDps) { const nt = gov.notas.get(req.url.split("/")[1] + ":" + mDps[1]); return nt && nt.chave ? responder(res, 200, { chaveAcesso: nt.chave }) : responder(res, 404, {}); }
+      const mDps = req.method === "GET" && req.url.match(/\/dps\/(\d{42})$/); // como o /v2: Id só com os 42 números
+      if (mDps) { const nt = gov.notas.get(req.url.split("/")[1] + ":DPS" + mDps[1]); return nt && nt.chave ? responder(res, 200, { chaveAcesso: nt.chave }) : responder(res, 404, {}); }
       const mNfse = req.method === "GET" && req.url.match(/\/nfse\/([^/?]+)$/);
       if (mNfse) { const nt = [...gov.notas.values()].find((x) => x.chave === mNfse[1]); return nt ? responder(res, 200, { nfseXmlGZipB64: zlib.gzipSync(nt.xml).toString("base64") }) : responder(res, 404, {}); }
       responder(res, 404, {});
@@ -168,21 +168,11 @@ test("Certificado: válido emite; vencido e ainda não válido bloqueiam sem tra
   assert.equal(ok.status, "autorizada", ok.erro || ok.motivo);
 });
 
-test("Produção: troca automática de versão não muda a configuração sem confirmação", pular, async () => {
-  const antes = (await api("/api/estado")).nfse;
+test("Produção: vai na versão 1.02 e um E1235 para, sem trocar de versão nem reenviar", pular, async () => {
   gov.modo = ["versao"];
+  const n = gov.posts.length;
   const r = await emitir("SERVICO PRODUCAO VERSAO", { tpAmb: 1, confirmarProducao: true });
-  assert.equal(r.status, "autorizada", r.erro || r.motivo);
-  assert.deepEqual(gov.posts.slice(-2).map((p) => p.versao), ["1.01", "1.02"]);
-  assert.match(r.avisoEnvio, /configuração de produção NÃO foi mudada/);
-  const est = await api("/api/estado");
-  assert.deepEqual(est.nfse.versao?.[1], antes.versao?.[1], "versão de produção não mudou sozinha");
-  assert.equal(est.nfse.trocaSugerida[1].versao, "1.02");
-  const sem = await api("/api/nfse/versao", { acao: "aceitar" });
-  assert.equal(sem.ok, false); assert.match(sem.erro, /Confirme/);
-  const com = await api("/api/nfse/versao", { acao: "aceitar", confirmar: true });
-  assert.ok(com.ok, com.erro); assert.equal(com.nfse.versao[1], "1.02"); assert.equal(com.nfse.trocaSugerida[1], undefined);
-  const reg = fs.readdirSync(path.join(BASE, "dados"), { recursive: true }).map(String).filter((x) => x.endsWith(".jsonl"))
-    .map((x) => fs.readFileSync(path.join(BASE, "dados", x), "utf8")).join("\n");
-  assert.match(reg, /troca de versão sugerida \(produção\)/); assert.match(reg, /troca de versão confirmada \(produção\)/);
+  assert.equal(r.status, "rejeitada", r.erro || r.motivo);
+  assert.deepEqual(gov.posts.slice(n).map((p) => p.versao), ["1.02"]);
+  assert.equal((await api("/api/nfse/versao", { acao: "aceitar", confirmar: true })).ok, false, "rota da troca sugerida não existe mais");
 });

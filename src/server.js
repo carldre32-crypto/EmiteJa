@@ -389,45 +389,6 @@ async function emitirNFSe(b) {
 // Antes de qualquer emissão nova: se há NFS-e com resultado indeterminado (pendente) neste ambiente, consulta o Emissor
 // Nacional primeiro. A consulta só lê. Seja qual for o resultado, a emissão pedida NÃO segue: o usuário vê o que
 // aconteceu com a nota anterior e decide (evita emitir de novo uma operação que já tinha virado NFS-e).
-// Versão do esquema e leiaute que o Emissor Nacional aceitou. Na Produção Restrita o EmiteJá passa a usá-los
-// sozinho (com registro e aviso). Na produção a configuração NÃO muda sozinha: fica uma troca sugerida, registrada,
-// que alguém confirma (ou recusa) em Configuração. Devolve o aviso para a nota, ou null se nada mudou.
-function versaoAtual(c, tpAmb) {
-  return { versao: nfse.VERSOES.includes(c.nfse.versao?.[tpAmb]) ? c.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb),
-    leiaute: nfse.LEIAUTES.includes(c.nfse.leiaute?.[tpAmb]) ? c.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb) };
-}
-function guardarVersaoAceita(tpAmb, aceito, reg) {
-  const atual = versaoAtual(store.config(), tpAmb);
-  const muda = Object.fromEntries(Object.entries(aceito).filter(([k, v]) => v && v !== atual[k]));
-  if (!Object.keys(muda).length) return null;
-  const txt = Object.entries(muda).map(([k, v]) => `${k === "versao" ? "versão do esquema" : "leiaute"} ${atual[k]} → ${v}`).join(" e ");
-  if (Number(tpAmb) === 1) {
-    const sug = { ...atual, ...muda, de: atual, em: new Date().toISOString(), nota: reg?.chave || null, numero: reg?.numero || null };
-    store.atualizarConfig((c2) => { c2.nfse.trocaSugerida = { ...(c2.nfse.trocaSugerida || {}), 1: sug }; });
-    registro.operacao("troca de versão sugerida (produção)", { empresa: store.ativa, tpAmb: 1, de: atual, para: { ...atual, ...muda }, nota: reg?.chave || null });
-    return `O Emissor Nacional de produção recusou a configuração atual e aceitou ${txt} nesta nota. A configuração de produção NÃO foi mudada: confirme a troca em Configuração.`;
-  }
-  store.atualizarConfig((c2) => {
-    if (muda.versao) c2.nfse.versao = { ...(c2.nfse.versao || {}), [tpAmb]: muda.versao };
-    if (muda.leiaute) c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), [tpAmb]: muda.leiaute };
-  });
-  registro.operacao("troca de versão (teste)", { empresa: store.ativa, tpAmb: Number(tpAmb), de: atual, para: { ...atual, ...muda }, nota: reg?.chave || null });
-  return `Ambiente de teste: o EmiteJá passou a usar ${txt}, que o Emissor Nacional aceitou.`;
-}
-// Confirmação (ou recusa) da troca sugerida para a produção, feita por uma pessoa em Configuração.
-function decidirTrocaVersao(b) {
-  const sug = store.config().nfse.trocaSugerida?.[1];
-  if (!sug) throw usuario("Não há troca de versão sugerida para a produção.");
-  const aceitar = b.acao === "aceitar";
-  if (aceitar && b.confirmar !== true) throw usuario("Confirme a troca da versão de produção.");
-  store.atualizarConfig((c2) => {
-    if (aceitar) { c2.nfse.versao = { ...(c2.nfse.versao || {}), 1: sug.versao }; c2.nfse.leiaute = { ...(c2.nfse.leiaute || {}), 1: sug.leiaute }; }
-    const t = { ...(c2.nfse.trocaSugerida || {}) }; delete t[1]; c2.nfse.trocaSugerida = t;
-  });
-  registro.operacao(aceitar ? "troca de versão confirmada (produção)" : "troca de versão recusada (produção)", { empresa: store.ativa, tpAmb: 1, de: sug.de, para: { versao: sug.versao, leiaute: sug.leiaute }, por: `${quem().usuario} em ${quem().computador}` });
-  return estado();
-}
-
 // Trava da emissão de NFS-e (empresa + ambiente), entre abas e entre computadores (arquivo na pasta da empresa):
 // a consulta da nota pendente, a reserva do número e o início do envio são uma operação só. Quem chega depois
 // espera. A trava é solta logo depois da reserva: daí em diante a nota "enviando agora" segura as outras.
@@ -494,8 +455,7 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
     const ja = (copiasPorOrigem()[String(b.origem)] || []).filter((c) => c.tpAmb === tpAmb);
     if (ja.length && b.confirmarNovaCopia !== true) throw usuario(`Esta nota já foi emitida de novo (${ja.map((c) => c.numero).join(", ")}). Para emitir outra cópia, marque de novo e confirme.`);
   }
-  let opc = { leiaute: nfse.LEIAUTES.includes(cfg.nfse.leiaute?.[tpAmb]) ? cfg.nfse.leiaute[tpAmb] : nfse.leiautePadrao(tpAmb), semIm: emp.imNaDps === false, subst,
-    versao: nfse.VERSOES.includes(cfg.nfse.versao?.[tpAmb]) ? cfg.nfse.versao[tpAmb] : nfse.versaoPadrao(tpAmb) };
+  let opc = { leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() };
   if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
   nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   // O número da DPS é automático: o próximo livre. Se o Emissor Nacional disser que ele já existe (E0014, DPS feita
@@ -535,7 +495,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   // o store nunca regrava um arquivo já gravado.
   const marca = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const guardar = (n, xml) => path.basename(store.salvarXml(reg, `dps-tentativa-${marca}-${n}`, xml));
-  // Recusas que o próprio EmiteJá sabe corrigir (E1235 de versão ou de leiaute, E0120, E0314 no ambiente de teste,
+  // Recusas que o próprio EmiteJá sabe corrigir (E0120, E0314 no ambiente de teste,
   // PIS/COFINS): reenvia e registra o campo retirado e o motivo. E0314 em produção: para e pede confirmação.
   const res = await envio.enviarComTentativas({
     opc, tpAmb, emp, dados: b.dados, guardar,
@@ -577,10 +537,6 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     }
     return { pular: true, opc, reg: pularNumero(reg, r.erros.join(" | ")) };
   }
-  const troca = guardarVersaoAceita(tpAmb, {
-    ...(!nfse.erroDeLeiaute(r.erros || []) ? { leiaute: opc.leiaute } : {}),
-    ...(!nfse.erroDeVersao(r.erros || []) ? { versao: opc.versao } : {}) }, reg);
-  if (troca) reg.avisoEnvio = [reg.avisoEnvio, troca].filter(Boolean).join(" ");
   store.atualizarConfig((c2) => {
     if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
   });
@@ -699,7 +655,7 @@ async function guardarEventos(reg) {
   if (tipos.includes("105102")) mudou.status = "substituida";
   else if (tipos.some((t) => ["101101", "105104", "305101"].includes(t))) mudou.status = "cancelada";
   if (mudou.status && mudou.status !== reg.status) mudou.motivo = "Situação conforme evento oficial: " + lista.filter((e) => ["105102", "101101", "105104", "305101"].includes(e.tipo)).map((e) => e.descricao).join(", ") + ".";
-  Object.assign(reg, { eventos: lista, ...mudou });
+  Object.assign(reg, { eventos: lista, cancelamentoPendente: undefined, ...mudou });
   store.salvarNota(reg);
   return reg;
 }
@@ -710,21 +666,29 @@ async function cancelarNFSe(reg, b) {
   if (reg.tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme o cancelamento da nota real.");
   const just = String(b.justificativa || "").replace(/\s+/g, " ").trim();
   if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
-  const cfgV = store.config().nfse?.versao?.[reg.tpAmb];
-  const dadosCanc = { autor: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just,
-    versao: nfse.VERSOES.includes(cfgV) ? cfgV : nfse.versaoPadrao(reg.tpAmb) };
+  if (reg.cancelamentoPendente) throw usuario(`Já houve um pedido de cancelamento desta nota sem resposta confirmada (${dataBr(reg.cancelamentoPendente.em)}). Use "Consultar" para ver se ele foi registrado antes de pedir de novo.`);
+  const dadosCanc = { autor: store.config().empresa.cnpj, chave: reg.chaveNfse, cMotivo: Number(b.motivo || 1), xMotivo: just, versao: nfse.versaoPadrao() };
   // A validade do certificado é conferida de novo logo antes de cada pedido de cancelamento sair.
-  const cancelar = (d) => { exigirValido(cert); return nfse.cancelar(reg.tpAmb, d, cert); };
+  // Sem resposta confirmada (sem conexão depois de sair, 5xx, resposta ilegível): o pedido pode ter sido registrado.
+  // A nota fica com "cancelamento pendente", nada é reenviado e o próximo passo é consultar os eventos.
+  const cancelar = async (d) => {
+    exigirValido(cert);
+    try { return await nfse.cancelar(reg.tpAmb, d, cert); }
+    catch (e) {
+      if (e.naoEnviado && !e.indeterminado) throw e;
+      reg.cancelamentoPendente = { em: new Date().toISOString(), erro: String(e.message).slice(0, 300) };
+      store.salvarNota(reg);
+      registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "cancelar", erro: e.message });
+      throw usuario(`Pedido de cancelamento sem resposta confirmada (${e.message}). Ele pode ter sido registrado: nada foi reenviado. Use "Consultar" nesta nota.`);
+    }
+  };
   let r = await cancelar(dadosCanc);
-  // Mesma troca automática da emissão: se o ambiente recusar a versão do esquema, tenta a outra uma vez.
-  if (!r.cancelada && nfse.erroDeVersao(r.erros)) { dadosCanc.versao = nfse.outraVersao(dadosCanc.versao); r = await cancelar(dadosCanc); }
-  // Com procuração, o autor do evento vai primeiro como a empresa. Se o Emissor Nacional recusar, tenta uma vez
-  // com o CNPJ/CPF do escritório como autor (o manual não diz qual dos dois; um pedido recusado não registra nada).
-  if (!r.cancelada && !nfse.erroDeVersao(r.erros || []) && usaProcurador() && docCert(cert)) {
+  // Com procuração, o autor do evento vai primeiro como a empresa. Se o Emissor Nacional recusar (recusa confirmada),
+  // tenta uma vez com o CNPJ/CPF do escritório como autor (o manual não diz qual dos dois; um pedido recusado não registra nada).
+  if (!r.cancelada && usaProcurador() && docCert(cert)) {
     const r2 = await cancelar({ ...dadosCanc, autor: docCert(cert) });
     if (r2.cancelada) r = r2; else r.erros = [...r.erros, ...r2.erros.map((m) => "(com o escritório como autor) " + m)];
   }
-  if (!nfse.erroDeVersao(r.erros || [])) guardarVersaoAceita(reg.tpAmb, { versao: r.versao }, reg);
   if (!r.cancelada) throw usuario("O Emissor Nacional recusou o cancelamento: " + r.erros.join(" | ") + (usaProcurador() && r.erros.some((m) => /E0718/.test(m)) ? " | " + DICA_PROCURACAO : ""));
   store.salvarXml(reg, "cancelamento", r.eventoXml);
   Object.assign(reg, { status: "cancelada", motivo: "Cancelada: " + just });
@@ -1144,7 +1108,7 @@ const server = http.createServer(async (req, res) => {
       const b = await corpo(req);
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
       const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/usuarios": "administrador",
-        "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/versao": "administrador", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
+        "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor", "/api/tomadores/sugestao": "emissor", "/api/nfse/copiar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
         "/api/nfse/certificado": "administrador" };
@@ -1283,7 +1247,6 @@ const server = http.createServer(async (req, res) => {
         }
         case "/api/nfe/emitir": return json(res, 200, await comTrava(() => emitirNFe(b)));
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
-        case "/api/nfse/versao": return json(res, 200, decidirTrocaVersao(b));
         case "/api/nfse/confirmacao": return json(res, 200, b.acao === "cancelar" ? cancelarConfirmacao(b) : await comTrava(() => emitirNFSe({ ...b, confirmacao: { id: b.id } })));
         case "/api/nfe/consultar": return json(res, 200, await comTrava(() => comRegistro("consultar", b, consultarNFe)));
         case "/api/nfe/cancelar": return json(res, 200, await comTrava(() => comRegistro("cancelar", b, cancelarNFe)));
