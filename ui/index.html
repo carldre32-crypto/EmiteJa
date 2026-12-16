@@ -255,6 +255,10 @@ a{color:var(--accent)}
     </div>
     <div class="kpis" id="d-kpis"></div>
     <span class="hint" id="d-nota">Rejeitadas e não enviadas nunca entram no total de autorizadas.</span>
+    <fieldset><legend>Fila de trabalho</legend>
+      <span class="hint">Pontos que pedem conferência humana. O EmiteJá não emite nem altera notas automaticamente a partir desta fila.</span>
+      <div id="d-fila" class="stack"></div>
+    </fieldset>
     <fieldset><legend>Clientes na competência</legend>
       <div class="tablewrap"><table><thead><tr><th>Cliente (emitente)</th><th>Situação</th><th>Autorizadas</th><th>Valor</th><th>Última nota</th></tr></thead><tbody id="d-cli"></tbody></table></div>
       <span class="hint">"Pendente" aparece para clientes marcados como "emite todo mês" (em Configuração) que ainda não têm nota autorizada na competência.</span>
@@ -635,7 +639,7 @@ a{color:var(--accent)}
         <label><b>Pasta de destino</b><input id="b-dest" placeholder="ex.: D:\Backups ou \\servidor2\backup"></label>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b-auto" checked> Fazer sozinho uma vez por dia, ao abrir o EmiteJá</label>
       </div>
-      <div class="row"><button type="button" class="btn" id="b-salvar">Salvar destino</button><button type="button" class="btn primary" id="b-fazer">Fazer backup agora</button></div>
+      <div class="row"><button type="button" class="btn" id="b-salvar">Salvar destino</button><button type="button" class="btn primary" id="b-fazer">Fazer backup agora</button><button type="button" class="btn" id="b-conferir">Conferir backup existente</button></div>
       <div id="b-msg" class="hint"></div>
     </fieldset>
     <fieldset>
@@ -1520,7 +1524,18 @@ a{color:var(--accent)}
   const fmtDia = (d) => d ? `${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}` : "—";
   $("d-comp").onchange = () => renderPainel(); $("d-amb").onchange = () => renderPainel();
   async function renderPainel(){
-    let p; try { p = await api(`/api/painel?comp=${$("d-comp").value}&amb=${$("d-amb").value}`); } catch(e){ $("d-kpis").replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    let p; try { p = await api(`/api/painel?comp=${$("d-comp").value}&amb=${$("d-amb").value}`); } catch(e){ $("d-kpis").replaceChildren(el("div",{class:"result err"}, e.message)); $("d-fila").replaceChildren(el("div",{class:"result err"},"Fila indisponível por erro ao ler os dados.")); return; }
+    try {
+      const fila = await api(`/api/fila?comp=${$("d-comp").value}&amb=${$("d-amb").value}`);
+      $("d-fila").replaceChildren(...(fila.length ? fila.map(x => el("div",{class:"result"},
+        el("div",{}, el("b",{}, x.titulo), el("div",{class:"hint"}, `${x.empresa}${x.cliente ? " · " + x.cliente : ""}${x.competencia ? " · " + fmtComp(x.competencia) : ""}`), el("div",{}, x.detalhe)),
+        el("button",{type:"button",class:"btn small",onclick:async()=>{
+          if(x.empresaId && estado?.ativa !== x.empresaId){ await api("/api/empresas/usar",{id:x.empresaId}); await carregar(); }
+          if(x.chave){ $("h-q").value=x.chave; $("h-emp").value=x.empresaId; $("h-amb").value=String($("d-amb").value); $("h-sit").value=["falha","numero_usado"].includes(x.tipo)?"falha":x.tipo==="incerta"?"pendente":""; document.querySelector('nav.menu button[data-p="p-hist"]').click(); }
+          else if(x.tipo==="mensal") { setAmb(1); $("l-mes").value=x.competencia; $("l-comp").value=x.competencia+"-01"; $("l-tipo").value="nfse"; document.querySelector('nav.menu button[data-p="p-lote"]').click(); }
+          else { document.querySelector('nav.menu button[data-p="p-cfg"]').click(); }
+        }},x.chave?"Abrir nota":"Abrir empresa"))) : [el("div",{class:"empty"},"Nenhuma pendência identificada para esta competência e ambiente.")]));
+    } catch(e){ $("d-fila").replaceChildren(el("div",{class:"result err"},"Não consegui carregar a fila: "+e.message)); }
     const c = p.porCompetencia, m = p.noMesDeEmissao;
     const kpi = (v, t, cls) => el("div",{class:"kpi"+(cls?" "+cls:"")}, el("b",{}, v), el("span",{}, t));
     const pend = p.clientes.filter(x => x.situacao==="pendente");
@@ -1643,6 +1658,7 @@ a{color:var(--accent)}
   }
   $("b-salvar").onclick = async () => { try { await api("/api/backup/config", { destino:$("b-dest").value, automatico:$("b-auto").checked }); $("b-msg").textContent = "Destino salvo."; } catch(e){ $("b-msg").textContent = e.message; } };
   $("b-fazer").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Fazendo backup…"; try { mostrarBackup(await api("/api/backup/fazer", { destino:$("b-dest").value })); } catch(e){ $("b-msg").textContent = e.message; } ev.target.disabled = false; };
+  $("b-conferir").onclick = async (ev) => { ev.target.disabled = true; $("b-msg").textContent = "Conferindo backup…"; try { const r=await api("/api/backup/conferir",{destino:$("b-dest").value}); $("b-msg").textContent = `${r.conferidos} arquivos conferidos`+(r.totalProblemas?`; ${r.totalProblemas} problemas: ${r.problemas.join("; ")}`:"; nenhum problema encontrado."); } catch(e){ $("b-msg").textContent=e.message; } ev.target.disabled=false; };
   let usuariosLista = [];
   function desenharUsuarios(){
     $("u-lista").replaceChildren(...usuariosLista.map((u,i) => {

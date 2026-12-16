@@ -208,7 +208,10 @@ export function recusaConfirmada(r) {
 export async function consultarDps(tpAmb, id, cert) {
   const r = await req(tpAmb, "GET", `/dps/${id}`, undefined, cert);
   if (r.status === 200 && r.json && r.json.chaveAcesso) return { encontrada: true, chave: r.json.chaveAcesso };
-  if (r.status === 404) return { encontrada: false };
+  // 404 em JSON é a resposta do Emissor Nacional para "DPS não existe": o número fica livre.
+  // 404 sem JSON (página de proxy/rota) não prova nada: a emissão continua pendente.
+  if (r.status === 404 && r.json && typeof r.json === "object") return { encontrada: false };
+  if (r.status === 404) throw Object.assign(new Error("A consulta da DPS retornou HTTP 404 sem resposta reconhecível do Emissor Nacional. O resultado da emissão continua incerto; tente consultar novamente ou confira no portal oficial."), { indeterminado: true, http: 404 });
   throw new Error("Consulta da DPS falhou: " + errosSefin(r.json, r.texto).join("; "));
 }
 
