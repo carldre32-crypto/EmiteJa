@@ -22,14 +22,7 @@ export const CONSEQUENCIAS_E0314 =
 export function proximaAcao(erros, opc, { tpAmb, emp, dados }) {
   if (opc.confirmacao) return null; // reenvio confirmado: vai exatamente o conteúdo confirmado; qualquer recusa para aqui
   const achar = (re) => erros.find((m) => re.test(m)) || "";
-  if (nfse.erroDeVersao(erros) && !opc.versaoTrocada) {
-    const v = nfse.outraVersao(opc.versao);
-    return { opc: { ...opc, versao: v, versaoTrocada: true }, retirado: null, motivo: `Versão do esquema ${opc.versao} recusada (E1235); reenvio na versão ${v}.` };
-  }
-  if (nfse.erroDeLeiaute(erros)) {
-    const l = nfse.LEIAUTES.find((x) => x !== opc.leiaute);
-    return { opc: { ...opc, leiaute: l }, retirado: null, motivo: `Posição do indDest recusada (E1235); reenvio no leiaute ${l}.` };
-  }
+  // E1235 (versão ou leiaute) não tem reenvio: os dois ambientes só aceitam a 1.02, e trocar só mascararia o erro.
   if (erros.some((m) => /E0120/.test(m)) && !opc.semIm && dig(emp.im)) {
     return { opc: { ...opc, semIm: true }, retirado: "IM", motivo: `Inscrição municipal ${dig(emp.im)} recusada (E0120); reenvio sem ela.` };
   }
@@ -69,7 +62,7 @@ export async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, envi
   let retirado = opc.semCTribMun && opc.confirmacao ? "cTribMun" : null;
   for (let n = 1; ; n++) {
     const dps = montar(opc);
-    const t = { n, em: agora().toISOString(), tpAmb: Number(tpAmb), versao: opc.versao, leiaute: opc.leiaute, retirado, motivoReenvio: motivo };
+    const t = { n, em: agora().toISOString(), tpAmb: Number(tpAmb), endereco: nfse.SEFIN[tpAmb], versao: opc.versao, leiaute: opc.leiaute, retirado, motivoReenvio: motivo };
     tentativas.push(t);
     let r;
     try {

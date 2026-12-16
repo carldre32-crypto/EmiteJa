@@ -1,5 +1,6 @@
-// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.02 (Produção Restrita) ou 1.01 (produção),
-// leiaute da NT SE/CGNFS-e 009 (XSD de 20/10/2026): finNFSe obrigatório e xDescServ no fim de cServ.
+// NFS-e pelo Sistema Nacional (Emissor Nacional / SEFIN), DPS versão 1.02 (Releases 1-3 da NT SE/CGNFS-e 009) nos dois
+// ambientes: produção no endereço novo /v2 (o /SefinNacional antigo só aceita a 1.01 velha e será desligado) e
+// Produção Restrita, que não tem /v2 e já está na 1.02 desde 07/12/2026 (gov.br, "APIs - Prod. Restrita e Produção").
 // Belém: ME/EPP do Simples emitem por aqui desde 01/11/2026 (Res. CGSN 191/2026).
 import https from "node:https";
 import http from "node:http";
@@ -8,7 +9,7 @@ import { esc, agoraBelem, docId, cnpjValido, docValido, regimeIbsCbs } from "./n
 import { assinar, caList } from "./sefaz.js";
 
 export const SEFIN = {
-  1: "https://sefin.nfse.gov.br/SefinNacional",
+  1: "https://sefin.nfse.gov.br/v2",
   2: "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
 };
 const NS = "http://www.sped.fazenda.gov.br/nfse";
@@ -23,23 +24,15 @@ export function idDps({ cLocEmi, cnpj, serie, nDPS }) {
 }
 
 /** emp: config.empresa; d: dados do formulário. Retorna { xml, id, total }. */
-// Leiautes da DPS 1.01 em uso: "20261124" (Produção Restrita desde 25/11/2026: indDest direto em infDPS, logo depois de toma)
-// e "20261020" (indDest dentro do grupo IBSCBS). A produção pode estar em qualquer um; o servidor troca sozinho se o
-// Emissor Nacional recusar por causa do indDest (ver emitirNFSe em server.js).
+// Leiaute e versão da DPS: fixos, iguais nos dois ambientes (versão 1.02, XSD de 24/11/2026: indDest em infDPS, logo
+// depois de toma). montarDps ainda monta 1.01 e o leiaute de 20/10/2026 só para os testes de esquema; o servidor não
+// troca mais de versão sozinho: um E1235 para e mostra o erro.
 export const LEIAUTES = ["20261124", "20261020"];
-export const leiautePadrao = (tpAmb) => (Number(tpAmb) === 2 ? "20261124" : "20261020");
+export const leiautePadrao = () => "20261124";
 // Recusa ligada ao grupo de PIS/COFINS (tribFed/piscofins): o servidor reenvia sem o grupo, que é opcional.
 export const erroDePisCofins = (msgs) => msgs.some((m) => /piscofins|tpRetPisCofins|tribFed|vBCPisCofins/i.test(m) || (/E07(2\d|3\d)/.test(m) && /PIS|COFINS|CSLL/i.test(m)));
-export const erroDeLeiaute = (msgs) => msgs.some((m) => /E1235/.test(m) && /indDest/.test(m));
-
-// Versão do esquema (atributo versao da DPS e do pedido de evento). Desde 07/12/2026 a Produção Restrita está no
-// Release 3 da NT 009 e só aceita versao="1.02" (com "1.01" volta E1235 citando TVerNFSe). Na produção, os endpoints
-// atuais seguem na 1.01 durante a transição (notícia do Portal NFS-e de 04/12/2026). Se o governo recusar a versão,
-// o servidor troca sozinho e guarda a que funcionou (config nfse.versao).
 export const VERSOES = ["1.02", "1.01"];
-export const versaoPadrao = (tpAmb) => (Number(tpAmb) === 2 ? "1.02" : "1.01");
-export const erroDeVersao = (msgs) => msgs.some((m) => /E1235/.test(m) && /TVerNFSe|'versao'|"versao"/.test(m));
-export const outraVersao = (v) => VERSOES.find((x) => x !== v);
+export const versaoPadrao = () => "1.02";
 
 // Substituição (esquema DPS v1.01, TCSubstituicao): chave da NFS-e substituída, código da justificativa e descrição opcional.
 // Ao gerar a NFS-e substituta, o próprio Sistema Nacional registra o evento 105102 (cancelamento por substituição) na original.
@@ -73,6 +66,8 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
 
   // ME/EPP que optou pelo regime regular do IBS/CBS (desde o mês escolhido, inclusive 2026 para teste): regApIBSCBSSN da NT 009. No Simples puro o campo fica de fora.
   const regIbs = opSimpNac === 3 ? regimeIbsCbs(emp, d.competencia || t.data) : null;
+  // shortcut: o XSD 1.02 oficial (08/12/2026) não tem regApIBSCBSSN; em produção bloqueia até a Release 4 (24/12/2026) trazer o campo.
+  if (regIbs > 1 && Number(tpAmb) === 1) throw erro("Empresa do Simples no regime regular (ou híbrido) do IBS/CBS: o leiaute 1.02 de produção ainda não tem o campo regApIBSCBSSN. O governo prevê o campo na Release 4 (24/12/2026); até lá, emita pelo portal do Emissor Nacional.");
   const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
@@ -206,7 +201,8 @@ export function recusaConfirmada(r) {
 
 /** Procura a NFS-e gerada a partir de uma DPS (para casos sem resposta). */
 export async function consultarDps(tpAmb, id, cert) {
-  const r = await req(tpAmb, "GET", `/dps/${id}`, undefined, cert);
+  // Id só com os 42 números, sem o "DPS": o /v2 exige (E2400) e o antigo também aceita (teste do Carlos, 16/12/2026).
+  const r = await req(tpAmb, "GET", `/dps/${String(id).replace(/^DPS/, "")}`, undefined, cert);
   if (r.status === 200 && r.json && r.json.chaveAcesso) return { encontrada: true, chave: r.json.chaveAcesso };
   // 404 em JSON é a resposta do Emissor Nacional para "DPS não existe": o número fica livre.
   // 404 sem JSON (página de proxy/rota) não prova nada: a emissão continua pendente.
@@ -221,51 +217,31 @@ export async function consultarNfse(tpAmb, chave, cert) {
   throw new Error("Consulta da NFS-e falhou: " + errosSefin(r.json, r.texto).join("; "));
 }
 
-// PDF oficial do DANFSe, gerado pelo Ambiente de Dados Nacional (ADN). Pode estar fora do ar: quem chama tem plano B.
-export const ADN = { 1: "https://adn.nfse.gov.br", 2: "https://adn.producaorestrita.nfse.gov.br" };
-export function baixarDanfse(tpAmb, chave, cert) {
-  if (SIM) return Promise.reject(new Error("ADN desligado no modo de teste"));
-  const u = new URL(`${ADN[tpAmb]}/danfse/${chave}`);
-  return new Promise((resolve, reject) => {
-    const r = https.request({ hostname: u.hostname, path: u.pathname, method: "GET", key: cert.keyPem, cert: cert.chainPem || cert.certPem,
-      ca: caList() || undefined, headers: { Accept: "application/pdf" }, timeout: 25000 }, (res) => {
-      const partes = []; res.on("data", (c) => partes.push(c));
-      res.on("end", () => {
-        const b = Buffer.concat(partes);
-        if (res.statusCode === 200 && b.subarray(0, 4).toString() === "%PDF") resolve(b);
-        else reject(new Error(`o ADN respondeu ${res.statusCode}${b.length < 400 ? ": " + b.toString("utf8").replace(/\s+/g, " ").slice(0, 200) : ""}`));
-      });
-    });
-    r.on("timeout", () => r.destroy(new Error("o ADN não respondeu a tempo")));
-    r.on("error", reject);
-    r.end();
-  });
-}
-
-// Eventos vinculados à NFS-e (GET /nfse/{chaveAcesso}/eventos, Manual de Contribuintes das APIs do Emissor Público, item 1.5.2).
-// A resposta é JSON; os XMLs vêm compactados (GZip + Base64), então procura qualquer campo ...XmlGZipB64 e lê o tipo do evento no XML.
+// Eventos vinculados à NFS-e: GET /nfse/{chave}/eventos/{tipo}/{seq} (Swagger do Sefin). A rota sem tipo não existe
+// (HTTP 405). Consulta os tipos que mudam a situação da nota, com sequência 1; 404 em JSON = evento não registrado.
+// A resposta traz o XML compactado (GZip + Base64) em eventoXmlGZipB64.
 export const TIPOS_EVENTO = { "101101": "cancelamento", "105102": "cancelamento por substituição", "101103": "pedido de análise fiscal para cancelamento",
   "105104": "cancelamento deferido por análise fiscal", "105105": "cancelamento indeferido por análise fiscal", "305101": "cancelamento por ofício",
   "305102": "bloqueio por ofício", "305103": "desbloqueio por ofício", "202201": "confirmação do prestador", "203202": "confirmação do tomador",
   "204203": "confirmação do intermediário", "205204": "confirmação tácita", "202205": "rejeição do prestador", "203206": "rejeição do tomador",
   "204207": "rejeição do intermediário", "205208": "anulação da rejeição" };
+export const EVENTOS_DE_SITUACAO = ["101101", "105102", "105104", "305101"];
 export async function consultarEventos(tpAmb, chave, cert) {
-  const r = await req(tpAmb, "GET", `/nfse/${chave}/eventos`, undefined, cert);
-  if (r.status === 404) return [];
-  if (r.status !== 200 || !r.json) throw new Error("Consulta de eventos falhou: " + errosSefin(r.json, r.texto).join("; "));
-  const xmls = [];
-  const varre = (o) => { if (!o || typeof o !== "object") return; for (const [k, v] of Object.entries(o)) { if (typeof v === "string" && /XmlGZipB64$/i.test(k)) { try { xmls.push(ungz64(v)); } catch {} } else varre(v); } };
-  varre(r.json);
-  return xmls.map((xml) => {
-    const tipo = (xml.match(/<(?:\w+:)?e(\d{6})[\s>]/) || [])[1] || "";
-    const seq = (xml.match(/<(?:\w+:)?nSeqEvento>(\d+)</) || [])[1] || "1";
-    return { tipo, descricao: TIPOS_EVENTO[tipo] || "evento " + tipo, seq, xml };
-  });
+  const evs = [];
+  for (const tipo of EVENTOS_DE_SITUACAO) {
+    const r = await req(tpAmb, "GET", `/nfse/${chave}/eventos/${tipo}/1`, undefined, cert);
+    if (r.status === 404 && r.json && typeof r.json === "object") continue;
+    if (r.status !== 200 || !r.json?.eventoXmlGZipB64) throw new Error(`Consulta do evento ${tipo} falhou (HTTP ${r.status}): ` + errosSefin(r.json, r.texto).join("; "));
+    const xml = ungz64(r.json.eventoXmlGZipB64);
+    evs.push({ tipo, descricao: TIPOS_EVENTO[tipo], seq: (xml.match(/<(?:\w+:)?nSeqEvento>(\d+)</) || [])[1] || "1", xml });
+  }
+  return evs;
 }
 
 export async function cancelar(tpAmb, dados, cert) {
   const ev = assinar(montarCancelamento({ tpAmb, ...dados }), "infPedReg", cert, "sha256");
   const r = await req(tpAmb, "POST", `/nfse/${dados.chave}/eventos`, { pedidoRegistroEventoXmlGZipB64: gz64(ev) }, cert);
   if ((r.status === 200 || r.status === 201) && r.json && r.json.eventoXmlGZipB64) return { cancelada: true, eventoXml: ungz64(r.json.eventoXmlGZipB64), versao: dados.versao };
+  if (!recusaConfirmada(r)) throw Object.assign(new Error(`O Emissor Nacional respondeu sem resultado confirmado (HTTP ${r.status})`), { indeterminado: true, http: r.status });
   return { cancelada: false, erros: errosSefin(r.json, r.texto), versao: dados.versao };
 }

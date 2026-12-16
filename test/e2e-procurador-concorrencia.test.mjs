@@ -35,8 +35,8 @@ function falso() {
         return responder(res, 201, { chaveAcesso: chave, nfseXmlGZipB64: zlib.gzipSync(gov.notas.get(id).xml).toString("base64"), alertas: [] });
       }
       if (req.method === "POST" && /\/eventos$/.test(req.url)) return responder(res, 400, { erros: [{ Codigo: "E9999", Descricao: "cancelamento de teste recusado" }] });
-      const mDps = req.method === "GET" && req.url.match(/\/dps\/([^/?]+)$/);
-      if (mDps) { if (gov.atrasoConsulta) await espera(gov.atrasoConsulta); const nt = gov.notas.get(amb + ":" + mDps[1]); return nt ? responder(res, 200, { chaveAcesso: nt.chave }) : responder(res, 404, {}); }
+      const mDps = req.method === "GET" && req.url.match(/\/dps\/(\d{42})$/); // como o /v2: Id só com os 42 números
+      if (mDps) { if (gov.atrasoConsulta) await espera(gov.atrasoConsulta); const nt = gov.notas.get(amb + ":DPS" + mDps[1]); return nt ? responder(res, 200, { chaveAcesso: nt.chave }) : responder(res, 404, {}); }
       const mNfse = req.method === "GET" && req.url.match(/\/nfse\/([^/?]+)$/);
       if (mNfse) { const nt = [...gov.notas.values()].find((x) => x.chave === mNfse[1]); return nt ? responder(res, 200, { nfseXmlGZipB64: zlib.gzipSync(nt.xml).toString("base64") }) : responder(res, 404, {}); }
       responder(res, 404, {});
