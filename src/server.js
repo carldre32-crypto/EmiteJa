@@ -882,7 +882,9 @@ function lembrarTomador(t, reg) {
     if (docId(t.doc) === docId(store.config().empresa.cnpj)) return;
     const nota = { chave: reg.chave, nNFSe: reg.nNFSe || null, tpAmb: reg.tpAmb };
     // "Última nota" só anda para a frente: uma nota antiga processada depois não volta a data.
-    store.mudarTomador(t.doc, (atual) => ({ ...cadastro.tomadorDaNota(atual, t, { em: reg.dhEmi, nota }),
+    // O dhEmi da NFS-e vai antes do relógio (E0008); a sugestão compara com a hora real da emissão.
+    const em = reg.tipo === "nfse" ? new Date(Date.parse(reg.dhEmi) + nfse.MARGEM_DHEMI_MS).toISOString() : reg.dhEmi;
+    store.mudarTomador(t.doc, (atual) => ({ ...cadastro.tomadorDaNota(atual, t, { em, nota }),
       ultimaNota: atual && atual.ultimaNota && cadastro.maisAntiga(reg.dhEmi, atual.ultimaNota) ? atual.ultimaNota : reg.dhEmi }));
   } catch (e) { console.error("Não consegui guardar o tomador:", e.message); }
 }

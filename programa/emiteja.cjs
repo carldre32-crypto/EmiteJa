@@ -87382,6 +87382,7 @@ var MOTIVOS_SUBST = {
   "05": "Rejei\xE7\xE3o da NFS-e pelo tomador ou intermedi\xE1rio respons\xE1vel pelo recolhimento",
   "99": "Outros"
 };
+var MARGEM_DHEMI_MS = 5 * 6e4;
 function montarDps(emp, d2, { tpAmb, serie, nDPS, agora = /* @__PURE__ */ new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb) }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
@@ -87401,7 +87402,8 @@ function montarDps(emp, d2, { tpAmb, serie, nDPS, agora = /* @__PURE__ */ new Da
   }
   if (faltas.length) throw erro2("Falta preencher: " + faltas.join(", ") + ".");
   if (Number(d2.retencao) === 2 && Number(d2.aliquota ?? emp.aliqIss) < 1.8) throw erro2("Com ISS retido, a al\xEDquota m\xEDnima \xE9 1,8% (regra E0621 do Emissor Nacional).");
-  const t2 = agoraBelem(agora);
+  const t0 = agoraBelem(agora), t5 = agoraBelem(new Date(agora.getTime() - MARGEM_DHEMI_MS));
+  const t2 = t5.data === t0.data ? t5 : { ...t0, iso: `${t0.data}T00:00:00-03:00` };
   const cLocEmi = dig2(emp.cMun || "1501402");
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || { 1: 3, 2: 3, 4: 2, 3: 1 }[Number(emp.crt || 1)]);
@@ -92882,8 +92884,9 @@ function lembrarTomador(t2, reg) {
   try {
     if (docId(t2.doc) === docId(store.config().empresa.cnpj)) return;
     const nota = { chave: reg.chave, nNFSe: reg.nNFSe || null, tpAmb: reg.tpAmb };
+    const em = reg.tipo === "nfse" ? new Date(Date.parse(reg.dhEmi) + MARGEM_DHEMI_MS).toISOString() : reg.dhEmi;
     store.mudarTomador(t2.doc, (atual2) => ({
-      ...tomadorDaNota(atual2, t2, { em: reg.dhEmi, nota }),
+      ...tomadorDaNota(atual2, t2, { em, nota }),
       ultimaNota: atual2 && atual2.ultimaNota && maisAntiga(reg.dhEmi, atual2.ultimaNota) ? atual2.ultimaNota : reg.dhEmi
     }));
   } catch (e2) {
