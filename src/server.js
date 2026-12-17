@@ -29,6 +29,7 @@ import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
+import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao } from "./ibscbs-regra.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -108,7 +109,7 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 function falha(res, e) {
-  if (e && e.usuario) return json(res, 400, { erro: e.message });
+  if (e && e.usuario) return json(res, 400, { erro: e.message, ...(e.codigo ? { codigo: e.codigo } : {}), ...(e.extra || {}) });
   console.error(e);
   return json(res, 502, { erro: (e && e.message) || "Erro inesperado." });
 }
@@ -137,6 +138,7 @@ function estado() {
       lembrada: fs.existsSync(arqSenha(PASTA_PROC)) },
     empresa: cfg.empresa,
     cadastro: cadastro.cadastroParaTela(cfg.empresa),
+    avisosConfig: avisosConfiguracao(cfg.empresa),
     copia: { grupos: copia.GRUPOS_COPIA.map(({ id, nome }) => ({ id, nome })), nunca: copia.NUNCA_COPIADOS },
     nfe: cfg.nfe,
     nfse: cfg.nfse,
@@ -455,6 +457,24 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
     const ja = (copiasPorOrigem()[String(b.origem)] || []).filter((c) => c.tpAmb === tpAmb);
     if (ja.length && b.confirmarNovaCopia !== true) throw usuario(`Esta nota já foi emitida de novo (${ja.map((c) => c.numero).join(", ")}). Para emitir outra cópia, marque de novo e confirme.`);
   }
+  // IBS/CBS pelo cronograma oficial (ibscbs-regra.js): grupo obrigatório ausente, grupo com erro ou obrigatoriedade
+  // indeterminada não sai; grupo ausente onde ainda não é obrigatório, ou sem cIndOp, só sai com a confirmação DESTA nota:
+  // confirmarSemIbsCbs tem de ser a chave que o servidor deu para exatamente estes dados (mudou algo, a chave muda).
+  // Vale para emissão avulsa, cópia e lote (todos chegam aqui). O reenvio confirmado depois de E0314 usa os dados já
+  // conferidos na 1ª emissão.
+  if (!confirmada) {
+    const ib = decidirIbsCbs(emp, b.dados);
+    if (ib.situacao === "bloquear") throw usuario("Nenhuma nota foi enviada. " + ib.mensagens.join(" "));
+    if (ib.situacao === "confirmar") {
+      const chave = chaveConfirmacao(emp, b.dados, tpAmb);
+      if (b.confirmarSemIbsCbs !== chave)
+        throw Object.assign(usuario(ib.mensagens.join(" ") + (b.confirmarSemIbsCbs ? " A confirmação enviada não vale para estes dados (a nota ou a Configuração mudou depois da confirmação); confirme de novo." : " Para emitir assim, confirme.")),
+          { codigo: "confirmar-sem-ibscbs", extra: { confirmacao: chave, pendencias: ib.pendencias } });
+      b = { ...b, semIbsCbs: { pendencias: ib.pendencias, confirmadoPor: `${quem().usuario} em ${quem().computador}`, em: new Date().toISOString(), obrigatorioDesde: ib.obrigatorioDesde, regra: ib.regra } };
+    }
+    if (ib.divergeDaConfiguracao) b = { ...b, classificacaoDaNota: "A classificação IBS/CBS veio da própria nota e é diferente da Configuração atual." };
+    if (ib.avisos.length) b = { ...b, avisosIbsCbs: ib.avisos };
+  }
   let opc = { leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() };
   if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
   nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
@@ -487,7 +507,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
-      ...(SIMULADO ? { simulado: true } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
+      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   aoReservar?.(); // número reservado e nota "enviando agora": a trava da emissão já pode ser solta
   const { serie, numero } = reg;
@@ -758,7 +778,12 @@ function copiarNfse(b) {
       else return { erro: "Nada para copiar." };
       const doc = docId(origem.toma?.doc);
       const tomadorCadastro = doc ? tomadores.find((t) => t.doc === doc) || null : null;
-      return { ...copia.montarCopia(origem, { grupos, competencia, tomadorCadastro, emp }), jaCopiada: it.chave ? ja[String(it.chave)] || [] : [] };
+      const c = copia.montarCopia(origem, { grupos, competencia, tomadorCadastro, emp });
+      // A classificação IBS/CBS da empresa vale para esta nova operação? Só confere e avisa; nada é trocado (quem barra é a emissão).
+      const ib = decidirIbsCbs(emp, c.dados);
+      if (ib.situacao !== "ok") c.avisos.push(...ib.mensagens);
+      c.avisos.push(...ib.avisos);
+      return { ...c, ibsCbs: { situacao: ib.situacao, obrigatorioDesde: ib.obrigatorioDesde }, jaCopiada: it.chave ? ja[String(it.chave)] || [] : [] };
     } catch (e) { return { erro: e.usuario ? e.message : "Não consegui copiar esta nota (" + e.message + ")." }; }
   });
 }
@@ -1269,6 +1294,14 @@ const server = http.createServer(async (req, res) => {
         }
         case "/api/nfse/copiar": return json(res, 200, { grupos: copia.GRUPOS_COPIA, itens: copiarNfse(b) });
         case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
+        case "/api/nfse/regra-ibscbs": { // lote: a situação de IBS/CBS de cada nota antes de emitir (só lê; a emissão confere de novo)
+          if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const emp = store.config().empresa, tpAmb = tpAmbDe(b.tpAmb);
+          return json(res, 200, { itens: (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((d) => {
+            const ib = decidirIbsCbs(emp, d || {});
+            return { situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
+          }) });
+        }
         case "/api/tomadores/sugestao": {
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
           const campo = String(b.campo || ""), valor = String(b.valor ?? "");

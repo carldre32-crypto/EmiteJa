@@ -1,0 +1,280 @@
+{
+ "fonte": {
+  "principal": {
+   "documento": "Anexo I v1.02 da NFS-e Nacional (DPS/NFS-e 1.02), aba CÓDIGO_INDICADOR_OPERAÇÃO_IBS",
+   "publicadoEm": "2026-12-10",
+   "pagina": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual",
+   "arquivo": "anexo-i-sefin-adn-dps-nfse-snnfse-v1-02-20261210.xlsx",
+   "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
+   "obtidoEm": "2026-12-17",
+   "periodoAtual": "01/01/2026 até DD/MM/AAAA",
+   "periodoFuturo": "à partir de DD/MM/AAAA"
+  },
+  "anexoVII": {
+   "documento": "Anexo VII v1.03 (NT 009), tabela cIndOp, coluna indNFSe",
+   "pagina": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc",
+   "arquivo": "anexovii-indop_ibscbs_v1-03-00-nt009.xlsx",
+   "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa",
+   "obtidoEm": "2026-12-17"
+  },
+  "anexoC": {
+   "documento": "Anexo C v1.01 (indOp IBS/CBS)",
+   "pagina": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual",
+   "arquivo": "anexo-c-indop-ibscbs-snnfse-v1.01.xlsx",
+   "sha256": "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15",
+   "obtidoEm": "2026-12-17"
+  }
+ },
+ "codigos": {
+  "010101": {
+   "atual": "não vale",
+   "futuro": "vale",
+   "tipo": "Bem Móvel Material",
+   "local": "Estabelecimento do Prestador/Fornecedor"
+  },
+  "010102": {
+   "atual": "não vale",
+   "futuro": "vale",
+   "tipo": "Bem Móvel Material",
+   "local": "Local da Prestação"
+  },
+  "010103": {
+   "atual": "não vale",
+   "futuro": "vale",
+   "tipo": "Bem Móvel Material",
+   "local": "Endereço do Destinatário"
+  },
+  "010106": {
+   "atual": "não vale",
+   "futuro": "vale",
+   "tipo": "Bem Móvel Material",
+   "local": "Endereço do Tomador/Adquirente"
+  },
+  "020101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Operação com bem imóvel, bem imaterial, inclusive direito, relacionada a bem imóvel",
+   "local": "Localidade do Imóvel"
+  },
+  "020201": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço prestado fisicamente sobre bem imóvel",
+   "local": "Localidade do Imóvel"
+  },
+  "020202": {
+   "atual": "não vale",
+   "futuro": "vale",
+   "tipo": "Serviço prestado fisicamente sobre bem imóvel",
+   "local": "Localidade do Imóvel"
+  },
+  "020301": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço de administração e intermediação de bem imóvel",
+   "local": "Localidade do Imóvel"
+  },
+  "020401": {
+   "atual": "não vale",
+   "futuro": "vale",
+   "tipo": "Serviços de locação, sublocação, arrendamento, direito de passagem ou permissão de uso, compartilhado ou não, de ferrovia, rodovia, postes, cabos, dutos e condutos de qualquer natureza",
+   "local": "Localidade do Imóvel"
+  },
+  "030101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+   "local": "Estabelecimento do Prestador/Fornecedor"
+  },
+  "030102": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+   "local": "Endereço do Tomador/Adquirente"
+  },
+  "030103": {
+   "atual": "vale",
+   "futuro": "não vale",
+   "tipo": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+   "local": "Endereço do Destinatário"
+  },
+  "030104": {
+   "atual": "vale",
+   "futuro": "não vale",
+   "tipo": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+   "local": "Local da Prestação"
+  },
+  "040101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço de planejamento, organização e administração de feiras, exposições, congressos, espetáculos, exibições e congêneres",
+   "local": "Local do Evento"
+  },
+  "050101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço prestado fisicamente sobre bem móvel material",
+   "local": "Estabelecimento do Prestador/Fornecedor"
+  },
+  "050102": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço prestado fisicamente sobre bem móvel material",
+   "local": "Endereço do Tomador/Adquirente"
+  },
+  "050103": {
+   "atual": "vale",
+   "futuro": "não vale",
+   "tipo": "Serviço prestado fisicamente sobre bem móvel material",
+   "local": "Endereço do Destinatário"
+  },
+  "050104": {
+   "atual": "vale",
+   "futuro": "não vale",
+   "tipo": "Serviço prestado fisicamente sobre bem móvel material",
+   "local": "Local da Prestação"
+  },
+  "050201": {
+   "atual": "vale",
+   "futuro": "não vale",
+   "tipo": "Serviços portuários",
+   "local": "Local da Prestação"
+  },
+  "060101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço de transporte de passageiros",
+   "local": "Local da Prestação"
+  },
+  "070101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço de transporte de carga",
+   "local": "Local da Prestação"
+  },
+  "070102": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Serviço de transporte de carga",
+   "local": "Local da Prestação"
+  },
+  "080101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Execução de serviços de exploração de via",
+   "local": "localFornecimento"
+  },
+  "100101": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Cessão de espaço para prestação de serviços publicitários, em operações onerosas",
+   "local": "Endereço do Tomador/Adquirente"
+  },
+  "100102": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Cessão de espaço para prestação de serviços publicitários, em operações onerosas",
+   "local": "Endereço do Destinatário"
+  },
+  "100201": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais serviços, em operações não onerosas",
+   "local": "Endereço do Destinatário"
+  },
+  "100301": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais bens, em operações onerosas",
+   "local": "Endereço do Tomador/Adquirente"
+  },
+  "100302": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais bens, em operações onerosas",
+   "local": "Endereço do Destinatário"
+  },
+  "100401": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais bens, em operações não onerosas",
+   "local": "Endereço do Destinatário"
+  },
+  "100501": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais bens, em operações onerosas",
+   "local": "Endereço do Tomador/Adquirente"
+  },
+  "100502": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais bens, em operações onerosas",
+   "local": "Endereço do Destinatário"
+  },
+  "100601": {
+   "atual": "vale",
+   "futuro": "vale",
+   "tipo": "Demais bens, em operações não onerosas",
+   "local": "Endereço do Destinatário"
+  }
+ },
+ "anexoVII": [
+  "010101",
+  "010102",
+  "010103",
+  "010106",
+  "020101",
+  "020102",
+  "020201",
+  "020202",
+  "020301",
+  "020401",
+  "030101",
+  "030102",
+  "040101",
+  "050101",
+  "050102",
+  "050201",
+  "060101",
+  "070101",
+  "070102",
+  "100101",
+  "100102",
+  "100201",
+  "100301",
+  "100302",
+  "100401",
+  "100501",
+  "100502",
+  "100601"
+ ],
+ "anexoC": [
+  "020101",
+  "020201",
+  "020301",
+  "030101",
+  "030102",
+  "030103",
+  "030104",
+  "040101",
+  "050101",
+  "050102",
+  "050103",
+  "050104",
+  "050201",
+  "060101",
+  "070101",
+  "070102",
+  "080101",
+  "100101",
+  "100102",
+  "100201",
+  "100301",
+  "100302",
+  "100401",
+  "100501",
+  "100502",
+  "100601"
+ ]
+}

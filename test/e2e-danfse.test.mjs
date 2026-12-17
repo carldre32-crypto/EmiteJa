@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, AQUI } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, AQUI, emitirConfirmandoIbsCbs } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
@@ -27,7 +27,7 @@ before(async () => {
   // Cadastro Nacional (emit) com outro telefone, para provar que o DANFSe usa o da DPS
   gov.recebidos = []; gov.modo = "normal"; gov.completa = true;
   gov.emit = { razao: "EMPRESA DE TESTE", logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", fone: "9132412526", email: "outro@exemplo.com" };
-  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: DADOS });
+  const r = await emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: DADOS });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   nota = Object.values(await api("/api/notas")).find((n) => n.tipo === "nfse" && n.status === "autorizada");
   assert.ok(nota?.chave);

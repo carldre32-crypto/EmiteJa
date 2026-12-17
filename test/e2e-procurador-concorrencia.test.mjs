@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import zlib from "node:zlib";
 import forge from "node-forge";
-import { chromium, CNPJ, pfxDeTeste, abrirPrograma } from "./e2e-comum.mjs";
+import { chromium, CNPJ, pfxDeTeste, abrirPrograma, emitirConfirmandoIbsCbs } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const gov = { reqs: [], posts: [], notas: new Map(), modo: [], segurar: null, atrasoConsulta: 0 };
@@ -54,7 +54,7 @@ const pfxCpf = (de, ate, senha = "esc") => { // e-CPF do escritório com validad
 const TOMA = { doc: "11222333000181", nome: "TOMADOR DE TESTE LTDA", cMun: "1501402", cep: "66000000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" };
 const ENV = { EMITEJA_DPAPI_FALSO: "1" }; // senha lembrada sem Windows: só vale com o modo de teste (abrirPrograma liga)
 let srv, prog, api, BASE, ativa;
-const emitir = (desc) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA } });
+const emitir = (desc) => emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA } });
 const geradas = () => gov.notas.size;
 const procurador = (pfxBase64, extra = {}) => api("/api/procurador", { pfxBase64, senha: "esc", ...extra });
 
