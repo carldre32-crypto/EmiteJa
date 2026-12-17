@@ -92,3 +92,11 @@ export async function abrirSecao(pg, n) {
   const d = pg.locator(`#p-nfse details.secao[data-secao="${n}"]`);
   if (!(await d.evaluate((e) => e.open))) await d.locator("summary").click();
 }
+
+// Emite uma NFS-e confirmando, só para ela, a falta de IBS/CBS (ou de cIndOp) quando o servidor pedir: primeiro envio
+// sem confirmação; se vier "confirmar-sem-ibscbs", reenvia com a chave que o servidor deu para exatamente esses dados.
+export async function emitirConfirmandoIbsCbs(api, corpo) {
+  const r = await api("/api/nfse/emitir", corpo);
+  if (r.codigo !== "confirmar-sem-ibscbs") return r;
+  return api("/api/nfse/emitir", { ...corpo, confirmarSemIbsCbs: r.confirmacao });
+}

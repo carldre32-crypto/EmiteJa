@@ -11,8 +11,12 @@
 // - Base: LC 214/2025, art. 12 (valor da operação; § 2º, III descontos incondicionais; § 2º, V ISS e PIS/COFINS fora da
 //   base de 2026 a 2032).
 // - Alíquotas: vigência pela competência (ver ibscbs.js: art. 343 em 2026; arts. 344 e 347 em 2027/2028).
-// - Redução: percentuais pRedIBSUF / pRedIBSMun / pRedCBS do cClassTrib na tabela oficial (IT 2025.002), em lc214-dados.json.
+// - Redução e nome: percentuais pRedIBSUF / pRedIBSMun / pRedCBS e descrição do cClassTrib na Calculadora de Tributos
+//   da RFB (versão em lc214-dados.json, tabelasRfb). O artigo da LC 214 vem da IT 2025.002 v1.60; quando a classificação é
+//   nova ou mudou de texto, ele aparece como pendente de validação.
+// - NBS x cClassTrib x cIndOp: Anexo VIII v1.02 (nbs-correlacao.js); NBS fora dele, validador da Calculadora (alternativa).
 import DADOS from "./lc214-dados.json";
+import { classTribDoNbs, nbsNoAnexoB } from "./nbs-correlacao.js";
 import { aliquotasNaCompetencia } from "./ibscbs.js";
 
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
@@ -49,7 +53,7 @@ export function previaIbsCbs(entrada = {}) {
   const tab = cClassTrib.length === 6 ? DADOS.classTrib[cClassTrib] : null;
   const classificacao = {
     cst, cClassTrib, cIndOp, origem: cl.origem || null,
-    cstDescricao: DADOS.cst[cst] || "", descricao: tab?.nome || "", artigo: tab ? (tab.lc214 && tab.lc214 !== "LC 214/2025" ? `LC 214/2025, ${tab.lc214}` : "LC 214/2025") : "",
+    cstDescricao: DADOS.cst[cst] || "", descricao: tab?.nome || "", artigo: tab ? (tab.fundamentoPendente ? `LC 214/2025 (artigo pendente de validação: ${tab.fundamentoPendente})` : tab.lc214 && tab.lc214 !== "LC 214/2025" ? `LC 214/2025, ${tab.lc214}` : "LC 214/2025") : "",
     naTabela: !!tab, cstDaTabela: tab?.cst || "", admitidaPeloNbs: null,
     reducao: tab ? { ibsUf: tab.pRedIBSUF || 0, ibsMun: tab.pRedIBSMun || 0, cbs: tab.pRedCBS || 0 } : null,
   };
@@ -68,11 +72,18 @@ export function previaIbsCbs(entrada = {}) {
   // NBS: só conferência (a tabela lista os cClassTrib admitidos para o serviço). Nunca escolhe pelo NBS.
   const nbs = dig(entrada.nbs);
   if (nbs.length === 9 && cClassTrib.length === 6) {
-    const lista = DADOS.nbs[nbs];
-    if (!lista) incerto("nbs", `O NBS ${nbs} não aparece na tabela oficial de cClassTrib por NBS; não dá para conferir a combinação.`);
+    const corr = nbsNoAnexoB(nbs) ? classTribDoNbs(nbs) : null;
+    if (!nbsNoAnexoB(nbs)) avisos.push({ campo: "nbs", tipo: "divergente", texto: `O NBS ${nbs} não existe na lista NBS do Anexo B da NFS-e: o Emissor Nacional recusa (E0316).` });
+    else if (!corr) incerto("nbs", `O NBS ${nbs} não está no Anexo VIII nem na tabela da Calculadora; não dá para conferir a combinação.`);
     else {
-      classificacao.admitidaPeloNbs = lista.includes(cClassTrib);
-      if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: `A tabela oficial não lista o cClassTrib ${cClassTrib} para o NBS ${nbs} (lista: ${lista.join(", ")}). Confira com o contador; nada foi trocado.` });
+      classificacao.admitidaPeloNbs = corr.lista.includes(cClassTrib);
+      classificacao.fonteNbs = corr.fonte;
+      if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: corr.fonte === "anexo-viii"
+        ? `Pela correlação oficial (Anexo VIII v1.02), o NBS ${nbs} só admite cClassTrib ${corr.lista.join(", ")}; a nota está com ${cClassTrib}. Confira com o contador; nada foi trocado.`
+        : `O validador da Calculadora não admite o cClassTrib ${cClassTrib} para o NBS ${nbs}. Confira com o contador; nada foi trocado.` });
+      else if (corr.fonte === "calculadora") incerto("nbs", `O NBS ${nbs} não tem correlação no Anexo VIII v1.02; a combinação foi conferida só no validador da Calculadora, que não confirma a correlação.`);
+      if (cIndOp.length === 6 && corr.indop.length && !corr.indop.includes(cIndOp))
+        avisos.push({ campo: "cIndOp", tipo: "informativo", texto: `O Anexo VIII v1.02 relaciona ao NBS ${nbs} o cIndOp ${corr.indop.join(", ")} (operação onerosa no país); a nota vai com ${cIndOp}.` });
     }
   } else if (cClassTrib.length === 6) incerto("nbs", nbs ? `NBS ${nbs} inválido (precisa de 9 dígitos): não dá para conferir se o cClassTrib combina com o serviço.` : "Sem NBS na nota: não dá para conferir se o cClassTrib combina com o serviço.");
 

@@ -3,7 +3,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao, emitirConfirmandoIbsCbs } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const DOC = "44641193000135";
@@ -12,7 +12,7 @@ const TOMA = { doc: DOC, nome: "INSTITUTO PROGRAMADORES DO AMANHA", email: "cont
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, A, nav;
 const arqTomadores = (emp = ativa) => path.join(BASE, "dados", "empresas", emp, "tomadores.json");
 const tomador = (emp = ativa) => JSON.parse(fs.readFileSync(arqTomadores(emp), "utf8")).find((t) => t.doc === DOC);
-const emitirTeste = (toma = TOMA) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", toma }, confirmarSemIbsCbs: true });
+const emitirTeste = (toma = TOMA) => emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", toma } });
 
 before(async () => {
   if (!chromium) return;

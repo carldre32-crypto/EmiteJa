@@ -675,7 +675,7 @@ a{color:var(--accent)}
   async function api(path, body){
     const r = await fetch(path, { method: body===undefined ? "GET" : "POST", headers: { "Content-Type":"application/json", "X-EmiteJa-Token": TOKEN }, body: body===undefined ? undefined : JSON.stringify(body) });
     let j = {}; try { j = await r.json(); } catch {}
-    if(!r.ok) throw Object.assign(new Error(j.erro || (r.status===403 ? "Sessão expirada. Feche esta aba e abra o EmiteJá pelo atalho." : "Erro "+r.status)), { codigo: j.codigo });
+    if(!r.ok) throw Object.assign(new Error(j.erro || (r.status===403 ? "Sessão expirada. Feche esta aba e abra o EmiteJá pelo atalho." : "Erro "+r.status)), { codigo: j.codigo, confirmacao: j.confirmacao, pendencias: j.pendencias });
     return j;
   }
   const link = (p) => p + "?t=" + encodeURIComponent(TOKEN);
@@ -1500,9 +1500,9 @@ a{color:var(--accent)}
         go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo";
         if(e.codigo==="confirmar-sem-ibscbs"){ // IBS/CBS ainda não obrigatório: só segue com confirmação explícita desta nota
           const ok = el("input",{type:"checkbox"}), b2 = el("button",{type:"button",class:"btn"+(prod?" prod":""),disabled:true,"data-sem-ibscbs":""}, "Emitir sem IBS/CBS");
-          ok.onchange = () => b2.disabled = !ok.checked; b2.onclick = () => { $("s-result").replaceChildren(); enviar({ confirmarSemIbsCbs: true }); };
-          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, "Nota sem IBS/CBS"), el("span",{}, e.message),
-            el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, ok, "Entendo que a nota sai sem o grupo IBS/CBS e que isso fica registrado nela."), el("div",{class:"row"}, b2)));
+          ok.onchange = () => b2.disabled = !ok.checked; b2.onclick = () => { $("s-result").replaceChildren(); enviar({ confirmarSemIbsCbs: e.confirmacao }); };
+          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, (e.pendencias||[]).includes("sem-ibscbs") ? "Nota sem IBS/CBS" : (e.pendencias||[]).includes("cindop-divergente") ? "Indicador da operação (cIndOp) com tabelas oficiais divergentes" : "IBS/CBS sem indicador da operação"), el("span",{}, e.message),
+            el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, ok, "Entendo e confirmo para esta nota, com estes dados. Fica registrado nela."), el("div",{class:"row"}, b2)));
           return;
         }
         $("s-result").replaceChildren(el("div",{class:"result err"}, e.message));
@@ -2154,23 +2154,32 @@ a{color:var(--accent)}
     const prod = tpAmb===1;
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, sel.length ? `Revisar e emitir ${sel.length} nota(s)` : "Nenhuma nota marcada");
     go.disabled = !sel.length || loteRodando;
-    go.onclick = () => {
+    go.onclick = async () => {
       const chk = el("input",{type:"checkbox"});
       const ok = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? `Emitir ${sel.length} nota(s) reais` : `Emitir ${sel.length} nota(s) em teste`);
       if(prod){ ok.disabled = true; chk.onchange = () => ok.disabled = !chk.checked; }
       const nf = sel.filter(i => i.o.tipo==="nfse").length;
-      const semIb = el("input",{type:"checkbox","data-lote-sem-ibscbs":""});
-      ok.onclick = () => emitirLote(sel, prod, semIb.checked);
+      // IBS/CBS de cada NFS-e, uma por uma: o que não sai, e o que só sai com a confirmação daquela nota (com aqueles dados).
+      const nfses = sel.filter(i => i.o.tipo==="nfse");
+      let regras = [];
+      if(nfses.length){ try { regras = (await api("/api/nfse/regra-ibscbs", { empresa: estado.ativa, tpAmb, itens: nfses.map(dadosLote) })).itens; } catch(e){ box.replaceChildren(el("div",{class:"result err"}, e.message)); return; } }
+      const nome = (i) => `${i.o.numero || "Nota"} · ${(i.d.toma && i.d.toma.nome) || "sem tomador"}`;
+      const confirmar = [], barradas = [];
+      nfses.forEach((i, k) => { const r = regras[k] || {}; if(r.situacao==="confirmar") confirmar.push({ i, r, chk: el("input",{type:"checkbox","data-lote-sem-ibscbs":String(k)}) }); else if(r.situacao==="bloquear") barradas.push({ i, r }); });
+      ok.onclick = () => emitirLote(sel, prod, new Map(confirmar.filter(c => c.chk.checked).map(c => [c.i, c.r.confirmacao])));
       box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
         el("strong",{}, prod ? "Lote em PRODUÇÃO" : "Lote em teste (sem valor fiscal)"),
         el("dl",{}, ...[["Emitente", nomeEmpresa()],["Notas", `${nf} NFS-e e ${sel.length-nf} NF-e`],["Total", brl(total)],["Numeração", "a próxima de cada tipo, uma depois da outra"]].flatMap(([k,v]) => [el("dt",{},k), el("dd",{},v)])),
         prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi as notas. Elas têm valor fiscal.") : null,
-        nf ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, semIb, "Se a Configuração estiver sem IBS/CBS, emitir assim as NFS-e em que ele ainda não é obrigatório (fica registrado em cada nota). Desmarcado, essas notas param e as outras seguem.") : null,
+        barradas.length ? el("div",{"data-lote-barradas":""}, el("b",{}, `Não vão sair (IBS/CBS): ${barradas.length}`), ...barradas.map(({i, r}) => el("div",{class:"hint"}, `${nome(i)}: ${r.mensagens.join(" ")}`))) : null,
+        confirmar.length ? el("div",{"data-lote-confirmar":""}, el("b",{}, `Só saem se você marcar, nota por nota (${confirmar.length}):`),
+          ...confirmar.map(({i, r, chk}) => el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, chk, `${nome(i)}: ${r.mensagens.join(" ")}`)),
+          el("span",{class:"hint"}, "A marcação vale só para aquela nota, com os dados de agora. Se algo mudar, ela para e pede de novo. Desmarcada, a nota não sai e as outras seguem.")) : null,
         el("div",{class:"row"}, ok, el("button",{type:"button",class:"btn",onclick:rodapeLote},"Voltar e editar"))));
     };
     box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));
   }
-  async function emitirLote(sel, prod, semIbsCbs){
+  async function emitirLote(sel, prod, confirmacoes = new Map()){
     // Todas as NFS-e com exatamente a competência escolhida agora; se mudou depois de preparar, prepara de novo antes.
     const comp = $("l-comp").value;
     if(sel.some(i => i.o.tipo==="nfse" && (!comp || i.d.competencia !== comp))){ $("l-msg").textContent = "A competência mudou ou está vazia. Confira a competência acima e revise as notas de novo."; await refazer(); return; }
@@ -2181,13 +2190,13 @@ a{color:var(--accent)}
       i.ultimo = null; i.erroEnvio = null;
       i.st.replaceChildren(el("div",{class:"result wait"}, "Enviando…"));
       try {
-        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}), ...(semIbsCbs && i.o.tipo==="nfse" ? { confirmarSemIbsCbs: true } : {}) });
+        const r = await api(i.o.tipo==="nfse" ? "/api/nfse/emitir" : "/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: dadosLote(i), origem: i.o.chave, ...(i.novaCopia ? { confirmarNovaCopia: true } : {}), ...(confirmacoes.has(i) ? { confirmarSemIbsCbs: confirmacoes.get(i) } : {}) });
         mostrarEm(i.st, r); i.ultimo = r;
         if(r.status==="autorizada"){ i.res = r; i.sel = false; feitas++; } else erros++;
         if(r.status==="pendente"){ i.res = r; i.sel = false; parou = "Uma nota ficou com situação incerta. Consulte em Notas emitidas e depois emita as que faltam."; break; }
       } catch(e){
         erros++; i.erroEnvio = e.message; i.st.replaceChildren(el("div",{class:"result err"}, e.message));
-        if(/certificado|empresa selecionada|situação incerta|Confirme/i.test(e.message)){ parou = e.message; break; }
+        if(e.codigo!=="confirmar-sem-ibscbs" && !/^Nenhuma nota foi enviada/.test(e.message) && /certificado|empresa selecionada|situação incerta|Confirme/i.test(e.message)){ parou = e.message; break; }
       }
     }
     loteRodando = false; carregar();

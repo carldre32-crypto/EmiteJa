@@ -1,11 +1,13 @@
 // Base legal da reforma tributária (LC 214/2025) dentro do EmiteJá, sem internet.
 // - fundamento(cClassTrib): redução e motivo, com o artigo da lei e a página do PDF.
-// - possiveisPorNbs(nbs): tratamentos (cClassTrib) que a tabela oficial admite para o serviço na NFS-e.
+// - possiveisPorNbs(nbs): tratamentos (cClassTrib) que o Anexo VIII v1.02 relaciona ao serviço (NBS fora dele: os que o
+//   validador da Calculadora admite, marcados com fonteNbs "calculadora").
 // - pdfGrifado(pedido): o PDF oficial da lei com o trecho que fundamenta grifado e sublinhado, abrindo na página.
 // Os dados vêm de src/lc214-dados.json (gerado por scripts/gerar-lc214.mjs).
 import { PDFDocument, PDFName, PDFNumber, PDFNull, rgb, StandardFonts } from "pdf-lib";
 import DADOS from "./lc214-dados.json";
 import PDF_LC214 from "../assets/lc214/lc214.pdf";
+import { classTribDoNbs } from "./nbs-correlacao.js";
 
 export const FONTE = DADOS.fonte;
 const pct = (v) => `${String(v).replace(".", ",")}%`;
@@ -37,7 +39,8 @@ export function fundamento(cClassTrib, opts = {}) {
   const item = itemDoAnexo(codigo, opts.nbs);
   const it = item && DADOS.anexos[item.split("/")[0]]?.itens[item.split("/")[1]];
   const reducao = TRIB(c);
-  const base = c.lc214 && c.lc214 !== "LC 214/2025" ? `LC 214/2025, ${c.lc214}` : "LC 214/2025";
+  const base = c.fundamentoPendente ? `LC 214/2025 (artigo pendente de validação: ${c.fundamentoPendente})`
+    : c.lc214 && c.lc214 !== "LC 214/2025" ? `LC 214/2025, ${c.lc214}` : "LC 214/2025";
   const q = new URLSearchParams({ c: codigo });
   if (item) q.set("nbs", String(opts.nbs).replace(/\D/g, ""));
   if (opts.token) q.set("t", opts.token);
@@ -45,7 +48,7 @@ export function fundamento(cClassTrib, opts = {}) {
     cClassTrib: codigo, cst: c.cst, cstDescricao: DADOS.cst[c.cst] || "", descricao: c.nome, nome: c.nome,
     pRedCBS: c.pRedCBS, pRedIBS: c.pRedIBSUF, pRedIBSUF: c.pRedIBSUF, pRedIBSMun: c.pRedIBSMun,
     temReducao: !!(c.pRedCBS || c.pRedIBSUF || c.pRedIBSMun),
-    reducao, artigo: c.lc214 || "", lc214: base, trecho: c.trecho || "",
+    reducao, artigo: c.lc214 || "", lc214: base, fundamentoPendente: c.fundamentoPendente || "", trecho: c.trecho || "",
     anexo: c.anexo, itemAnexo: item, textoItemAnexo: it?.texto || "",
     motivo: `${reducao ? reducao[0].toUpperCase() + reducao.slice(1) : DADOS.cst[c.cst] || "Tratamento"} porque se trata de: ${c.nome}${item ? ` (Anexo ${item.replace("/", ", item ")})` : ""}. Base legal: ${base}.`,
     pagina: c.p || null, nfse: c.nfse, nfe: c.nfe,
@@ -56,16 +59,16 @@ export function fundamento(cClassTrib, opts = {}) {
 /** cClassTrib que a tabela oficial admite na NFS-e para o NBS, com o fundamento de cada um (os com redução primeiro). */
 export function possiveisPorNbs(nbs, opts = {}) {
   const n = String(nbs || "").replace(/\D/g, "");
-  const lista = DADOS.nbs[n];
-  if (!lista) return null;
-  return lista.map((c) => fundamento(c, { ...opts, nbs: n })).filter(Boolean).sort((a, b) => b.pRedCBS - a.pRedCBS);
+  const corr = classTribDoNbs(n);
+  if (!corr) return null;
+  return corr.lista.map((c) => fundamento(c, { ...opts, nbs: n })).filter(Boolean).map((f) => ({ ...f, fonteNbs: corr.fonte })).sort((a, b) => b.pRedCBS - a.pRedCBS);
 }
 
 /** Lista para a área de análise: todos os cClassTrib (filtro por texto, código, artigo ou NBS). */
 export function pesquisar(termo = "", opts = {}) {
   const t = String(termo).trim().toLowerCase();
   const nbsDig = t.replace(/\D/g, "");
-  if (nbsDig.length === 9 && DADOS.nbs[nbsDig]) return possiveisPorNbs(nbsDig, opts);
+  if (nbsDig.length === 9 && classTribDoNbs(nbsDig)) return possiveisPorNbs(nbsDig, opts);
   return Object.keys(DADOS.classTrib).map((c) => fundamento(c, opts))
     .filter((f) => (!opts.soNfse || f.nfse) && (!t || [f.cClassTrib, f.descricao, f.artigo, f.cstDescricao, f.reducao, f.trecho].join(" ").toLowerCase().includes(t)))
     .sort((a, b) => (b.temReducao - a.temReducao) || a.cClassTrib.localeCompare(b.cClassTrib));
