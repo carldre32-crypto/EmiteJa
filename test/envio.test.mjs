@@ -334,3 +334,9 @@ test("XSD: leiaute trocado não passa no esquema da outra data", { skip: !temXml
   const { xml } = montarDps(EMP, DADOS, { tpAmb: 1, serie: 1, nDPS: 10, versao: "1.01", leiaute: "20261020" });
   assert.notEqual(valida(xml, "1.01-20261124", "1.01"), true);
 });
+
+test("dhEmi sai 5 minutos antes do relógio do PC (E0008), sem voltar para o dia anterior", () => {
+  const dh = (iso) => montarDps(EMP, DADOS, { tpAmb: 2, serie: 1, nDPS: 1, agora: new Date(iso) }).xml.match(/<dhEmi>([^<]*)/)[1];
+  assert.equal(dh("2026-12-17T19:16:00Z"), "2026-12-17T16:11:00-03:00");
+  assert.equal(dh("2026-12-17T03:02:00Z"), "2026-12-17T00:00:00-03:00"); // 00:02 em Belém
+});

@@ -39,6 +39,8 @@ export const versaoPadrao = () => "1.02";
 export const MOTIVOS_SUBST = { "01": "Desenquadramento de NFS-e do Simples Nacional", "02": "Enquadramento de NFS-e no Simples Nacional",
   "03": "Inclusão retroativa de imunidade/isenção", "04": "Exclusão retroativa de imunidade/isenção",
   "05": "Rejeição da NFS-e pelo tomador ou intermediário responsável pelo recolhimento", "99": "Outros" };
+export const MARGEM_DHEMI_MS = 5 * 60e3;
+
 export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb) }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
@@ -59,7 +61,10 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
   if (Number(d.retencao) === 2 && Number(d.aliquota ?? emp.aliqIss) < 1.8) throw erro("Com ISS retido, a alíquota mínima é 1,8% (regra E0621 do Emissor Nacional).");
 
-  const t = agoraBelem(agora);
+  // E0008: o Sistema Nacional recusa dhEmi depois do seu dhProc; um relógio do PC poucos minutos adiantado bastaria.
+  // Vai 5 minutos antes, sem voltar para o dia anterior (a competência não pode ser posterior ao dhEmi).
+  const t0 = agoraBelem(agora), t5 = agoraBelem(new Date(agora.getTime() - MARGEM_DHEMI_MS));
+  const t = t5.data === t0.data ? t5 : { ...t0, iso: `${t0.data}T00:00:00-03:00` };
   const cLocEmi = dig(emp.cMun || "1501402");
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
