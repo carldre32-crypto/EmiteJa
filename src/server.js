@@ -473,6 +473,7 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
       b = { ...b, semIbsCbs: { pendencias: ib.pendencias, confirmadoPor: `${quem().usuario} em ${quem().computador}`, em: new Date().toISOString(), obrigatorioDesde: ib.obrigatorioDesde, regra: ib.regra } };
     }
     if (ib.divergeDaConfiguracao) b = { ...b, classificacaoDaNota: "A classificação IBS/CBS veio da própria nota e é diferente da Configuração atual." };
+    if (ib.avisos.length) b = { ...b, avisosIbsCbs: ib.avisos };
   }
   let opc = { leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() };
   if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
@@ -506,7 +507,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
-      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
+      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   aoReservar?.(); // número reservado e nota "enviando agora": a trava da emissão já pode ser solta
   const { serie, numero } = reg;
@@ -781,6 +782,7 @@ function copiarNfse(b) {
       // A classificação IBS/CBS da empresa vale para esta nova operação? Só confere e avisa; nada é trocado (quem barra é a emissão).
       const ib = decidirIbsCbs(emp, c.dados);
       if (ib.situacao !== "ok") c.avisos.push(...ib.mensagens);
+      c.avisos.push(...ib.avisos);
       return { ...c, ibsCbs: { situacao: ib.situacao, obrigatorioDesde: ib.obrigatorioDesde }, jaCopiada: it.chave ? ja[String(it.chave)] || [] : [] };
     } catch (e) { return { erro: e.usuario ? e.message : "Não consegui copiar esta nota (" + e.message + ")." }; }
   });
@@ -1297,7 +1299,7 @@ const server = http.createServer(async (req, res) => {
           const emp = store.config().empresa, tpAmb = tpAmbDe(b.tpAmb);
           return json(res, 200, { itens: (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((d) => {
             const ib = decidirIbsCbs(emp, d || {});
-            return { situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
+            return { situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
           }) });
         }
         case "/api/tomadores/sugestao": {

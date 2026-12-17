@@ -1501,7 +1501,7 @@ a{color:var(--accent)}
         if(e.codigo==="confirmar-sem-ibscbs"){ // IBS/CBS ainda não obrigatório: só segue com confirmação explícita desta nota
           const ok = el("input",{type:"checkbox"}), b2 = el("button",{type:"button",class:"btn"+(prod?" prod":""),disabled:true,"data-sem-ibscbs":""}, "Emitir sem IBS/CBS");
           ok.onchange = () => b2.disabled = !ok.checked; b2.onclick = () => { $("s-result").replaceChildren(); enviar({ confirmarSemIbsCbs: e.confirmacao }); };
-          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, (e.pendencias||[]).includes("sem-ibscbs") ? "Nota sem IBS/CBS" : "IBS/CBS sem indicador da operação"), el("span",{}, e.message),
+          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, (e.pendencias||[]).includes("sem-ibscbs") ? "Nota sem IBS/CBS" : (e.pendencias||[]).includes("cindop-divergente") ? "Indicador da operação (cIndOp) com tabelas oficiais divergentes" : "IBS/CBS sem indicador da operação"), el("span",{}, e.message),
             el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, ok, "Entendo e confirmo para esta nota, com estes dados. Fica registrado nela."), el("div",{class:"row"}, b2)));
           return;
         }

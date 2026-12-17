@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 let R;
 before(async () => {
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-regra-")), "regra.cjs");
-  await build({ stdin: { contents: 'export * from "./src/ibscbs-regra.js"; export { montarDps } from "./src/nfse.js";', resolveDir: RAIZ, loader: "js" },
+  await build({ stdin: { contents: 'export * from "./src/ibscbs-regra.js"; export { montarDps } from "./src/nfse.js"; export * from "./src/nbs-correlacao.js";', resolveDir: RAIZ, loader: "js" },
     bundle: true, platform: "node", format: "cjs", outfile: out, loader: { ".pem": "text" }, logLevel: "error" });
   R = require(out);
 });
@@ -74,10 +74,9 @@ test("Grupo completo e coerente passa em qualquer data (inclusive antes da obrig
   assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2026-12-01")), "ok");
   assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2027-01-01")), "ok");
   assert.equal(sit({ ...NORMAL, ...GRUPO }, nota("2026-10-01")), "ok");
-  // sem cIndOp não é dado por válido sozinho: pede confirmação daquela nota (o XSD 1.02 aceita o grupo sem ele)
+  // sem cIndOp com cClassTrib tributado (200052): bloqueia, o governo recusaria (Anexo I 1.02, E0860)
   const s1 = R.decidirIbsCbs({ ...SIMPLES, ...GRUPO, cIndOp: "" }, nota("2027-01-01"));
-  assert.equal(s1.situacao, "confirmar"); assert.deepEqual(s1.pendencias, ["sem-cindop"]);
-  assert.match(s1.mensagens[0], /sem o indicador da operação \(cIndOp\)/);
+  assert.equal(s1.situacao, "bloquear"); assert.match(s1.mensagens[0], /cIndOp\) é obrigatório \(regra E0860/);
 });
 
 test("Grupo preenchido voluntariamente é conferido por inteiro: CST x cClassTrib, uso em NFS-e, NBS, cIndOp, competência", () => {
@@ -87,8 +86,8 @@ test("Grupo preenchido voluntariamente é conferido por inteiro: CST x cClassTri
     [{ ...SIMPLES, ...GRUPO, cClassTrib: "999999" }, nota("2026-12-01"), /cClassTrib 999999 não existe/],
     [{ ...SIMPLES, ...GRUPO, cstIbsCbs: "999" }, nota("2026-12-01"), /CST 999 não existe/],
     [{ ...SIMPLES, ...GRUPO, cNBS: "" }, nota("2026-12-01"), /NBS .*obrigatório.*E0322/],
-    [{ ...SIMPLES, ...GRUPO, cClassTrib: "000001", cstIbsCbs: "000" }, nota("2026-12-01"), /NBS 113022100 só admite cClassTrib 200052; a nota está com 000001/],
-    [{ ...SIMPLES, ...GRUPO, cNBS: "999999999" }, nota("2026-12-01"), /NBS 999999999 não está na tabela oficial/],
+    [{ ...SIMPLES, ...GRUPO, cClassTrib: "200028" }, nota("2026-12-01"), /Anexo VIII v1\.02\), o NBS 113022100 só admite cClassTrib 200052; a nota está com 200028/],
+    [{ ...SIMPLES, ...GRUPO, cNBS: "999999999" }, nota("2026-12-01"), /NBS 999999999 não está no Anexo VIII nem na tabela da Calculadora/],
     [{ ...SIMPLES, ...GRUPO, cIndOp: "10030" }, nota("2026-12-01"), /cIndOp\) precisa ter 6 dígitos/],
     [{ ...SIMPLES, ...GRUPO }, nota("2025-12-01"), /a partir de 01\/2026.*E0850/],
   ];
@@ -112,7 +111,9 @@ test("Preenchido pela metade (na Configuração ou na nota) nunca segue, nem em 
 
 test("Classificação da própria nota (substituição) vale mais que a da Configuração, e é conferida igual", () => {
   assert.equal(sit(SIMPLES, nota("2027-01-10", { ibsCbs: { cst: "200", cClassTrib: "200052", cIndOp: "100301" } })), "ok");
-  assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2027-01-10", { ibsCbs: { cst: "000", cClassTrib: "000001" } })), "bloquear");
+  assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2027-01-10", { ibsCbs: { cst: "200", cClassTrib: "200028", cIndOp: "100301" } })), "bloquear");
+  // 000001 não está na correlação oficial (Anexo VIII v1.02) do NBS da contabilidade: bloqueia, mesmo vindo da nota
+  assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2027-01-10", { ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "100301" } })), "bloquear");
 });
 
 test("Nada é alterado: Configuração e dados da nota saem iguais", () => {
@@ -136,8 +137,8 @@ test("Avisos de Configuração: só o que se aplica; IBS/CBS vira bloqueio quand
   const completa = { ...SIMPLES, ...GRUPO, fone: "9132428603", email: "x@y.com", cTribMun: "001" };
   assert.deepEqual(R.avisosConfiguracao(completa, "2027-01-02"), []);
   assert.ok(!a.some((x) => /cfop|csosn|reten/i.test(x.campo + x.texto)));
-  // sem cIndOp: aviso (cada nota pede confirmação)
-  assert.deepEqual(R.avisosConfiguracao({ ...completa, cIndOp: "" }, "2027-01-02").map((x) => `${x.nivel}:${x.campo}`), ["aviso:cIndOp"]);
+  // sem cIndOp com cClassTrib tributado: bloqueio (E0860)
+  assert.deepEqual(R.avisosConfiguracao({ ...completa, cIndOp: "" }, "2027-01-02").map((x) => `${x.nivel}:${x.campo}`), ["bloqueio:ibsCbs"]);
   // grupo com erro: bloqueio
   assert.equal(R.avisosConfiguracao({ ...completa, cstIbsCbs: "000" }, "2026-12-16")[0].nivel, "bloqueio");
 });
@@ -149,7 +150,7 @@ test("Subitem da LC 116 a partir do código nacional", () => {
 });
 
 test("Código de serviço ausente, inválido ou desconhecido: obrigatoriedade indeterminada, nada decidido sozinho", () => {
-  for (const c of ["", "17190", "1719011", "17A901", "001901", "170001", "171900", "451901", "000000", " "]) {
+  for (const c of ["", "17190", "1719011", "17A901", "001901", "170001", "171900", "451901", "000000", " ", "171999", "171902", "990201"]) {
     const d = R.decidirIbsCbs({ ...SIMPLES, cTribNac: "" }, nota("2026-12-02", { cTribNac: c }));
     assert.equal(d.situacao, "bloquear", JSON.stringify(c));
     assert.equal(d.obrigatorioDesde, null, JSON.stringify(c));
@@ -157,13 +158,15 @@ test("Código de serviço ausente, inválido ou desconhecido: obrigatoriedade in
     assert.equal(R.inicioObrigatoriedade({ categoria: "simples", cTribNac: c }).desde, null);
   }
   assert.match(R.decidirIbsCbs({ ...SIMPLES, cTribNac: "" }, nota("2026-12-02")).mensagens[0], /sem código de tributação nacional/);
+  // subitem que não existe dentro de um item válido: agora recusado pelo Anexo B, antes de ir ao governo
+  assert.match(R.decidirIbsCbs({ ...SIMPLES, cTribNac: "" }, nota("2026-12-02", { cTribNac: "171999" })).mensagens[0], /não existe na lista nacional de serviços \(Anexo B v1\.01/);
   // item 99 (sem ISSQN e ICMS) é válido: alíneas e a h
   assert.equal(R.inicioObrigatoriedade({ categoria: "normal", cTribNac: "990101" }).desde, "2027-01-01");
   // com grupo completo e conferido a nota sai: a obrigatoriedade não muda nada quando o grupo já vai
   assert.equal(sit({ ...SIMPLES, ...GRUPO, cTribNac: "" }, nota("2026-12-02", { cTribNac: "451901" })), "ok");
 });
 
-test("cIndOp: 6 dígitos (XSD 1.02, TSRTCCodIndOp [0-9]{6}); ausente pede confirmação; formato errado bloqueia", () => {
+test("cIndOp: 6 dígitos (XSD 1.02); obrigatório se o cClassTrib é tributado (E0860), proibido se não (E0859); formato errado bloqueia", () => {
   for (const c of ["10030", "1003011"]) {
     const d = R.decidirIbsCbs({ ...SIMPLES, ...GRUPO, cIndOp: c }, nota("2026-12-02"));
     assert.equal(d.situacao, "bloquear", c); assert.match(d.mensagens.join(" "), /cIndOp\) precisa ter 6 dígitos/);
@@ -174,8 +177,13 @@ test("cIndOp: 6 dígitos (XSD 1.02, TSRTCCodIndOp [0-9]{6}); ausente pede confir
     assert.equal(d.situacao, "bloquear", v); assert.match(d.mensagens[0], /caracteres que não são números/, v);
   }
   assert.equal(R.decidirIbsCbs({ ...SIMPLES, ...GRUPO }, nota("2026-12-02")).situacao, "ok");
-  assert.deepEqual(R.decidirIbsCbs({ ...SIMPLES, ...GRUPO, cIndOp: undefined }, nota("2026-12-02")).pendencias, ["sem-cindop"]);
-  assert.match(R.TABELAS.leiaute, /cIndOp opcionais no esquema/);
+  assert.equal(R.decidirIbsCbs({ ...SIMPLES, ...GRUPO, cIndOp: undefined }, nota("2026-12-02")).situacao, "bloquear");
+  // cClassTrib sem tributação (820007, que o Anexo VIII relaciona ao NBS 109058000): cIndOp não pode ir; sem ele, passa
+  const naoTrib = { ...SIMPLES, cstIbsCbs: "820", cClassTrib: "820007", cNBS: "109058000" };
+  const comInd = R.decidirIbsCbs({ ...naoTrib, cIndOp: "100301" }, nota("2026-12-02"));
+  assert.equal(comInd.situacao, "bloquear"); assert.match(comInd.mensagens.join(" "), /não pode ir na nota \(regra E0859/);
+  assert.equal(R.decidirIbsCbs(naoTrib, nota("2026-12-02")).situacao, "ok");
+  assert.match(R.TABELAS.leiaute, /cIndOp opcionais no esquema.*E0860.*E0859/);
 });
 
 test("Classificação da nota x Configuração: a da nota nunca é trocada em silêncio", () => {
@@ -230,8 +238,107 @@ test("Confirmação vale só para aquela nota, com aqueles dados", () => {
   assert.equal(new Set([k, ...mudou]).size, mudou.length + 1);
 });
 
-test("Tabelas oficiais: versão e origem documentadas", () => {
-  assert.match(R.TABELAS.cstECClassTrib, /IT 2025\.002 v1\.60/);
-  assert.match(R.TABELAS.nbs, /Calculadora .* V0059/);
+test("Tabelas oficiais: versão e origem documentadas, sem dizer que a V0074 é a IT v1.71", () => {
+  assert.match(R.TABELAS.cstECClassTrib, /IT 2025\.002 v1\.60.*v1\.71.*não foi conferido/);
+  assert.match(R.TABELAS.calculadora, /Calculadora de Tributos da RFB V0074 \(26\/11\/2026\)/);
+  assert.match(R.TABELAS.nbs, /Anexo VIII v1\.02 .*26\/10\/2026 \(sha256 12cc80bc…\).*alternativa/);
+  assert.match(R.TABELAS.cIndOp, /Anexo I v1\.02 .*10\/12\/2026 \(sha256 8cfdca67…\).*Anexo VII v1\.03.*Anexo C v1\.01/);
   assert.match(R.TABELAS.geradoEm, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(R.TABELAS.anexoB, /Anexo B v1\.01 .* 22\/01\/2026 \(sha256 e74b0be8…\)/);
+});
+
+// ---------- Correções da auditoria de 17/12/2026 ----------
+const ANEXO_VIII = JSON.parse(fs.readFileSync(path.join(RAIZ, "src/anexo-viii.json"), "utf8"));
+const CINDOP = JSON.parse(fs.readFileSync(path.join(RAIZ, "src/cindop.json"), "utf8"));
+const LC214 = JSON.parse(fs.readFileSync(path.join(RAIZ, "src/lc214-dados.json"), "utf8"));
+const comNbs = (cNBS, cst, cClassTrib, cIndOp = "100301") => ({ ...SIMPLES, cNBS, cstIbsCbs: cst, cClassTrib, cIndOp });
+
+test("NBS x cClassTrib pelo Anexo VIII v1.02: só o que o anexo relaciona ao NBS, sem classificações gerais", () => {
+  assert.equal(ANEXO_VIII.fonte.sha256, "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0");
+  assert.equal(Object.keys(ANEXO_VIII.nbs).length, 731);
+  // contabilidade: 113022100 só admite 200052
+  assert.deepEqual(ANEXO_VIII.nbs["113022100"], { cClassTrib: ["200052"], indop: ["100301"] });
+  const errado = R.decidirIbsCbs(comNbs("113022100", "000", "000001"), nota("2026-12-02"));
+  assert.equal(errado.situacao, "bloquear"); assert.match(errado.mensagens.join(" "), /NBS 113022100 só admite cClassTrib 200052; a nota está com 000001/);
+  assert.equal(sit(comNbs("113022100", "200", "200052"), nota("2026-12-02")), "ok");
+  // 109058000: só 200052 e 820007 (versão 1.02); 000001, que a Calculadora aceitaria, não
+  assert.deepEqual(ANEXO_VIII.nbs["109058000"].cClassTrib, ["200052", "820007"]);
+  assert.equal(sit(comNbs("109058000", "200", "200052"), nota("2026-12-02")), "ok");
+  assert.equal(sit(comNbs("109058000", "820", "820007", ""), nota("2026-12-02")), "ok");
+  assert.equal(sit(comNbs("109058000", "000", "000001"), nota("2026-12-02")), "bloquear");
+  assert.equal(sit(comNbs("109058000", "200", "200028"), nota("2026-12-02")), "bloquear");
+  // a tabela antiga e a união com "gerais" não existem mais
+  assert.equal(LC214.nbs, undefined); assert.equal(LC214.nbsGerais, undefined);
+  assert.deepEqual(R.classTribDoNbs("113022100"), { fonte: "anexo-viii", lista: ["200052"], indop: ["100301"] });
+});
+
+test("NBS fora do Anexo VIII: validador da Calculadora como alternativa, com aviso explícito", () => {
+  const n = "102020000";
+  assert.equal(ANEXO_VIII.nbs[n], undefined);
+  assert.equal(R.classTribDoNbs(n).fonte, "calculadora");
+  assert.ok(R.classTribDoNbs(n).lista.includes("000001"));
+  const d = R.decidirIbsCbs(comNbs(n, "000", "000001"), nota("2026-12-02"));
+  assert.equal(d.situacao, "ok");
+  assert.match(d.avisos.join(" "), /NBS 102020000 não tem correlação no Anexo VIII v1\.02; .*só no validador da Calculadora/);
+  const fora = R.decidirIbsCbs(comNbs(n, "200", "200028"), nota("2026-12-02"));
+  assert.equal(fora.situacao, "bloquear"); assert.match(fora.mensagens.join(" "), /não está no Anexo VIII, e o validador da Calculadora .* não admite o cClassTrib 200028/);
+});
+
+test("gTribRegular: 550016 e 550022 bloqueiam (E0965/E1584), sem confirmação que libere; os demais seguem", () => {
+  for (const c of ["550016", "550022"]) {
+    assert.equal(LC214.classTrib[c].exigeGrupoTributacaoRegular, true, c);
+    const d = R.decidirIbsCbs(comNbs("113022100", "550", c), nota("2026-12-02"));
+    assert.equal(d.situacao, "bloquear", c);
+    assert.match(d.mensagens.join(" "), new RegExp(`cClassTrib ${c} exige o grupo de tributação regular \\(gTribRegular, regras E0965/E1584`), c);
+    assert.ok(!d.pendencias.length, c);     // nada a confirmar: bloqueio
+  }
+  assert.deepEqual(Object.keys(LC214.classTrib).filter((k) => LC214.classTrib[k].exigeGrupoTributacaoRegular === true), ["550016", "550022"]);
+  assert.equal(sit(comNbs("113022100", "200", "200052"), nota("2026-12-02")), "ok");
+});
+
+test("cIndOp pelo Anexo I v1.02: inexistente ou 'não vale' bloqueia (E0901); divergência entre anexos não bloqueia sem fundamento", () => {
+  assert.equal(CINDOP.fonte.principal.sha256, "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a");
+  assert.match(CINDOP.fonte.principal.periodoAtual, /01\/01\/2026 até DD\/MM\/AAAA/);       // data de corte não publicada
+  assert.match(CINDOP.fonte.principal.periodoFuturo, /partir de DD\/MM\/AAAA/);
+  const ind = (c) => R.decidirIbsCbs(comNbs("113022100", "200", "200052", c), nota("2026-12-02"));
+  // inexistente nas duas tabelas
+  let d = ind("999999");
+  assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /cIndOp\) 999999 não existe .*E0901/);
+  // "não vale" hoje no Anexo I (o Anexo VII o lista: divergência registrada na mensagem)
+  d = ind("020202");
+  assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não vale no período atual pelo Anexo I v1\.02.*Anexo VII v1\.03 o lista como válido/);
+  // só no Anexo VII: confirmação da nota, não bloqueio
+  d = ind("020102");
+  assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente"]);
+  // vale no Anexo I, não está no Anexo VII, e deixa de valer numa data ainda não publicada: passa com avisos
+  d = ind("030103");
+  assert.equal(d.situacao, "ok");
+  assert.match(d.avisos.join(" "), /não aparece como de NFS-e no Anexo VII/); assert.match(d.avisos.join(" "), /deixa de valer .*DD\/MM\/AAAA/);
+  // diferente do INDOP que o Anexo VIII relaciona ao NBS: aviso
+  assert.match(d.avisos.join(" "), /Anexo VIII v1\.02 relaciona ao NBS 113022100 o cIndOp 100301/);
+  // o certo para a contabilidade: nenhum aviso
+  d = ind("100301");
+  assert.equal(d.situacao, "ok"); assert.deepEqual(d.avisos, []);
+  // E0859/E0860 continuam
+  assert.match(ind("").mensagens.join(" "), /E0860/);
+});
+
+test("NBS fora do Anexo B (E0316): 104022900, 104032900 e 109044000 bloqueiam, com ou sem grupo IBS/CBS", () => {
+  for (const n of ["104022900", "104032900", "109044000"]) {
+    assert.equal(R.nbsNoAnexoB(n), false, n);
+    for (const emp of [comNbs(n, "000", "000001"), { ...SIMPLES, cNBS: n }]) {
+      const d = R.decidirIbsCbs(emp, nota("2026-12-02"));
+      assert.equal(d.situacao, "bloquear", n); assert.match(d.mensagens.join(" "), new RegExp(`NBS ${n} não existe na lista NBS do Anexo B v1\\.01.*E0316`), n);
+    }
+  }
+  assert.equal(R.nbsNoAnexoB("113022100"), true);
+});
+
+test("Nomes da V0074 e fundamento pendente: nada de artigo inventado", () => {
+  const ct = LC214.classTrib;
+  assert.equal(ct["410036"].nome, "Descontos financeiros em nota fatura");
+  for (const k of Object.keys(ct)) assert.equal(ct[k].nome, ct[k].descricao, k);
+  const pend = Object.keys(ct).filter((k) => ct[k].fundamentoPendente).sort();
+  assert.deepEqual(pend, ["000006", "200053", "200055", "200056", "400003", "400004", "410003", "410026", "410036", "550006", "550007", "550026", "550027", "550028", "550029", "820009"]);
+  for (const k of ["000006", "200055", "200056"]) assert.equal(ct[k].lc214, "LC 214/2025", k);
 });

@@ -56,7 +56,7 @@ test("Critério de \"Completa\": só com classificação e NBS conferidos e sem 
     "sem NBS": base({ nbs: "" }),
     "NBS fora da tabela": base({ nbs: "999999999" }),
     "NBS com dígitos a menos": base({ nbs: "11302210" }),
-    "cClassTrib não listado para o NBS": base({ classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }),
+    "cClassTrib não listado para o NBS": base({ classificacao: { ...CL, cClassTrib: "200028" } }),
     "sem cIndOp": base({ classificacao: { ...CL, cIndOp: "" } }),
     "CBS provisória (2027)": base({ competencia: "2027-01", regime: 3 }),
     "empresa fora do Simples (base sem ISS)": base({ regime: "normal", simples: false }),
@@ -102,11 +102,11 @@ test("Incompleto: sem classificação, sem cIndOp, sem competência ou sem valor
 test("Divergente: CST que não combina com o cClassTrib e cClassTrib fora da lista do NBS", () => {
   let p = previaIbsCbs(base({ classificacao: { ...CL, cst: "000" } }));
   assert.ok(tipos(p).includes("divergente:cst")); assert.equal(p.valores, null);  // não calcula com combinação errada
-  p = previaIbsCbs(base({ classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }));
+  p = previaIbsCbs(base({ classificacao: { ...CL, cClassTrib: "200028" } }));   // educação: não vale para o NBS da contabilidade
   assert.ok(tipos(p).includes("divergente:nbs"));
   assert.equal(p.classificacao.admitidaPeloNbs, false);
-  assert.equal(p.classificacao.cClassTrib, "000001");             // nada trocado pela tabela
-  assert.deepEqual([p.valores.ibsUf, p.valores.cbs], [1.62, 14.59]); // conta sem redução, marcada como incompleta
+  assert.equal(p.classificacao.cClassTrib, "200028");             // nada trocado pela tabela
+  assert.ok(p.valores);                                            // conta feita com o que a nota diz, marcada como incompleta
   assert.equal(p.situacao, "incompleta");
 });
 
@@ -148,4 +148,24 @@ test("A prévia não entra na DPS: a DPS leva só CST, cClassTrib e cIndOp, igua
   assert.match(grupo, new RegExp(`<CST>${p.classificacao.cst}</CST><cClassTrib>${p.classificacao.cClassTrib}</cClassTrib>`));
   assert.doesNotMatch(grupo, /vBC|pIBS|pCBS|vIBS|vCBS|pRed/);       // nenhum valor da prévia
   assert.equal(d.ibsCbs, undefined);                                // e os dados da nota continuam sem ibsCbs
+});
+
+test("Prévia: NBS conferido pelo Anexo VIII v1.02 (sem classificações gerais), INDOP do anexo e fundamento pendente", () => {
+  // contabilidade com 000001: fora da correlação oficial
+  let p = previaIbsCbs(base({ classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }));
+  assert.equal(p.classificacao.admitidaPeloNbs, false); assert.equal(p.classificacao.fonteNbs, "anexo-viii");
+  assert.ok(p.avisos.some((a) => a.campo === "nbs" && /Anexo VIII v1\.02\), o NBS 113022100 só admite cClassTrib 200052/.test(a.texto)));
+  // cIndOp diferente do INDOP do Anexo VIII: aviso informativo
+  p = previaIbsCbs(base({ classificacao: { ...CL, cIndOp: "030101" } }));
+  assert.ok(p.avisos.some((a) => a.campo === "cIndOp" && /relaciona ao NBS 113022100 o cIndOp 100301/.test(a.texto)));
+  // NBS fora do Anexo VIII: incerto, conferido só na Calculadora
+  p = previaIbsCbs(base({ nbs: "102020000", classificacao: { ...CL, cst: "000", cClassTrib: "000001" } }));
+  assert.equal(p.classificacao.fonteNbs, "calculadora"); assert.ok(tipos(p).includes("incerto:nbs"));
+  // NBS fora do Anexo B
+  p = previaIbsCbs(base({ nbs: "109044000" }));
+  assert.ok(p.avisos.some((a) => a.campo === "nbs" && /E0316/.test(a.texto)));
+  // nome da V0074 e artigo pendente, sem inventar
+  p = previaIbsCbs(base({ classificacao: { cst: "200", cClassTrib: "200056", cIndOp: "100301" } }));
+  assert.match(p.classificacao.descricao, /redução de alíquota de 30% realizado por autônomo/);
+  assert.match(p.classificacao.artigo, /pendente de validação/);
 });

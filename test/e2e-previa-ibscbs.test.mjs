@@ -37,8 +37,8 @@ test("Servidor: prévia da classificação da empresa, sem gravar nada", pular, 
   assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.cbs, p.valores.total], [1.13, 0, 10.21, 11.34]);
   assert.match(p.classificacao.url, /^\/api\/lc214\/pdf\?c=200052/);
   // classificação da nota copiada prevalece, como na DPS; a da empresa não muda
-  const q = await api("/api/nfse/previa-ibscbs", { empresa: ativa, tpAmb: 1, dados: { ...DADOS, ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "100301" } } });
-  assert.equal(q.classificacao.origem, "nota"); assert.equal(q.classificacao.cClassTrib, "000001");
+  const q = await api("/api/nfse/previa-ibscbs", { empresa: ativa, tpAmb: 1, dados: { ...DADOS, ibsCbs: { cst: "200", cClassTrib: "200028", cIndOp: "100301" } } });
+  assert.equal(q.classificacao.origem, "nota"); assert.equal(q.classificacao.cClassTrib, "200028");
   assert.ok(q.avisos.some((a) => a.campo === "nbs" && a.tipo === "divergente"));
   assert.equal(configTexto(), antes);
   assert.equal(JSON.stringify(Object.values(await api("/api/notas"))), notasAntes);

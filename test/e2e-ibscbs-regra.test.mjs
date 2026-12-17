@@ -72,16 +72,41 @@ test("Grupo com erro bloqueia em qualquer data; grupo certo emite com CST, cClas
   // código de serviço inválido sem grupo: indeterminado, não emite
   await salvarEmpresa({});
   assert.match((await emitir({ ...DADOS, cTribNac: "451901", competencia: "2026-12-02" })).erro, /Não dá para saber se o IBS\/CBS é obrigatório/);
-  // grupo sem cIndOp: pede confirmação da nota
+  // grupo tributado (200052) sem cIndOp: bloqueia, nem com confirmação (Anexo I 1.02, E0860)
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "" });
   const semInd = await emitir({ ...DADOS, competencia: "2026-12-02" });
-  assert.equal(semInd.codigo, "confirmar-sem-ibscbs"); assert.deepEqual(semInd.pendencias, ["sem-cindop"]);
+  assert.equal(semInd.ok, false); assert.notEqual(semInd.codigo, "confirmar-sem-ibscbs"); assert.match(semInd.erro, /cIndOp\) é obrigatório \(regra E0860/);
   assert.equal(gov.recebidos.length, antes);
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" });
   const ok = await emitir({ ...DADOS, competencia: "2027-01-05" });
   assert.equal(ok.status, "autorizada", ok.erro || ok.motivo);
   assert.match(gov.recebidos.at(-1).xml, /<IBSCBS><cIndOp>100301<\/cIndOp><valores><trib><CST>200<\/CST><cClassTrib>200052<\/cClassTrib><\/trib><\/valores><\/IBSCBS>/);
   assert.equal(notas().find((n) => n.chave === ok.chave).semIbsCbs, undefined);
+});
+
+test("Servidor: gTribRegular, Anexo VIII e Anexo B bloqueiam sem confirmação que libere; cIndOp divergente fica registrado", pular, async () => {
+  const antes = gov.recebidos.length;
+  // 550016 exige gTribRegular (E0965): nenhuma confirmação, nem forjada nem a do endpoint, libera
+  await salvarEmpresa({ cstIbsCbs: "550", cClassTrib: "550016", cIndOp: "100301" });
+  for (const extra of [{}, { confirmarSemIbsCbs: "qualquer" }, { confirmarSemIbsCbs: true }]) {
+    const r = await emitir({ ...DADOS, competencia: "2026-12-02" }, extra);
+    assert.equal(r.ok, false); assert.notEqual(r.codigo, "confirmar-sem-ibscbs"); assert.match(r.erro, /gTribRegular, regras E0965\/E1584/);
+  }
+  const av = await api("/api/nfse/regra-ibscbs", { empresa: ativa, tpAmb: 2, itens: [{ ...DADOS, competencia: "2026-12-02" }] });
+  assert.equal(av.itens[0].situacao, "bloquear"); assert.equal(av.itens[0].confirmacao, undefined);
+  // NBS da contabilidade com 000001: fora do Anexo VIII v1.02
+  await salvarEmpresa({ cstIbsCbs: "000", cClassTrib: "000001", cIndOp: "100301" });
+  assert.match((await emitir({ ...DADOS, competencia: "2026-12-02" })).erro, /Anexo VIII v1\.02\), o NBS 113022100 só admite cClassTrib 200052/);
+  // NBS que não existe no Anexo B (E0316), mesmo sem grupo
+  await salvarEmpresa({});
+  assert.match((await emitir({ ...DADOS, cNBS: "109044000", competencia: "2026-12-02" }, { confirmarSemIbsCbs: "qualquer" })).erro, /NBS 109044000 não existe na lista NBS do Anexo B/);
+  assert.equal(gov.recebidos.length, antes);                               // nada foi ao governo
+  // cIndOp 030103: vale pelo Anexo I, diverge do Anexo VII e do INDOP do Anexo VIII: sai, com os avisos gravados na nota
+  await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "030103" });
+  const ok = await emitir({ ...DADOS, competencia: "2026-12-03" });
+  assert.equal(ok.status, "autorizada", ok.erro || ok.motivo);
+  const reg = notas().find((n) => n.chave === ok.chave);
+  assert.match(reg.avisosIbsCbs.join(" "), /Anexo VII v1\.03/); assert.match(reg.avisosIbsCbs.join(" "), /Anexo VIII v1\.02 relaciona ao NBS 113022100 o cIndOp 100301/);
 });
 
 test("Cópia e lote: a classificação da empresa é conferida para a nova operação e a emissão usa a mesma trava", pular, async () => {
