@@ -296,28 +296,36 @@ test("gTribRegular: 550016 e 550022 bloqueiam (E0965/E1584), sem confirmação q
   assert.equal(sit(comNbs("113022100", "200", "200052"), nota("2026-12-02")), "ok");
 });
 
-test("cIndOp pelo Anexo I v1.02: inexistente ou 'não vale' bloqueia (E0901); divergência entre anexos não bloqueia sem fundamento", () => {
+test("cIndOp: o Emissor Nacional usa a lista do Anexo VII (E0901 apurado em 17/12/2026); divergência com o Anexo I só passa com confirmação no teste", () => {
   assert.equal(CINDOP.fonte.principal.sha256, "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a");
   assert.match(CINDOP.fonte.principal.periodoAtual, /01\/01\/2026 até DD\/MM\/AAAA/);       // data de corte não publicada
   assert.match(CINDOP.fonte.principal.periodoFuturo, /partir de DD\/MM\/AAAA/);
-  const ind = (c) => R.decidirIbsCbs(comNbs("113022100", "200", "200052", c), nota("2026-12-02"));
+  const ind = (c, tpAmb) => R.decidirIbsCbs(comNbs("113022100", "200", "200052", c), nota("2026-12-02"), tpAmb);
   // inexistente nas duas tabelas
   let d = ind("999999");
   assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /cIndOp\) 999999 não existe .*E0901/);
-  // "não vale" hoje no Anexo I (o Anexo VII o lista: divergência registrada na mensagem)
-  d = ind("020202");
-  assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não vale no período atual pelo Anexo I v1\.02.*Anexo VII v1\.03 o lista como válido/);
+  // vale no Anexo I mas não está no Anexo VII: a Produção Restrita recusou o 030103 com E0901 -> bloqueia nos dois ambientes
+  for (const c of ["030103", "030104", "050103", "050104", "080101"]) for (const t of [1, 2]) {
+    d = ind(c, t);
+    assert.equal(d.situacao, "bloquear", c); assert.match(d.mensagens.join(" "), /não está na lista de NFS-e do Anexo VII v1\.03.*030103.*E0901/);
+  }
+  // no Anexo VII e "não vale" no Anexo I: produção bloqueia; teste pede confirmação para apurar
+  d = ind("020202", 1);
+  assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não vale no período atual pelo Anexo I v1\.02.*em produção/);
+  assert.equal(ind("020202").situacao, "bloquear");                         // sem ambiente: regra de produção
+  d = ind("020202", 2);
+  assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente"]); assert.match(d.mensagens.join(" "), /ambiente de teste/);
   // só no Anexo VII: confirmação da nota, não bloqueio
-  d = ind("020102");
+  d = ind("020102", 1);
   assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente"]);
-  // vale no Anexo I, não está no Anexo VII, e deixa de valer numa data ainda não publicada: passa com avisos
-  d = ind("030103");
-  assert.equal(d.situacao, "ok");
-  assert.match(d.avisos.join(" "), /não aparece como de NFS-e no Anexo VII/); assert.match(d.avisos.join(" "), /deixa de valer .*DD\/MM\/AAAA/);
+  // nas duas e deixa de valer numa data ainda não publicada: passa com aviso
+  d = ind("050201", 1);
+  assert.equal(d.situacao, "ok"); assert.match(d.avisos.join(" "), /deixa de valer .*DD\/MM\/AAAA/);
   // diferente do INDOP que o Anexo VIII relaciona ao NBS: aviso
-  assert.match(d.avisos.join(" "), /Anexo VIII v1\.02 relaciona ao NBS 113022100 o cIndOp 100301/);
+  d = ind("100302", 1);
+  assert.equal(d.situacao, "ok"); assert.match(d.avisos.join(" "), /Anexo VIII v1\.02 relaciona ao NBS 113022100 o cIndOp 100301/);
   // o certo para a contabilidade: nenhum aviso
-  d = ind("100301");
+  d = ind("100301", 1);
   assert.equal(d.situacao, "ok"); assert.deepEqual(d.avisos, []);
   // E0859/E0860 continuam
   assert.match(ind("").mensagens.join(" "), /E0860/);
@@ -341,4 +349,23 @@ test("Nomes da V0074 e fundamento pendente: nada de artigo inventado", () => {
   const pend = Object.keys(ct).filter((k) => ct[k].fundamentoPendente).sort();
   assert.deepEqual(pend, ["000006", "200053", "200055", "200056", "400003", "400004", "410003", "410026", "410036", "550006", "550007", "550026", "550027", "550028", "550029", "820009"]);
   for (const k of ["000006", "200055", "200056"]) assert.equal(ct[k].lc214, "LC 214/2025", k);
+});
+
+test("Origem de cada campo fiscal: códigos campo a campo, IBS/CBS o grupo inteiro; divergência da Configuração registrada", () => {
+  const emp = { ...SIMPLES, ...GRUPO, cTribMun: "001" };
+  // nota sem nada próprio: tudo da Configuração
+  let o = R.origemDosCampos(emp, {});
+  assert.deepEqual(o.cNBS, { valor: "113022100", origem: "configuracao" });
+  assert.deepEqual(o.cClassTrib, { valor: "200052", origem: "configuracao" });
+  // NBS próprio da nota (cópia): vale o da nota, com o da Configuração ao lado; o resto continua da Configuração
+  o = R.origemDosCampos(emp, { cNBS: "109058000" });
+  assert.deepEqual(o.cNBS, { valor: "109058000", origem: "nota", configuracao: "113022100" });
+  assert.deepEqual(o.cTribMun, { valor: "001", origem: "configuracao" });
+  // classificação própria da nota: vale inteira, nunca completada pela Configuração (cIndOp vazio fica vazio)
+  o = R.origemDosCampos(emp, { ibsCbs: { cst: "000", cClassTrib: "000001" } });
+  assert.deepEqual(o.cClassTrib, { valor: "000001", origem: "nota", configuracao: "200052" });
+  assert.deepEqual(o.cIndOp, { valor: "", origem: "nota", configuracao: "100301" });
+  // nada nos dois lugares
+  o = R.origemDosCampos({ cnpj: "11343899000161" }, {});
+  assert.equal(o.cNBS.origem, "vazio"); assert.equal(o.cst.origem, "vazio");
 });

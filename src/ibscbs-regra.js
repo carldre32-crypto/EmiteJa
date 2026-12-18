@@ -17,7 +17,7 @@ export const TABELAS = {
   cstECClassTrib: "códigos, CST, nomes, reduções e uso em NFS-e pela Calculadora da RFB (versão abaixo); artigo da LC 214 e trecho grifado pela IT 2025.002 v1.60 (22/06/2026, sha256 1448cb63…4fd664654). A Calculadora V0073 anunciou a tabela da IT 2025.002 v1.71 (30/10/2026), mas o PDF da v1.71 não foi conferido: classificação nova ou com texto mudado tem o fundamento marcado como pendente",
   calculadora: `Calculadora de Tributos da RFB ${DADOS.tabelasRfb.versaoDb} (${DADOS.tabelasRfb.dataVersaoDb.split("-").reverse().join("/")}), dados abertos oficiais: cClassTrib, nome, reduções, uso em NFS-e, exigência do grupo IBS/CBS e do grupo de tributação regular (scripts/atualizar-tabelas-rfb.mjs, obtido em ${DADOS.tabelasRfb.obtidoEm})`,
   nbs: `${FONTE_ANEXO_VIII.documento}, publicado em ${FONTE_ANEXO_VIII.publicadoEm.split("-").reverse().join("/")} (sha256 ${FONTE_ANEXO_VIII.sha256.slice(0, 8)}…); NBS fora dele: pares do validador da Calculadora ${DADOS.tabelasRfb.versaoDb}, só como alternativa`,
-  cIndOp: `${CINDOP.fonte.principal.documento}, publicado em ${CINDOP.fonte.principal.publicadoEm.split("-").reverse().join("/")} (sha256 ${CINDOP.fonte.principal.sha256.slice(0, 8)}…); divergências registradas com o Anexo VII v1.03 e o Anexo C v1.01`,
+  cIndOp: `${CINDOP.fonte.principal.documento}, publicado em ${CINDOP.fonte.principal.publicadoEm.split("-").reverse().join("/")} (sha256 ${CINDOP.fonte.principal.sha256.slice(0, 8)}…); existência pela lista do Anexo VII v1.03 (o Emissor recusou com E0901 um código só do Anexo I, 17/12/2026); divergências registradas com o Anexo C v1.01`,
   geradoEm: DADOS.geradoEm,
   anexoB: `${ANEXO_B.fonte.documento}, publicado em ${ANEXO_B.fonte.publicadoEm.split("-").reverse().join("/")} (sha256 ${ANEXO_B.fonte.sha256.slice(0, 8)}…)`,
   leiaute: "DPS 1.02, XSD oficial de 08/12/2026 (grupo IBSCBS e cIndOp opcionais no esquema; cIndOp com 6 dígitos) e Anexo I v1.02 de 10/12/2026 (cIndOp obrigatório se o cClassTrib exige o grupo, E0860; proibido se não exige, E0859)",
@@ -71,6 +71,26 @@ export function origemDaClassificacao(emp = {}, d = {}) {
   return { origem: daNota ? "nota" : "empresa", campos: { cst: dig(f.cst), cClassTrib: dig(f.cClassTrib), cIndOp: dig(f.cIndOp) }, sujos };
 }
 
+/**
+ * De onde veio cada valor fiscal que vai na DPS (gravado na nota para rastrear). Regra de precedência (a mesma de montarDps):
+ * - cTribNac, cTribMun e cNBS: campo a campo; o da nota manda, e só o campo vazio na nota usa a Configuração;
+ * - IBS/CBS (CST, cClassTrib, cIndOp): o grupo inteiro; com classificação na nota vale só a da nota, nunca completada
+ *   pela Configuração; sem ela, vale a da Configuração inteira.
+ * Cada campo: { valor, origem: "nota" | "configuracao" | "vazio", configuracao (valor da Configuração, se diferente) }.
+ */
+export function origemDosCampos(emp = {}, d = {}) {
+  const r = {};
+  for (const k of ["cTribNac", "cTribMun", "cNBS"]) {
+    const n = dig(d[k]), e = dig(emp[k]);
+    r[k] = { valor: n || e, origem: n ? "nota" : e ? "configuracao" : "vazio", ...(n && n !== e ? { configuracao: e } : {}) };
+  }
+  const { origem, campos } = origemDaClassificacao(emp, d), daEmpresa = origemDaClassificacao(emp, {}).campos;
+  const vazio = !campos.cst && !campos.cClassTrib && !campos.cIndOp;
+  for (const k of ["cst", "cClassTrib", "cIndOp"])
+    r[k] = { valor: campos[k], origem: vazio ? "vazio" : origem === "nota" ? "nota" : "configuracao", ...(origem === "nota" && campos[k] !== daEmpresa[k] ? { configuracao: daEmpresa[k] } : {}) };
+  return r;
+}
+
 /** Classificação que a DPS vai levar (mesma regra de montarDps), ou null se não for grupo completo. */
 export function classificacaoEnviada(emp = {}, d = {}) {
   const { campos } = origemDaClassificacao(emp, d);
@@ -87,7 +107,7 @@ function preenchidoPelaMetade(emp, d) {
  * Confere o grupo IBS/CBS que vai na DPS. Devolve a lista de problemas (vazia = ok).
  * Cada item diz o que está errado em português simples; qualquer item impede a emissão.
  */
-export function problemasDoGrupo(rt, { cNBS, competencia }) {
+export function problemasDoGrupo(rt, { cNBS, competencia, tpAmb }) {
   const p = [];
   const tab = DADOS.classTrib[rt.cClassTrib];
   if (!DADOS.cst[rt.cst]) p.push(`O CST ${rt.cst} não existe na tabela oficial de CST do IBS/CBS.`);
@@ -110,7 +130,7 @@ export function problemasDoGrupo(rt, { cNBS, competencia }) {
       : `O NBS ${nbs} não está no Anexo VIII, e o validador da Calculadora da RFB não admite o cClassTrib ${rt.cClassTrib} para ele.`);
   }
   if (rt.cIndOp && !/^[0-9]{6}$/.test(rt.cIndOp)) p.push(`O indicador da operação (cIndOp) precisa ter 6 dígitos; está "${rt.cIndOp}".`);
-  else if (rt.cIndOp) p.push(...conferirIndOp(rt.cIndOp).erros);
+  else if (rt.cIndOp) p.push(...conferirIndOp(rt.cIndOp, tpAmb).erros);
   // Anexo I da DPS 1.02 (10/12/2026), regras E0860/E0859: cIndOp obrigatório se o cClassTrib exige o grupo IBS/CBS, proibido se não.
   if (tab?.exigeGrupoIbsCbs === true && !rt.cIndOp) p.push(`O cClassTrib ${rt.cClassTrib} tem tributação de IBS/CBS: o indicador da operação (cIndOp) é obrigatório (regra E0860 do Emissor Nacional).`);
   if (tab?.exigeGrupoIbsCbs === false && rt.cIndOp) p.push(`O cClassTrib ${rt.cClassTrib} não tem tributação de IBS/CBS: o indicador da operação (cIndOp) não pode ir na nota (regra E0859 do Emissor Nacional).`);
@@ -121,26 +141,32 @@ export function problemasDoGrupo(rt, { cNBS, competencia }) {
 const msgNbsForaDoAnexoB = (nbs) => `O NBS ${nbs} não existe na lista NBS do Anexo B v1.01 da NFS-e: o Emissor Nacional recusa (regra E0316). Use um NBS da lista oficial.`;
 
 /**
- * cIndOp pelas tabelas oficiais (src/cindop.json). A fonte principal é o Anexo I v1.02 (10/12/2026, ligado ao leiaute
- * 1.02), com vigência "01/01/2026 até DD/MM/AAAA" e "a partir de DD/MM/AAAA": o governo ainda não publicou a data de
- * corte, então só a coluna atual decide (shortcut: quando a data sair, trocar "atual" pela vigência na competência).
- * O Anexo VII v1.03 (coluna indNFSe, citado na regra E0901) e o Anexo C v1.01 divergem do Anexo I em alguns códigos:
- * - ausente das duas tabelas, ou "não vale" no Anexo I: bloqueia (E0901);
- * - só no Anexo VII (ex.: 020102): pede confirmação da nota, sem bloquear;
- * - vale no Anexo I mas não aparece no Anexo VII (ex.: 030103): passa com aviso registrado.
+ * cIndOp pelas tabelas oficiais (src/cindop.json): Anexo I v1.02 (10/12/2026), Anexo VII v1.03 (coluna indNFSe, citado
+ * na regra E0901) e Anexo C v1.01, que divergem entre si. Fato apurado: em 17/12/2026 a Produção Restrita recusou o
+ * cIndOp 030103 (DPS 17) com E0901 "código inexistente"; ele vale no Anexo I mas não está no Anexo VII. Então o Emissor
+ * Nacional confere a existência pela lista do Anexo VII. Regra:
+ * - fora do Anexo VII: bloqueia (E0901), mesmo que o Anexo I o dê como válido;
+ * - no Anexo VII mas "não vale" no Anexo I (ex.: 020202): bloqueia em produção; no ambiente de teste (tpAmb 2) pede
+ *   confirmação, para apurar o que o governo responde (ainda não testado);
+ * - no Anexo VII e fora do Anexo I (ex.: 020102): pede confirmação;
+ * - no Anexo VII e válido no Anexo I: passa; aviso se o Anexo I diz que deixa de valer na data futura ainda sem data
+ *   (shortcut: só a coluna atual decide; quando a data sair, usar a vigência na competência).
  * Devolve { erros, confirmar, avisos } (textos).
  */
-export function conferirIndOp(cIndOp) {
+export const RECUSA_APURADA_ANEXO_VII = "em 17/12/2026 a Produção Restrita recusou o cIndOp 030103, que só está no Anexo I, com E0901 (código inexistente)";
+export function conferirIndOp(cIndOp, tpAmb) {
   const c = String(cIndOp || ""), a1 = Object.hasOwn(CINDOP.codigos, c) ? CINDOP.codigos[c] : null, a7 = CINDOP.anexoVII.includes(c);
   const r = { erros: [], confirmar: [], avisos: [] };
   if (!c) return r;
-  if (!a1 && !a7) r.erros.push(`O indicador da operação (cIndOp) ${c} não existe nas tabelas oficiais de cIndOp da NFS-e (Anexo I v1.02 e Anexo VII v1.03): o Emissor Nacional recusa (regra E0901).`);
-  else if (a1 && a1.atual !== "vale") r.erros.push(`O indicador da operação (cIndOp) ${c} não vale no período atual pelo Anexo I v1.02 da NFS-e ("${CINDOP.fonte.principal.periodoAtual}": não vale) (regra E0901).${a7 ? " Atenção: o Anexo VII v1.03 o lista como válido na NFS-e; as tabelas oficiais divergem e o EmiteJá segue o Anexo I." : ""}`);
-  else if (!a1) r.confirmar.push(`O indicador da operação (cIndOp) ${c} está no Anexo VII v1.03, mas não no Anexo I v1.02 da NFS-e (fonte principal). As tabelas oficiais divergem: o governo pode recusar (E0901). Confira com o contador.`);
-  else {
-    if (!a7) r.avisos.push(`O cIndOp ${c} vale pelo Anexo I v1.02, mas não aparece como de NFS-e no Anexo VII v1.03 (as tabelas oficiais divergem).`);
-    if (a1.futuro !== "vale") r.avisos.push(`O cIndOp ${c} deixa de valer "${CINDOP.fonte.principal.periodoFuturo}" pelo Anexo I v1.02; a data ainda não foi publicada.`);
-  }
+  if (!a7) r.erros.push(a1
+    ? `O indicador da operação (cIndOp) ${c} não está na lista de NFS-e do Anexo VII v1.03, que é a que o Emissor Nacional usa: ${RECUSA_APURADA_ANEXO_VII}. O governo recusa (regra E0901), mesmo o Anexo I v1.02 dando o código como válido.`
+    : `O indicador da operação (cIndOp) ${c} não existe nas tabelas oficiais de cIndOp da NFS-e (Anexo I v1.02 e Anexo VII v1.03): o Emissor Nacional recusa (regra E0901).`);
+  else if (a1 && a1.atual !== "vale") {
+    const txt = `O indicador da operação (cIndOp) ${c} está no Anexo VII v1.03, mas não vale no período atual pelo Anexo I v1.02 ("${CINDOP.fonte.principal.periodoAtual}": não vale). As tabelas oficiais divergem`;
+    if (Number(tpAmb) === 2) r.confirmar.push(`${txt}. No ambiente de teste a nota pode sair com confirmação, para ver o que o governo responde (pode recusar com E0901).`);
+    else r.erros.push(`${txt}; em produção o EmiteJá não envia até o teste confirmar qual vale (regra E0901).`);
+  } else if (!a1) r.confirmar.push(`O indicador da operação (cIndOp) ${c} está no Anexo VII v1.03, mas não no Anexo I v1.02 da NFS-e. As tabelas oficiais divergem: o governo pode recusar (E0901). Confira com o contador.`);
+  else if (a1.futuro !== "vale") r.avisos.push(`O cIndOp ${c} deixa de valer "${CINDOP.fonte.principal.periodoFuturo}" pelo Anexo I v1.02; a data ainda não foi publicada.`);
   return r;
 }
 
@@ -151,11 +177,12 @@ export function conferirIndOp(cIndOp) {
  *   serviço ausente ou inválido, sem grupo completo). Não emite de jeito nenhum.
  * - "confirmar": só emite com a confirmação explícita desta nota (chaveConfirmacao). pendencias: "sem-ibscbs" (grupo
  *   ausente onde ainda não é obrigatório), "sem-cindop" (grupo sem indicador da operação e a tabela não diz se o
- *   cClassTrib é tributado) ou "cindop-divergente" (cIndOp só no Anexo VII, fora do Anexo I).
+ *   cClassTrib é tributado) ou "cindop-divergente" (cIndOp só no Anexo VII, ou no ambiente de teste no Anexo VII e "não vale" no Anexo I).
+ * tpAmb: 2 = ambiente de teste; outro valor ou ausente = regras de produção (mais estritas).
  * - "ok": grupo completo e conferido.
  * avisos: o que não impede (cIndOp diferente do INDOP do Anexo VIII, NBS só na Calculadora, divergência entre anexos).
  */
-export function decidirIbsCbs(emp = {}, d = {}) {
+export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
   const categoria = categoriaDaEmpresa(emp);
   const comp = String(d.competencia || agoraBelem().data).slice(0, 10); // sem competência, a DPS usa a data de hoje (montarDps)
   const { desde, regra, fonte, indeterminado } = inicioObrigatoriedade({ categoria, cTribNac: d.cTribNac || emp.cTribNac, plataformaDigital: emp.plataformaDigital === true });
@@ -171,9 +198,9 @@ export function decidirIbsCbs(emp = {}, d = {}) {
     return { ...base, situacao: "bloquear", mensagens: [`IBS/CBS preenchido pela metade ${origem === "nota" ? "nesta nota (a classificação da nota não é trocada pela da Configuração)" : "na Configuração"}: CST (3 dígitos) e cClassTrib (6 dígitos) vão juntos. Complete ou apague os dois.`] };
   const rt = classificacaoEnviada(emp, d);
   if (rt) {
-    const p = problemasDoGrupo(rt, { cNBS: d.cNBS || emp.cNBS, competencia: comp });
+    const p = problemasDoGrupo(rt, { cNBS: d.cNBS || emp.cNBS, competencia: comp, tpAmb });
     if (p.length) return { ...base, situacao: "bloquear", mensagens: p };
-    const ind = conferirIndOp(rt.cIndOp), corr = classTribDoNbs(nbs);
+    const ind = conferirIndOp(rt.cIndOp, tpAmb), corr = classTribDoNbs(nbs);
     base.avisos.push(...ind.avisos);
     if (corr?.fonte === "calculadora") base.avisos.push(`O NBS ${nbs} não tem correlação no Anexo VIII v1.02; o cClassTrib ${rt.cClassTrib} foi conferido só no validador da Calculadora da RFB, que não confirma a correlação. Confira com o contador.`);
     if (rt.cIndOp && corr?.fonte === "anexo-viii" && corr.indop.length && !corr.indop.includes(rt.cIndOp))
