@@ -1124,7 +1124,7 @@ a{color:var(--accent)}
     $("s-res-3").textContent = (ret ? "ISS retido pelo cliente" : "ISS não retido") + (aliq > 0 ? ` · ${fmtP(aliq)}` : "");
     $("s-res-4").textContent = resumoRtc || "prévia informativa";
     const ex = (copiandoDe ? copiaExtra : {}) || {};
-    const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada)` : emp[ek || k] ? `${emp[ek || k]} (da Configuração)` : "não informado";
+    const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada${emp[ek || k] && dig(emp[ek || k]) !== dig(ex[k]) ? `; diferente da Configuração, que tem ${emp[ek || k]}` : ""})` : emp[ek || k] ? `${emp[ek || k]} (da Configuração)` : "não informado";
     $("s-ver-ctm").textContent = origem("cTribMun"); $("s-ver-nbs").textContent = origem("cNBS");
     // Local da prestação: só mostra como confirmado o que vem da nota copiada ou do município cadastrado na Configuração.
     // Sem cadastro, diz "Não informado" (a DPS continua como sempre foi; nada é trocado aqui).
@@ -1916,7 +1916,7 @@ a{color:var(--accent)}
     go.onclick = async () => {
       if(!comp.value){ msg.replaceChildren(el("div",{class:"result err"}, "Informe a competência da nova nota (a da nova operação).")); comp.focus(); return; }
       try {
-        const res = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: esc.ler(), competencia: comp.value, itens: [{ chave: r.chave }] });
+        const res = await api("/api/nfse/copiar", { empresa: estado.ativa, tpAmb, grupos: esc.ler(), competencia: comp.value, itens: [{ chave: r.chave }] });
         const c = res.itens[0]; if(c.erro) throw new Error(c.erro);
         preencherCopia(r, c); $("h-cancel").replaceChildren();
       } catch(e){ msg.replaceChildren(el("div",{class:"result err"}, e.message)); }
@@ -1999,7 +1999,7 @@ a{color:var(--accent)}
     let copias = [];
     if(comp && nfse.length){
       montarEscolhaLote();
-      const r = await api("/api/nfse/copiar", { empresa: estado.ativa, grupos: escolhaLote ? escolhaLote.ler() : [], competencia: comp,
+      const r = await api("/api/nfse/copiar", { empresa: estado.ativa, tpAmb, grupos: escolhaLote ? escolhaLote.ler() : [], competencia: comp,
         itens: nfse.map(o => o.deArquivo ? { dados: o.dados } : { chave: o.chave }) });
       copias = r.itens;
     }

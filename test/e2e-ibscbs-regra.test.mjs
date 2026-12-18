@@ -101,12 +101,24 @@ test("Servidor: gTribRegular, Anexo VIII e Anexo B bloqueiam sem confirmação q
   await salvarEmpresa({});
   assert.match((await emitir({ ...DADOS, cNBS: "109044000", competencia: "2026-12-02" }, { confirmarSemIbsCbs: "qualquer" })).erro, /NBS 109044000 não existe na lista NBS do Anexo B/);
   assert.equal(gov.recebidos.length, antes);                               // nada foi ao governo
-  // cIndOp 030103: vale pelo Anexo I, diverge do Anexo VII e do INDOP do Anexo VIII: sai, com os avisos gravados na nota
+  // cIndOp 030103: o governo recusou (E0901) por não estar no Anexo VII: bloqueia antes de enviar
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "030103" });
-  const ok = await emitir({ ...DADOS, competencia: "2026-12-03" });
+  assert.match((await emitir({ ...DADOS, competencia: "2026-12-03" })).erro, /Anexo VII v1\.03.*E0901/);
+  assert.equal(gov.recebidos.length, antes);
+  // 020202 (Anexo VII sim, Anexo I "não vale"): no teste só sai com a confirmação desta nota
+  await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "020202" });
+  const c = await emitir({ ...DADOS, competencia: "2026-12-03" });
+  assert.equal(c.ok, false); assert.deepEqual(c.pendencias, ["cindop-divergente"]); assert.equal(gov.recebidos.length, antes);
+  assert.equal((await emitir({ ...DADOS, competencia: "2026-12-03" }, { confirmarSemIbsCbs: c.confirmacao })).status, "autorizada");
+  // 100302: vale nas duas tabelas, diverge do INDOP do Anexo VIII: sai, com o aviso gravado na nota
+  await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100302" });
+  const ok = await emitir({ ...DADOS, competencia: "2026-12-04" });
   assert.equal(ok.status, "autorizada", ok.erro || ok.motivo);
   const reg = notas().find((n) => n.chave === ok.chave);
-  assert.match(reg.avisosIbsCbs.join(" "), /Anexo VII v1\.03/); assert.match(reg.avisosIbsCbs.join(" "), /Anexo VIII v1\.02 relaciona ao NBS 113022100 o cIndOp 100301/);
+  assert.match(reg.avisosIbsCbs.join(" "), /Anexo VIII v1\.02 relaciona ao NBS 113022100 o cIndOp 100301/);
+  // a nota grava de onde veio cada valor fiscal enviado
+  assert.deepEqual(reg.origemFiscal.cIndOp, { valor: "100302", origem: "configuracao" });
+  assert.equal(reg.origemFiscal.cNBS.valor, "113022100");
 });
 
 test("Cópia e lote: a classificação da empresa é conferida para a nova operação e a emissão usa a mesma trava", pular, async () => {

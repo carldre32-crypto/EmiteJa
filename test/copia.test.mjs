@@ -87,3 +87,12 @@ test("Tomador cadastrado com campo vazio: fica vazio (nada da nota antiga) e o a
   assert.ok(!r.avisos.some((a) => /diferentes da nota antiga em: .*e-mail/.test(a)));
   assert.equal(r.tomadorForaDoCadastro, false);
 });
+
+test("Código copiado diferente da Configuração: a nota usa o da nota antiga e avisa; igual ou vazio na Configuração, sem aviso", () => {
+  const r = montarCopia(ORIGEM, { grupos: ["codigos"], competencia: "2026-11-15", emp: { ...EMP, cNBS: "109058000", cTribNac: "171901" } });
+  assert.equal(r.dados.cNBS, "113022100");
+  assert.equal(r.avisos.filter((a) => /é diferente do da Configuração/.test(a)).length, 1);
+  assert.match(r.avisos.join(" "), /NBS da nota antiga \(113022100\) é diferente do da Configuração \(109058000\)/);
+  assert.ok(!montarCopia(ORIGEM, { grupos: ["codigos"], competencia: "2026-11-15", emp: EMP }).avisos.some((a) => /diferente do da Configuração/.test(a)));
+  assert.ok(!montarCopia(ORIGEM, { grupos: [], competencia: "2026-11-15", emp: { ...EMP, cNBS: "109058000" } }).avisos.some((a) => /diferente do da Configuração/.test(a)));
+});
