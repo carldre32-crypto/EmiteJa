@@ -91799,6 +91799,24 @@ function origemDosCampos(emp = {}, d2 = {}) {
     r3[k2] = { valor: campos[k2], origem: vazio4 ? "vazio" : origem === "nota" ? "nota" : "configuracao", ...origem === "nota" && campos[k2] !== daEmpresa[k2] ? { configuracao: daEmpresa[k2] } : {} };
   return r3;
 }
+function origemConformeDps(origem, xml, tentativas = []) {
+  if (!origem) return origem;
+  const g2 = (t2, txt3 = xml) => (String(txt3).match(new RegExp(`<${t2}>([^<]*)</${t2}>`)) || [])[1] || "";
+  const ib = (String(xml).match(/<IBSCBS>([\s\S]*?)<\/IBSCBS>/) || [])[1] || "";
+  const enviado = { cTribNac: g2("cTribNac"), cTribMun: g2("cTribMun"), cNBS: g2("cNBS"), cst: g2("CST", ib), cClassTrib: g2("cClassTrib", ib), cIndOp: g2("cIndOp", ib) };
+  const r3 = { ...origem };
+  for (const [k2, v3] of Object.entries(enviado)) {
+    if (!r3[k2] || r3[k2].valor === v3) continue;
+    const t2 = tentativas.find((x2) => x2.retirado === k2);
+    r3[k2] = {
+      valor: v3,
+      origem: v3 ? r3[k2].origem : "vazio",
+      ...r3[k2].configuracao !== void 0 ? { configuracao: r3[k2].configuracao } : {},
+      retirado: { valor: r3[k2].valor, origem: r3[k2].origem, motivo: t2?.motivoReenvio || "n\xE3o foi na DPS enviada (veja as tentativas)" }
+    };
+  }
+  return r3;
+}
 function classificacaoEnviada(emp = {}, d2 = {}) {
   const { campos } = origemDaClassificacao(emp, d2);
   return campos.cst.length === 3 && campos.cClassTrib.length === 6 ? campos : null;
@@ -92539,7 +92557,9 @@ async function emitirNFSeUmaVez(b2, { tpAmb, emp, cert: cert2, procuracao, subst
   });
   reg.enviandoDesde = void 0;
   store.salvarXml(reg, "dps", r3.assinado);
+  reg.origemFiscal = origemConformeDps(reg.origemFiscal, r3.assinado, reg.tentativas);
   if (r3.autorizada) {
+    if (res.dps?.dhEmi) reg.dhEmi = res.dps.dhEmi;
     if (r3.nfseXml) {
       store.salvarXml(reg, "nfse", r3.nfseXml);
       conferirIbsCbsDaNota(reg, r3.nfseXml, emp);

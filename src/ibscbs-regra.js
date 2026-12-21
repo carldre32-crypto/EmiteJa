@@ -91,6 +91,26 @@ export function origemDosCampos(emp = {}, d = {}) {
   return r;
 }
 
+/**
+ * Ajusta a origem fiscal ao que a DPS enviada de fato levou: um reenvio pode retirar um campo (ex.: cTribMun depois
+ * de E0314). Campo que não foi: valor "" e origem "vazio", com o valor e a origem de antes em `retirado` (e o motivo,
+ * pelas tentativas). O histórico de cada tentativa continua em `tentativas`.
+ */
+export function origemConformeDps(origem, xml, tentativas = []) {
+  if (!origem) return origem;
+  const g = (t, txt = xml) => (String(txt).match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1] || "";
+  const ib = (String(xml).match(/<IBSCBS>([\s\S]*?)<\/IBSCBS>/) || [])[1] || "";
+  const enviado = { cTribNac: g("cTribNac"), cTribMun: g("cTribMun"), cNBS: g("cNBS"), cst: g("CST", ib), cClassTrib: g("cClassTrib", ib), cIndOp: g("cIndOp", ib) };
+  const r = { ...origem };
+  for (const [k, v] of Object.entries(enviado)) {
+    if (!r[k] || r[k].valor === v) continue;
+    const t = tentativas.find((x) => x.retirado === k);
+    r[k] = { valor: v, origem: v ? r[k].origem : "vazio", ...(r[k].configuracao !== undefined ? { configuracao: r[k].configuracao } : {}),
+      retirado: { valor: r[k].valor, origem: r[k].origem, motivo: t?.motivoReenvio || "não foi na DPS enviada (veja as tentativas)" } };
+  }
+  return r;
+}
+
 /** Classificação que a DPS vai levar (mesma regra de montarDps), ou null se não for grupo completo. */
 export function classificacaoEnviada(emp = {}, d = {}) {
   const { campos } = origemDaClassificacao(emp, d);

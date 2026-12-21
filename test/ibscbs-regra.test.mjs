@@ -369,3 +369,17 @@ test("Origem de cada campo fiscal: códigos campo a campo, IBS/CBS o grupo intei
   o = R.origemDosCampos({ cnpj: "11343899000161" }, {});
   assert.equal(o.cNBS.origem, "vazio"); assert.equal(o.cst.origem, "vazio");
 });
+
+test("Origem fiscal acompanha a DPS enviada: campo retirado no reenvio fica vazio, com o valor de antes e o motivo", () => {
+  const emp = { ...SIMPLES, ...GRUPO, cTribMun: "001" };
+  const antes = R.origemDosCampos(emp, {});
+  const xml = `<DPS><infDPS><dhEmi>x</dhEmi><cServ><cTribNac>171901</cTribNac><cNBS>113022100</cNBS></cServ><tribFed><piscofins><CST>00</CST></piscofins></tribFed>` +
+    `<IBSCBS><cIndOp>100301</cIndOp><valores><trib><CST>200</CST><cClassTrib>200052</cClassTrib></trib></valores></IBSCBS></infDPS></DPS>`;
+  const tent = [{ n: 1, retirado: null }, { n: 2, retirado: "cTribMun", motivoReenvio: "recusado (E0314); reenvio sem ele." }];
+  const o = R.origemConformeDps(antes, xml, tent);
+  assert.deepEqual(o.cTribMun, { valor: "", origem: "vazio", retirado: { valor: "001", origem: "configuracao", motivo: "recusado (E0314); reenvio sem ele." } });
+  // o resto não muda (o CST do PIS/COFINS fora do grupo IBSCBS não confunde)
+  for (const k of ["cTribNac", "cNBS", "cst", "cClassTrib", "cIndOp"]) assert.deepEqual(o[k], antes[k], k);
+  // nada retirado: igual ao de antes
+  assert.deepEqual(R.origemConformeDps(antes, xml.replace("<cNBS>", "<cTribMun>001</cTribMun><cNBS>"), tent), antes);
+});

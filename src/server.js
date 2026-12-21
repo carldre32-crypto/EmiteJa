@@ -29,7 +29,7 @@ import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
-import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos } from "./ibscbs-regra.js";
+import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -562,7 +562,10 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   });
   reg.enviandoDesde = undefined;
   store.salvarXml(reg, "dps", r.assinado);
+  // O registro fica igual à DPS enviada por último (a autorizada), não à primeira tentativa.
+  reg.origemFiscal = origemConformeDps(reg.origemFiscal, r.assinado, reg.tentativas);
   if (r.autorizada) {
+    if (res.dps?.dhEmi) reg.dhEmi = res.dps.dhEmi;
     if (r.nfseXml) { store.salvarXml(reg, "nfse", r.nfseXml); conferirIbsCbsDaNota(reg, r.nfseXml, emp); sugerirCadastroDaNota(reg, r.nfseXml); }
     const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });

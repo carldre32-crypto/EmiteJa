@@ -77,6 +77,11 @@ test("E0314 em produção: recusa, cartão recuperado depois de fechar a tela, c
 
   const v = await api("/api/nfse/confirmacao?id=" + id);
   assert.equal(v.confirmacao.estado, "consumida"); assert.equal(v.confirmacao.resultado.status, "autorizada");
+  // produção, reenvio confirmado: o registro diz que o código municipal não foi, e o dhEmi é o da DPS autorizada
+  const aut = JSON.parse(fs.readFileSync(notasArq(), "utf8")).find((n) => n.status === "autorizada");
+  assert.equal(aut.origemFiscal.cTribMun.valor, ""); assert.equal(aut.origemFiscal.cTribMun.origem, "vazio");
+  assert.equal(aut.origemFiscal.cTribMun.retirado.valor, "001");
+  assert.equal(aut.dhEmi, gov.recebidos[1].xml.match(/<dhEmi>([^<]*)/)[1]);
   const de_novo = await api("/api/nfse/confirmacao", { acao: "usar", id, empresa: ativa, tpAmb: 1, confirmarProducao: true });
   assert.equal(de_novo.ok, false); assert.match(de_novo.erro, /já foi usada/);
   assert.equal(gov.recebidos.length, 2);

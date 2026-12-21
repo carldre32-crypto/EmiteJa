@@ -117,6 +117,14 @@ test("Emissão simulada pela tela, Notas com conferência IBS/CBS, DANFSe, Clien
   const dps = gov.recebidos.at(-1).xml;
   assert.match(dps, /<CST>200<\/CST><cClassTrib>200052<\/cClassTrib>/);
   assert.doesNotMatch(dps, /vBC|pIBS|pCBS/);                        // prévia fora da DPS
+  // o registro segue a DPS autorizada: cTribMun retirado depois do E0314 e dhEmi da última tentativa
+  if (gov.recebidos.length >= 2 && /<cTribMun>/.test(gov.recebidos.at(-2).xml) && !/<cTribMun>/.test(dps)) {
+    const reg = JSON.parse(fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "notas.json"), "utf8")).filter((n) => n.status === "autorizada").at(-1);
+    assert.deepEqual(reg.origemFiscal.cTribMun, { valor: "", origem: "vazio",
+      retirado: { valor: "001", origem: "configuracao", motivo: "O ambiente de teste recusou o código municipal 001 (E0314); reenvio sem ele." } });
+    assert.equal(reg.dhEmi, dps.match(/<dhEmi>([^<]*)/)[1]);
+    assert.equal(reg.tentativas.length, 2);                          // histórico das tentativas preservado
+  } else assert.fail("o Emissor falso devia recusar o código municipal (E0314) antes de autorizar");
   // Notas: conferir IBS/CBS da nota (teste: Produção Restrita com parâmetros de 2027)
   await pg.click('nav.menu button[data-p="p-hist"]');
   const botao = pg.locator("#h-body [data-conferir-ibscbs]").first();
