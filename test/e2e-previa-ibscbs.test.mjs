@@ -66,12 +66,18 @@ test("Tela de emissão: caixa da prévia com valores, origem da classificação 
   await pg.click("#env-h");
   await box.locator('[data-campo="ambiente"]').waitFor();
   if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await box.scrollIntoViewIfNeeded(); await pg.screenshot({ path: path.join(PRINTS, "etapa6-previa-teste-2026.png"), fullPage: false }); }
-  // 2027: CBS provisória marcada como incerta
+  // jan/2027: transição (cobrança só a partir de 01/03/2027, STF): sem conta, com o aviso
   await pg.fill("#s-comp-data", "2027-01-15");
+  await box.locator('li[data-campo="competencia"]').waitFor();
+  t = (await box.innerText()).replace(/\s+/g, " ");
+  assert.match(t, /Competência 01\/2027: período de transição/);
+  assert.equal(await box.locator("[data-rtc]").count(), 0);
+  // 2028: CBS provisória marcada como incerta
+  await pg.fill("#s-comp-data", "2028-01-15");
   await box.locator('li[data-campo="aliquotaCbs"]').waitFor();
   t = (await box.innerText()).replace(/\s+/g, " ");
   assert.match(t, /Com pendências/);
-  assert.match(t, /Incerto ?CBS de 2027\/2028 provisória/);
+  assert.match(t, /Incerto ?CBS de 2028 provisória/);
   assert.match(t, /Incerto ?Simples puro: a partir de 2027/);
   if (PRINTS) await box.screenshot({ path: path.join(PRINTS, "etapa6-previa-2027.png") });
   // sem valor: nada calculado, falta marcada

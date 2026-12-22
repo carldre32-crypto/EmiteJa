@@ -5,12 +5,25 @@
 // Fontes (LC 214/2025):
 // - 2026, art. 343: CBS 0,9% e IBS 0,1% (alíquota estadual; municipal zero). Só destaque, sem pagamento.
 // - 2027 e 2028, arts. 344 e 347: IBS estadual 0,05% + municipal 0,05%; CBS = alíquota de referência menos 0,1 ponto.
-//   A referência é fixada por resolução do Senado (prazo 15/12/2026); até lá vale a estimativa do TCU (11,3% - 0,1 = 11,2%).
+//   2027: referência 10,5% (Resolução do Senado nº 61/2026, de 10/12/2026) => CBS 10,4%. 2028: sem resolução ainda;
+//   estimada com a referência de 2027 e marcada como provisória.
+// - Jan e fev/2027: transição. Decisão do STF de 21/12/2026 (ADIs 8.053 e 8.071, acordo homologado ad referendum do
+//   Plenário) passou a cobrança da CBS e das novas alíquotas do IBS para 01/03/2027. Não há ato oficial dizendo qual
+//   alíquota vai na nota nesses dois meses: nenhuma é presumida (sem prévia nem conferência, só o aviso abaixo).
 // - 2029 em diante: depende de resoluções que ainda não existem; não há conferência.
 const vigencias = [
   { de: "2026-01", ate: "2026-12", cbs: 0.9, ibsUf: 0.1, ibsMun: 0, fonte: "LC 214/2025, art. 343 (ano de teste)" },
-  { de: "2027-01", ate: "2028-12", cbs: 11.2, ibsUf: 0.05, ibsMun: 0.05, cbsProvisoria: true, fonte: "LC 214/2025, arts. 344 e 347 (CBS provisória até a resolução do Senado)" },
+  { de: "2027-03", ate: "2027-12", cbs: 10.4, ibsUf: 0.05, ibsMun: 0.05, fonte: "LC 214/2025, arts. 344 e 347; CBS de referência 10,5% pela Resolução do Senado nº 61/2026 (cobrança a partir de 01/03/2027, decisão do STF nas ADIs 8.053 e 8.071)" },
+  { de: "2028-01", ate: "2028-12", cbs: 10.4, ibsUf: 0.05, ibsMun: 0.05, cbsProvisoria: true, fonte: "LC 214/2025, arts. 344 e 347 (CBS de 2028 estimada com a referência de 2027 até a resolução do Senado para 2028)" },
 ];
+
+const TRANSICAO = { de: "2027-01", ate: "2027-02" };
+/** Texto do aviso quando a competência cai em jan ou fev/2027 (transição sem alíquota oficial definida); senão null. */
+export function transicaoNaCompetencia(competencia) {
+  const mes = String(competencia || "").slice(0, 7);
+  if (!(mes >= TRANSICAO.de && mes <= TRANSICAO.ate)) return null;
+  return `Competência ${mes.slice(5, 7)}/${mes.slice(0, 4)}: período de transição. A decisão do STF de 21/12/2026 (ADIs 8.053 e 8.071, acordo homologado, ainda sem referendo do Plenário) passou a cobrança da CBS e das novas alíquotas do IBS para 01/03/2027, e não há ato oficial dizendo qual alíquota vai na nota em janeiro e fevereiro. O EmiteJá não calcula a prévia nem confere as alíquotas desta nota: vale o que o Sistema Nacional calcular. O preenchimento de CST, cClassTrib e cIndOp continua nas datas dos Atos Conjuntos RFB/CGIBS 4/2026 e 7/2026.`;
+}
 
 export const VIGENCIAS = vigencias;
 
@@ -38,6 +51,8 @@ const tag = (xml, nome) => grupo(xml, nome).trim();
 export function conferirNfse(nfseXml, competencia, regime = "normal") {
   const v = aliquotasNaCompetencia(competencia);
   const ibs = grupo(nfseXml, "IBSCBS");
+  const transicao = transicaoNaCompetencia(competencia);
+  if (ibs && transicao) return { ok: true, transicao: true, vigencia: null, divergencias: [], aviso: transicao };
   if (!v || !ibs) return null;
   const val = grupo(ibs, "valores");
   const lidas = { cbs: num(tag(grupo(val, "fed"), "pCBS")), ibsUf: num(tag(grupo(val, "uf"), "pIBSUF")), ibsMun: num(tag(grupo(val, "mun"), "pIBSMun")) };

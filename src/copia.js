@@ -72,6 +72,11 @@ export function montarCopia(origem, { grupos = [], competencia, tomadorCadastro 
     }
   }
 
+  // Código copiado que difere da Configuração: a nota nova usa o da nota antiga (o da nota manda), e a pessoa é avisada.
+  const NOMES_COD = { cTribNac: "código de tributação nacional", cTribMun: "código municipal", cNBS: "NBS" };
+  for (const c of ["cTribNac", "cTribMun", "cNBS"])
+    if (!vazio(dados[c]) && !vazio(emp[c]) && dig(dados[c]) !== dig(emp[c]))
+      avisos.push(`O ${NOMES_COD[c]} da nota antiga (${dig(dados[c])}) é diferente do da Configuração (${dig(emp[c])}). A nota nova usa o da nota antiga; para usar o da Configuração, desmarque "Códigos do serviço".`);
   // Avisos sobre o que não foi copiado e era diferente do padrão (informação; nada é decidido aqui).
   if (!escolhidos.has("iss") && Number(o.retencao) === 2) avisos.push("A nota antiga tinha ISS retido pelo cliente. A retenção não foi copiada: confira.");
   const rtAntigo = o.ibsCbs && o.ibsCbs.cst ? o.ibsCbs : null;

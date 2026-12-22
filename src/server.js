@@ -29,7 +29,7 @@ import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
-import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao } from "./ibscbs-regra.js";
+import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
 import { regimeIbsCbs } from "./nfe.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -344,7 +344,7 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
     const comp = reg.dados?.competencia || reg.competencia;
     const regime = Number(emp?.crt || 1) === 3 ? "normal" : regimeIbsCbs(emp || {}, comp) || "normal";
     const c = conferirIbsCbs(nfseXml, comp, regime);
-    reg.avisoIbsCbs = c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
+    reg.avisoIbsCbs = c?.transicao ? c.aviso : c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
   } catch { /* conferência é só informativa */ }
 }
 
@@ -463,7 +463,7 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
   // Vale para emissão avulsa, cópia e lote (todos chegam aqui). O reenvio confirmado depois de E0314 usa os dados já
   // conferidos na 1ª emissão.
   if (!confirmada) {
-    const ib = decidirIbsCbs(emp, b.dados);
+    const ib = decidirIbsCbs(emp, b.dados, tpAmb);
     if (ib.situacao === "bloquear") throw usuario("Nenhuma nota foi enviada. " + ib.mensagens.join(" "));
     if (ib.situacao === "confirmar") {
       const chave = chaveConfirmacao(emp, b.dados, tpAmb);
@@ -506,7 +506,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
-      dados: b.dados, ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
+      dados: b.dados, origemFiscal: origemDosCampos(emp, b.dados), ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
       ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   aoReservar?.(); // número reservado e nota "enviando agora": a trava da emissão já pode ser solta
@@ -562,7 +562,10 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   });
   reg.enviandoDesde = undefined;
   store.salvarXml(reg, "dps", r.assinado);
+  // O registro fica igual à DPS enviada por último (a autorizada), não à primeira tentativa.
+  reg.origemFiscal = origemConformeDps(reg.origemFiscal, r.assinado, reg.tentativas);
   if (r.autorizada) {
+    if (res.dps?.dhEmi) reg.dhEmi = res.dps.dhEmi;
     if (r.nfseXml) { store.salvarXml(reg, "nfse", r.nfseXml); conferirIbsCbsDaNota(reg, r.nfseXml, emp); sugerirCadastroDaNota(reg, r.nfseXml); }
     const nNFSe = r.nfseXml ? sefaz.campo(r.nfseXml, "nNFSe") : null;
     Object.assign(reg, { status: "autorizada", chaveNfse: r.chave, nNFSe, motivo: r.alertas.length ? "Alertas: " + r.alertas.join("; ") : "NFS-e gerada" });
@@ -780,7 +783,7 @@ function copiarNfse(b) {
       const tomadorCadastro = doc ? tomadores.find((t) => t.doc === doc) || null : null;
       const c = copia.montarCopia(origem, { grupos, competencia, tomadorCadastro, emp });
       // A classificação IBS/CBS da empresa vale para esta nova operação? Só confere e avisa; nada é trocado (quem barra é a emissão).
-      const ib = decidirIbsCbs(emp, c.dados);
+      const ib = decidirIbsCbs(emp, c.dados, Number(b.tpAmb));
       if (ib.situacao !== "ok") c.avisos.push(...ib.mensagens);
       c.avisos.push(...ib.avisos);
       return { ...c, ibsCbs: { situacao: ib.situacao, obrigatorioDesde: ib.obrigatorioDesde }, jaCopiada: it.chave ? ja[String(it.chave)] || [] : [] };
@@ -1300,7 +1303,7 @@ const server = http.createServer(async (req, res) => {
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
           const emp = store.config().empresa, tpAmb = tpAmbDe(b.tpAmb);
           return json(res, 200, { itens: (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((d) => {
-            const ib = decidirIbsCbs(emp, d || {});
+            const ib = decidirIbsCbs(emp, d || {}, tpAmb);
             return { situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
           }) });
         }
