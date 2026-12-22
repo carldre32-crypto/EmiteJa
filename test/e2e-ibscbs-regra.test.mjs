@@ -20,7 +20,7 @@ const salvarEmpresa = async (mais) => { const e = await api("/api/empresa", { em
 before(async () => {
   if (!chromium) return;
   srv = await emissorFalso();
-  ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv));
+  ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv, { env: { EMITEJA_HOJE: "2027-12-31" } }));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
   await salvarEmpresa({});

@@ -98,10 +98,14 @@ A aba **Serviço (NFS-e)** é dividida em cinco seções. Clique no título para
 1. **Dados da operação:** competência, valor, descrição e informações complementares. A data de emissão é a hora do envio.
 2. **Tomador e serviço:** o cliente (escolha um cadastrado ou digite) e o código de tributação nacional. O código municipal e o NBS aparecem só para conferir (vêm da Configuração ou da nota copiada).
 3. **Tributação municipal e federal:** alíquota e retenção do ISS. PIS/COFINS/CSLL e retenções federais aparecem só para conferir (veja "Limitações").
-4. **IBS/CBS:** o "Imposto previsto" e a **Prévia IBS/CBS**. A prévia é só informativa e **não vai na nota**: mostra base, redução do cClassTrib, alíquotas da competência e valores, e marca o que falta (**Falta**), o que é incerto (**Incerto**), o que depende do contador (**Contador**) e o que não combina com a tabela (**Divergente**). "Completa" só aparece quando tudo foi conferido.
+4. **IBS/CBS:** o "Imposto previsto" e a **Prévia IBS/CBS**. A prévia é só informativa e **não vai na nota**: mostra base, redução do cClassTrib, alíquotas da competência e valores, e marca o que falta (**Falta**), o que é incerto (**Incerto**), o que depende do contador (**Contador**) e o que não combina com a tabela (**Divergente**). "Completa" só aparece quando tudo foi conferido. No **Simples com IBS/CBS dentro do DAS** (PGDAS), não há redução nem valor do regime regular: a prévia mostra "Dentro do DAS" (LC 214/2025, arts. 41, § 2º, e 348, III, c). No híbrido, só o IBS é calculado.
 5. **Destinatário e local:** só conferência (destinatário = o próprio tomador; local da prestação; o município de incidência é o governo que define).
 
-Clique em **Revisar e emitir NFS-e**, confira o resumo e confirme.
+Competência futura (depois de hoje) dá para visualizar, com aviso, mas não para enviar: o governo recusa (E0015).
+
+Clique em **Revisar e emitir** (na NFS-e ou na NF-e): aparece a **prévia da nota**, a folha como vai sair (DANFSe ou DANFE com a marca "PRÉVIA"), no ambiente de teste ou no oficial. Até aqui nada é enviado, gravado ou numerado. Número, chave e município de incidência ficam em branco porque o governo é que define; IBS/CBS e ISS retido são previsão. Na NFS-e, acima da folha aparece como fica o IBS/CBS: no Simples dentro do DAS, o aviso de que não há redução nem valor por fora (o que o governo eventualmente imprimir na nota é informativo); no regime regular, a **redução**: percentual, motivo, base legal (abre o PDF da LC 214 grifado) e quanto muda em reais. O percentual vem do cClassTrib; se a empresa cumpre os requisitos da lei, quem confirma é o contador.
+
+Confira e clique no botão de emitir, embaixo da folha. Ele só libera com a prévia pronta e, em produção, com a caixa "Conferi os dados" marcada. Se a nota seria barrada, o motivo aparece e o botão fica travado. No **Lote do mês**, cada nota tem o botão **Visualizar a nota**.
 
 ### Copiar uma nota (cópia personalizada)
 
@@ -142,7 +146,7 @@ Alíquotas usadas na prévia e na conferência: 2026, IBS 0,1% e CBS 0,9% (LC 21
 
 Atenção: o ambiente de teste (Produção Restrita) tem calculado IBS/CBS com IBS 0,05% + 0,05% e CBS 11,2% (a estimativa antiga de 2027) mesmo em competência de 2026. Na produção, 2026 usa IBS 0,1% e CBS 0,9%. Essa diferença é do governo, não do EmiteJá; a conferência IBS/CBS marca como "ambiente".
 
-Versões da nota: o EmiteJá usa a DPS 1.02 nos dois ambientes. Produção vai para o endereço novo `sefin.nfse.gov.br/v2` (o antigo `/SefinNacional` será desligado pelo governo); o teste vai para a Produção Restrita (`sefin.producaorestrita.nfse.gov.br`, que não tem /v2). A tela mostra o endereço e a versão antes de emitir. Se o governo recusar a versão ou o leiaute (E1235), o EmiteJá **não troca sozinho**: para e mostra o erro. Empresa do Simples no regime regular ou híbrido do IBS/CBS fica bloqueada em produção até a Release 4 (24/12/2026), porque o leiaute 1.02 de produção ainda não tem o campo. Cancelamento sem resposta confirmada fica como "cancelamento pendente": nada é reenviado; use "Consultar" na nota.
+Versões da nota: o EmiteJá usa a DPS 1.02 nos dois ambientes. Produção vai para o endereço novo `sefin.nfse.gov.br/v2` (o antigo `/SefinNacional` será desligado pelo governo); o teste vai para a Produção Restrita (`sefin.producaorestrita.nfse.gov.br`, que não tem /v2). A tela mostra o endereço e a versão antes de emitir. Se o governo recusar a versão ou o leiaute (E1235), o EmiteJá **não troca sozinho**: para e mostra o erro. Empresa do Simples no regime regular ou híbrido do IBS/CBS fica bloqueada em produção até a Release 4 (24/12/2026), porque o leiaute 1.02 de produção ainda não tem o campo. Os campos novos do Simples (`regApIBSCBSSN` e `cAtvSN`) já estão preparados, mas **desligados** (`RELEASE_4` em `src/nfse.js`): só entram na nota depois que o governo publicar o esquema oficial com eles. Cancelamento sem resposta confirmada fica como "cancelamento pendente": nada é reenviado; use "Consultar" na nota.
 
 ## Lote do mês (repetir as notas do mês passado)
 

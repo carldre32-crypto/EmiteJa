@@ -13,6 +13,7 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { danfseHtml } from "./danfse.js";
+import { visualizarHtml } from "./nfse-visualizar.js";
 import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
@@ -348,6 +349,13 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   } catch { /* conferência é só informativa */ }
 }
 
+// Regra E0015 do Emissor Nacional: a competência não pode ser posterior à data de emissão (hoje, em Belém).
+function competenciaFutura(d) {
+  const c = String(d?.competencia || "").slice(0, 10);
+  const hoje = (SIMULADO && process.env.EMITEJA_HOJE) || agoraBelem().data; // EMITEJA_HOJE: só nos testes com o governo simulado
+  return c > hoje ? `A competência ${c.split("-").reverse().join("/")} é futura: o governo recusa competência depois da data de emissão (E0015). Envie a partir desse dia ou corrija a competência.` : "";
+}
+
 async function emitirNFSe(b) {
   if (b.confirmacao) {
     // Antes de tudo (até do certificado): a confirmação só vale na empresa e na pasta de dados onde nasceu.
@@ -360,6 +368,8 @@ async function emitirNFSe(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b.tpAmb);
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
+  const futura = competenciaFutura(b.dados);
+  if (futura) throw usuario("Nenhuma nota foi enviada. " + futura);
   const cfg = store.config();
   const emp = cfg.empresa;
   if (!procuracao && cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
@@ -439,17 +449,19 @@ async function emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confi
   finally { soltar(); }
 }
 
+function substituicaoPedida(b, tpAmb) {
+  if (!b.substituir) return { subst: null, original: null };
+  const original = store.nota(String(b.substituir.chave || ""));
+  if (!original || original.tipo !== "nfse") throw usuario("Nota a substituir não encontrada nesta empresa.");
+  if (original.status !== "autorizada" || !original.chaveNfse) throw usuario("Só dá para substituir NFS-e autorizada (consulte a situação dela antes).");
+  if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
+  return { original, subst: { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() } };
+}
+
 async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar }) {
   await resolverPendente(tpAmb, pedidoEm);
   // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
-  let subst = null, original = null;
-  if (b.substituir) {
-    original = store.nota(String(b.substituir.chave || ""));
-    if (!original || original.tipo !== "nfse") throw usuario("Nota a substituir não encontrada nesta empresa.");
-    if (original.status !== "autorizada" || !original.chaveNfse) throw usuario("Só dá para substituir NFS-e autorizada (consulte a situação dela antes).");
-    if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
-    subst = { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
-  }
+  const { subst, original } = substituicaoPedida(b, tpAmb);
   // Cópia de outra nota (origem): competência obrigatória e válida; e não emite de novo, por engano, uma nota que já
   // foi copiada neste ambiente (precisa de confirmação explícita para uma segunda cópia).
   if (b.origem && !confirmada) {
@@ -760,6 +772,32 @@ function previaNfse(b) {
   const f = p.classificacao.naTabela ? lc214.fundamento(p.classificacao.cClassTrib, { nbs: d.cNBS || emp.cNBS, token: TOKEN }) : null;
   if (f) p.classificacao.url = f.url;
   return p;
+}
+
+// A nota desenhada antes do envio (teste e produção): a mesma DPS e as mesmas conferências da emissão, sem certificado.
+// Só leitura: não reserva número, não grava, não assina e não transmite.
+function visualizarNfse(b) {
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+  const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config(), emp = cfg.empresa, dados = b.dados || {};
+  const { subst } = substituicaoPedida(b, tpAmb);
+  const { serie, numero } = proximoNumero("nfse", tpAmb, cfg);
+  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
+  const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
+  const ib = decidirIbsCbs(emp, dados, tpAmb), futura = competenciaFutura(dados);
+  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), previa, situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
+    avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
+}
+
+function visualizarNfe(b) {
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+  const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config();
+  const nfe = montarNFe(cfg.empresa, b.dados || {}, { tpAmb, ...proximoNumero("nfe", tpAmb, cfg) });
+  return { html: danfeHtml(nfe.xml, { previa: true }), situacao: "ok", mensagens: [], avisos: tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente."] : [] };
+}
+// O número que a próxima nota deve levar (só para mostrar; quem reserva é store.reservar).
+function proximoNumero(tipo, tpAmb, cfg) {
+  const serie = cfg[tipo].serie[tpAmb];
+  return { serie, numero: Math.max(Number(cfg[tipo].proximo[tpAmb]) || 1, store.minimoLivre(tipo, tpAmb, serie)) };
 }
 
 function copiarNfse(b) {
@@ -1298,6 +1336,8 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, store.tomadores());
         }
         case "/api/nfse/copiar": return json(res, 200, { grupos: copia.GRUPOS_COPIA, itens: copiarNfse(b) });
+        case "/api/nfe/visualizar": return json(res, 200, visualizarNfe(b));
+        case "/api/nfse/visualizar": return json(res, 200, visualizarNfse(b));
         case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
         case "/api/nfse/regra-ibscbs": { // lote: a situação de IBS/CBS de cada nota antes de emitir (só lê; a emissão confere de novo)
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");

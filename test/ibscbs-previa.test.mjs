@@ -22,7 +22,7 @@ before(async () => {
 });
 
 const CL = { cst: "200", cClassTrib: "200052", cIndOp: "100301", origem: "empresa" };
-const base = (extra = {}) => ({ competencia: "2026-12-01", valor: 1621, classificacao: CL, nbs: "113022100", regime: 1, simples: true, tpAmb: 1, ...extra });
+const base = (extra = {}) => ({ competencia: "2026-12-01", valor: 1621, classificacao: CL, nbs: "113022100", regime: 3, simples: true, tpAmb: 1, ...extra });
 const tipos = (p) => [...p.pendencias, ...p.avisos].map((x) => `${x.tipo}:${x.campo}`).sort();
 
 test("Válido, competência 12/2026 em produção: confere com a nota 55 (IBS 1,13 + 0,00; CBS 10,21)", () => {
@@ -133,8 +133,25 @@ test("Dados ausentes ou não calculáveis: código fora da tabela, CST sem conta
   assert.equal(p.base.bc, 1621);
   p = previaIbsCbs(base({ regime: null }));
   assert.ok(tipos(p).includes("incerto:regime")); assert.equal(p.valores, null);
-  p = previaIbsCbs(base({ competencia: "2027-03", regime: 1 }));
-  assert.ok(tipos(p).includes("incerto:regime"));                   // Simples puro 2027: dentro do DAS
+});
+
+test("Simples puro: sem alíquota, redução nem valor do regime regular, em 2026 e depois; híbrido só calcula o IBS", () => {
+  for (const [c, lei] of [["2026-12-01", /art\. 348, III, c/], ["2027-01-15", /art\. 41, § 2º/], ["2027-03", /art\. 41, § 2º/], ["2028-01", /art\. 41, § 2º/]]) {
+    const p = previaIbsCbs(base({ competencia: c, regime: 1 }));
+    assert.equal(p.valores, null, c); assert.equal(p.aliquotas, null, c);
+    assert.equal(p.situacao, "no-das", c); assert.deepEqual(tipos(p), [], c);
+    assert.match(p.noDas, lei); assert.match(p.noDas, /a redução do cClassTrib não se aplica/);
+    assert.equal(p.classificacao.cClassTrib, "200052");              // a classificação da operação não é trocada
+  }
+  assert.equal(previaIbsCbs(base({ regime: 1, classificacao: { ...CL, cIndOp: "" } })).situacao, "incompleta");  // o que falta na nota continua avisado
+  assert.match(previaIbsCbs(base({ regime: "mei" })).noDas, /DAS-MEI/);
+  for (const regime of [2, 3, "normal"]) assert.equal(previaIbsCbs(base({ regime })).noDas, null);
+  const h = previaIbsCbs(base({ competencia: "2027-03", regime: 2 }));
+  assert.deepEqual([h.aliquotas.cbs, h.valores.cbs, h.valores.ibs, h.valores.total], [null, null, 1.14, 1.14]);
+  assert.ok(tipos(h).includes("informativo:regime"));
+  // conferência da nota autorizada: refaz a conta que o Sistema Nacional põe na nota, com o aviso de que é informativa
+  const g = previaIbsCbs(base({ regime: 1, comoGoverno: true }));
+  assert.equal(g.valores.total, 11.34); assert.match(g.noDas, /informativo, não é valor devido/);
 });
 
 test("Classificação: só a da nota ou a da empresa; nunca deduzida por CNPJ ou NBS", () => {

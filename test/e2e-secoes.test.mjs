@@ -70,7 +70,7 @@ test("Resumos e campos só para conferência vêm do formulário e da Configura�
   assert.match(await pg.locator("#s-res-1").innerText(), /12\/2026 · R\$\s1\.621,00 · SERVICOS DE ASSESSORIA CONTABIL/);
   assert.match(await pg.locator("#s-res-2").innerText(), /tomador não identificado · serviço 171901/);
   assert.match(await pg.locator("#s-res-3").innerText(), /ISS não retido · 2%/);
-  await pg.locator("#s-res-4").filter({ hasText: /Completa · R\$\s11,34 previsto/ }).waitFor();
+  await pg.locator("#s-res-4").filter({ hasText: /^Dentro do DAS$/ }).waitFor();
   assert.match(await pg.locator("#s-res-5").innerText(), /destinatário: o tomador · local 1501402/);
   await abrirSecao(pg, 2); await abrirSecao(pg, 3); await abrirSecao(pg, 5);
   assert.equal(await pg.locator("#s-ver-ctm").innerText(), "001 (da Configuração)");
@@ -91,7 +91,7 @@ test("Tela pequena (celular): sem rolagem lateral, seções legíveis", pular, a
   const { pg, erros, ctx } = await telaNfse({ width: 390, height: 844 });
   await pg.fill("#s-comp-data", "2026-12-01"); await pg.fill("#s-valor", "1.621,00");
   for (const n of [2, 3, 4, 5]) await abrirSecao(pg, n);
-  await pg.locator("#s-rtc [data-rtc]").first().waitFor();
+  await pg.locator("#s-rtc [data-situacao=\"no-das\"]").waitFor();
   const largura = await pg.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   assert.ok(largura[0] <= largura[1] + 1, `rolagem lateral: ${largura}`);
   for (const id of ["s-doc", "s-valor", "s-aliq", "s-ret", "s-go"]) {
@@ -194,8 +194,8 @@ test("Local da prestação sem município cadastrado: 'Não informado'; trocar d
   assert.doesNotMatch(local, /Belém|município do prestador/);
   assert.match(await pg.locator("#s-res-5").innerText(), /local não informado/);
   assert.equal(await pg.locator("#s-ver-ctm").innerText(), "não informado");          // dados da empresa B, não da A
-  await pg.waitForFunction(() => document.querySelector("#s-rtc [data-situacao]")?.textContent === "Sem cálculo"); // prévia refeita com B (sem classificação)
-  assert.match(await pg.locator("#s-res-4").innerText(), /^Sem cálculo/);
+  await pg.waitForFunction(() => document.querySelector("#s-rtc [data-situacao]")?.textContent === "Com pendências"); // prévia refeita com B (sem classificação)
+  assert.match(await pg.locator("#s-res-4").innerText(), /^Com pendências/);
   assert.equal(await pg.locator("#h-ibscbs").innerText(), "");
   // seções: mesma preferência do computador; campos digitados continuam como estavam
   assert.deepEqual(await pg.locator("#p-nfse details.secao").evaluateAll((ds) => ds.map((d) => d.open)), abertasAntes);

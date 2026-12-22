@@ -1,6 +1,7 @@
 // Validação automática de uma nota já guardada. Cada conferência diz o tipo do problema:
 // "dados" (inconsistência entre XML, índice e arquivos), "apresentacao" (PDF/QR Code) ou "comunicacao" (consulta à API falhou).
 // Nada aqui altera arquivos fiscais: só lê e compara.
+import { textoNoDas } from "./ibscbs-previa.js";
 import crypto from "node:crypto";
 import { SignedXml } from "xml-crypto";
 import { DOMParser } from "@xmldom/xmldom";
@@ -133,6 +134,10 @@ export function conferirIbsCbs(dps, nf, add, token) {
   const cClass = tag(g, "cClassTrib"), cst = tag(g, "CST");
   const cNBS = tag(grupo(dps, "cServ"), "cNBS");
   const possiveis = cNBS ? lc214.possiveisPorNbs(cNBS, { token }) || [] : [];
+  // Simples puro e MEI: o cClassTrib só identifica o serviço; a redução não muda o imposto, que é o do DAS.
+  const reg = grupo(grupo(dps, "prest"), "regTrib"), op = tag(reg, "opSimpNac");
+  const texto = textoNoDas(op === "2" ? "mei" : op === "3" ? Number(tag(reg, "regApIBSCBSSN") || 1) : null, Number(tag(dps, "dCompet").slice(0, 4)));
+  const noDas = texto ? " " + texto : "";
   const comReducao = possiveis.filter((f) => f.temReducao && f.cClassTrib !== cClass);
   const sugestao = comReducao.length
     ? ` Pelo NBS ${cNBS}, a tabela oficial também admite: ${comReducao.map((f) => `${f.cClassTrib} (${f.reducao}, ${f.lc214})`).join("; ")}. Confira se a empresa se enquadra.`
@@ -153,7 +158,7 @@ export function conferirIbsCbs(dps, nf, add, token) {
   const esperado = { "da CBS": f.pRedCBS, "do IBS estadual": f.pRedIBSUF, "do IBS municipal": f.pRedIBSMun };
   for (const [k, v] of Object.entries(pr)) if (v !== "" && num(v) !== num(esperado[k])) probl.push(`a redução ${k} na NFS-e é ${String(num(v)).replace(".", ",")}%, mas a tabela prevê ${esperado[k]}%`);
   const base = f.temReducao ? `${f.reducao[0].toUpperCase() + f.reducao.slice(1)}: ${f.descricao}. Base legal: ${f.lc214}${f.itemAnexo ? `, Anexo ${f.itemAnexo.replace("/", ", item ")}` : ""}.` : `cClassTrib ${cClass} (${f.descricao}), sem redução de alíquota.${f.artigo ? ` Base legal: ${f.lc214}.` : ""}`;
-  add("IBS/CBS e base legal", !probl.length, "tributario", (probl.length ? "Atenção: " + probl.join("; ") + ". " : "") + base + (f.temReducao ? "" : sugestao), [f, ...comReducao].filter((x) => x.pagina));
+  add("IBS/CBS e base legal", !probl.length, "tributario", (probl.length ? "Atenção: " + probl.join("; ") + ". " : "") + base + (f.temReducao ? "" : sugestao) + noDas, [f, ...comReducao].filter((x) => x.pagina));
 }
 
 function resumo(itens) {
