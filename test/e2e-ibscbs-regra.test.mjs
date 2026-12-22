@@ -108,7 +108,7 @@ test("Servidor: gTribRegular, Anexo VIII e Anexo B bloqueiam sem confirmação q
   // 020202 (Anexo VII sim, Anexo I "não vale"): no teste só sai com a confirmação desta nota
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "020202" });
   const c = await emitir({ ...DADOS, competencia: "2026-12-03" });
-  assert.equal(c.ok, false); assert.deepEqual(c.pendencias, ["cindop-divergente"]); assert.equal(gov.recebidos.length, antes);
+  assert.equal(c.ok, false); assert.deepEqual(c.pendencias, ["cindop-divergente", "sem-imovel"]); assert.equal(gov.recebidos.length, antes);
   assert.equal((await emitir({ ...DADOS, competencia: "2026-12-03" }, { confirmarSemIbsCbs: c.confirmacao })).status, "autorizada");
   // 100302: vale nas duas tabelas, diverge do INDOP do Anexo VIII: sai, com o aviso gravado na nota
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100302" });
@@ -159,6 +159,7 @@ test("Tela: avisos de Configuração por item e confirmação explícita antes d
   await pg.fill("#s-doc", TOMA.doc); await pg.fill("#s-nome", TOMA.nome);
   const antes = gov.recebidos.length;
   await pg.click("#s-go");
+  await pg.check("#s-confirm [data-servico]");
   await pg.locator("#s-confirm button", { hasText: "Emitir em teste" }).click();
   const b = pg.locator("#s-result [data-sem-ibscbs]");
   await b.waitFor();
@@ -210,6 +211,8 @@ test("Lote pela tela: lista nota por nota o que não sai e o que precisa de conf
   assert.equal(await caixas.count(), marcadas);                  // uma confirmação para cada nota, nenhuma marcada
   assert.equal(await conf.locator("input:checked").count(), 0);
   await caixas.first().check();                                  // só a primeira
+  assert.equal(await pg.locator("[data-lote-servico]:checked").count(), 0);
+  await pg.click("[data-lote-servico-todas]");
   const antes = gov.recebidos.length;
   await pg.locator("#l-rodape button", { hasText: /Emitir \d+ nota\(s\) em teste/ }).click();
   await pg.locator("#l-rodape .result").filter({ hasText: /emitida/ }).waitFor({ timeout: 30000 });

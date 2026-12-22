@@ -5,12 +5,12 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao, declararReducao } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cNBS: "113022100", fone: "9132428603",
-  logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", regIbsCbs: "3" };  // Simples que optou pelo regime regular: é quem tem a conta
+const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 3, cTribNac: "171901", cNBS: "113022100", fone: "9132428603",
+  logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };  // regime normal, com o direito à redução declarado: é quem tem a conta
 const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-01",
   toma: { doc: "11222333000181", nome: "TOMADOR FICTICIO DE TESTE LTDA", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "100", bairro: "CENTRO" } };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
@@ -24,6 +24,7 @@ before(async () => {
   assert.ok(c.ok, c.erro); ativa = c.ativa;
   const e = await api("/api/empresa", { empresa: EMPRESA });
   assert.ok(e.ok, e.erro); ativa = e.ativa;
+  const b = await declararReducao(api, ativa); assert.ok(b.ok, b.erro);
   nav = await chromium.launch();
 });
 after(async () => { if (prog) prog.kill(); if (srv) srv.close(); if (nav) await nav.close(); });
@@ -32,7 +33,7 @@ test("Servidor: prévia da classificação da empresa, sem gravar nada", pular, 
   const antes = configTexto(), notasAntes = JSON.stringify(Object.values(await api("/api/notas")));
   const p = await api("/api/nfse/previa-ibscbs", { empresa: ativa, tpAmb: 1, dados: DADOS });
   assert.equal(p.informativa, true);
-  assert.equal(p.situacao, "completa");
+  assert.equal(p.situacao, "incompleta"); assert.ok(p.pendencias.every((x) => x.campo === "base"), JSON.stringify(p.pendencias)); // só a ressalva do ISS fora da base
   assert.equal(p.classificacao.origem, "empresa");
   assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.cbs, p.valores.total], [1.13, 0, 10.21, 11.34]);
   assert.match(p.classificacao.url, /^\/api\/lc214\/pdf\?c=200052/);
@@ -88,7 +89,7 @@ test("Tela de emissão: caixa da prévia com valores, origem da classificação 
 });
 
 test("Simples puro: a caixa e o imposto previsto não mostram redução nem IBS/CBS do regime regular", pular, async () => {
-  const e = await api("/api/empresa", { empresa: { ...EMPRESA, regIbsCbs: "1" } }); assert.ok(e.ok, e.erro);
+  const e = await api("/api/empresa", { empresa: { ...EMPRESA, crt: 1 } }); assert.ok(e.ok, e.erro);
   const pg = await nav.newPage();
   await pg.goto(`${URLBASE}/?t=${TOKEN}`); await pg.click('nav.menu button[data-p="p-nfse"]');
   await pg.fill("#s-valor", "1.621,00"); await pg.fill("#s-comp-data", "2026-12-01"); await abrirSecao(pg, 4);

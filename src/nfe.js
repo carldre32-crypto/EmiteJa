@@ -1,4 +1,5 @@
 // Monta o XML da NF-e (modelo 55, layout 4.00) a partir dos dados do formulário.
+import { regimeDaEmpresa } from "./regime.js";
 
 export const NOME_HOMOLOGACAO = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL";
 const UF_CODIGO = { RO:11,AC:12,AM:13,RR:14,PA:15,AP:16,TO:17,MA:21,PI:22,CE:23,RN:24,PB:25,PE:26,AL:27,SE:28,BA:29,MG:31,ES:32,RJ:33,SP:35,PR:41,SC:42,RS:43,MS:50,MT:51,GO:52,DF:53 };
@@ -105,20 +106,6 @@ function pisCofinsXml(grupo, cst, aliq, vProd) {
  * emp: dados da empresa (config). d: dados da nota vindos do formulário.
  * Retorna { xml, chave, total } — XML ainda sem assinatura.
  */
-/**
- * Regime de apuração do IBS/CBS da ME/EPP do Simples na data (AAAA-MM ou AAAA-MM-DD), como no campo regApIBSCBSSN da DPS:
- * 1 = IBS e CBS no Simples ("Simples puro", só destacados); 2 = CBS no Simples e IBS no regime regular; 3 = os dois no regime regular.
- * A opção é semestral (LC 123/2006, art. 13, §§ 9º e 10) e, pela lei, vale a partir de 2027; aqui vale desde regIbsCbsDesde
- * (vazio = sempre), para a Karla poder testar com notas de 2026. Fora do Simples ME/EPP devolve null.
- */
-export function regimeIbsCbs(emp, data) {
-  const crt = Number(emp.crt || 1);
-  if (crt !== 1 && crt !== 2) return null;
-  const mes = String(data || "").slice(0, 7), desde = String(emp.regIbsCbsDesde || "").slice(0, 7);
-  const r = Number(emp.regIbsCbs || 1);
-  return mes >= desde && [2, 3].includes(r) ? r : 1;
-}
-
 export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) {
   validar(emp, d);
   const t = agoraBelem(agora);
@@ -188,7 +175,7 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
     `<cDV>${cDV}</cDV><tpAmb>${tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>${indFinal}</indFinal><indPres>${indPres}</indPres>` +
     `${indIntermed}<procEmi>0</procEmi><verProc>EmiteJa 1.0</verProc></ide>` +
     `<emit><CNPJ>${cnpj}</CNPJ><xNome>${txt(emp.razao)}</xNome>${tag("xFant", txt(emp.fantasia))}${enderEmit}` +
-    `<IE>${dig(emp.ie)}</IE><CRT>${crt}</CRT>${regimeIbsCbs(emp, t.iso) === 3 ? "<tpRegimeIBSCBS>1</tpRegimeIBSCBS>" : ""}</emit>` +
+    `<IE>${dig(emp.ie)}</IE><CRT>${crt}</CRT>${regimeDaEmpresa(emp, t.iso).regAp === 3 ? "<tpRegimeIBSCBS>1</tpRegimeIBSCBS>" : ""}</emit>` +
     `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${nomeDest}</xNome>${enderDest}` +
     `<indIEDest>${indIEDest}</indIEDest>${ieDest ? `<IE>${ieDest}</IE>` : ""}${tag("email", txt(d.dest.email, 60))}</dest>` +
     det.join("") +

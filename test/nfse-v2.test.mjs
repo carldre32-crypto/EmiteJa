@@ -42,13 +42,15 @@ test("DPS: consulta com o Id só em números (o /v2 recusa o prefixo DPS com E24
   finally { s.fechar(); }
 });
 
-test("Produção: endereço /v2 e versão 1.02; Simples no regime regular do IBS/CBS bloqueado só em produção", () => {
+test("Produção: endereço /v2 e versão 1.02; Simples no regime regular do IBS/CBS bloqueado nos dois ambientes a partir de 2027", () => {
   assert.equal(nfse.SEFIN[1], "https://sefin.nfse.gov.br/v2");
   assert.equal(nfse.versaoPadrao(1), "1.02"); assert.equal(nfse.leiautePadrao(1), "20261124");
   const emp = { cnpj: "11343899000161", crt: 1, opSimpNac: 3, cTribNac: "171901", regIbsCbs: 3, regIbsCbsDesde: "2026-01" };
   const d = { descricao: "SERVICO", valor: 100, competencia: "2026-12-01" };
-  assert.throws(() => nfse.montarDps(emp, d, { tpAmb: 1, serie: 1, nDPS: 1 }), /regApIBSCBSSN/);
-  assert.match(nfse.montarDps(emp, d, { tpAmb: 2, serie: 1, nDPS: 1 }).xml, /<regApIBSCBSSN>3</);
+  for (const tpAmb of [1, 2]) {
+    assert.doesNotMatch(nfse.montarDps(emp, d, { tpAmb, serie: 1, nDPS: 1 }).xml, /regApIBSCBSSN/);   // em 2026 a opção não tem efeito
+    assert.throws(() => nfse.montarDps(emp, { ...d, competencia: "2027-01-01" }, { tpAmb, serie: 1, nDPS: 1 }), /regApIBSCBSSN.*Release 4/);
+  }
 });
 
 test("Cancelamento: 5xx ou página HTML é resultado indeterminado (sem 'recusado'); recusa com erros do Sefin continua recusa", async () => {

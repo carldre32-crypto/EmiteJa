@@ -5,7 +5,8 @@
 import https from "node:https";
 import http from "node:http";
 import zlib from "node:zlib";
-import { esc, agoraBelem, docId, cnpjValido, docValido, regimeIbsCbs } from "./nfe.js";
+import { esc, agoraBelem, docId, cnpjValido, docValido } from "./nfe.js";
+import { regimeDaEmpresa } from "./regime.js";
 import { assinar, caList } from "./sefaz.js";
 
 export const SEFIN = {
@@ -81,14 +82,15 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const t = t5.data === t0.data ? t5 : { ...t0, iso: `${t0.data}T00:00:00-03:00` };
   const cLocEmi = dig(emp.cMun || "1501402");
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
-  const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
+  const reg = regimeDaEmpresa(emp, d.competencia || t.data), { opSimpNac, regApTribSN } = reg;
+  if (reg.pendencia) throw erro(reg.pendencia);
 
   // regApIBSCBSSN (NT 009): com a Release 4 ligada vai sempre (ME/EPP), inclusive 1 no Simples puro. Desligada, o Simples puro
-  // sai sem o campo e o regime regular ou híbrido fica bloqueado em produção (no teste o campo segue indo, como antes).
-  const regIbs = opSimpNac === 3 ? regimeIbsCbs(emp, d.competencia || t.data) : null;
-  if (!release4 && regIbs > 1 && Number(tpAmb) === 1) throw erro("Empresa do Simples no regime regular (ou híbrido) do IBS/CBS: o leiaute 1.02 de produção ainda não tem o campo regApIBSCBSSN. O governo prevê o campo na Release 4 (24/12/2026); até lá, emita pelo portal do Emissor Nacional.");
+  // sai sem o campo e o regime regular ou híbrido fica bloqueado nos dois ambientes (o XSD oficial recusa o campo).
+  const regIbs = reg.regAp;
+  if (!release4 && regIbs > 1) throw erro((reg.excesso && regIbs === 2 ? "Empresa do Simples com excesso de sublimite (IBS fora do DAS)" : "Empresa do Simples no regime regular (ou híbrido) do IBS/CBS") + ": o leiaute 1.02 ainda não tem o campo regApIBSCBSSN. O governo prevê o campo na Release 4 (24/12/2026); até lá, emita pelo portal do Emissor Nacional.");
   if (release4 && opSimpNac === 3 && ![1, 2, 3].includes(Number(emp.regIbsCbs))) throw erro("Falta o regime do IBS/CBS desta empresa (Simples puro, híbrido ou regular), em Configuração.");
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 || (release4 && regIbs) ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${regApTribSN}</regApTribSN>` : ""}${regIbs > 1 || (release4 && regIbs) ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && regApTribSN === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
@@ -111,7 +113,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   // Alíquota do ISS na DPS (regras E0625 e afins): não optante usa a do município (não informa); MEI não informa;
   // ME/EPP com ISS apurado pelo Simples (regApTribSN=1) só informa quando o cliente retém o ISS.
   const retido = Number(d.retencao || 1) !== 1;
-  const informaAliq = opSimpNac === 3 && (retido || Number(emp.regApTribSN || 1) !== 1);
+  const informaAliq = opSimpNac === 3 && (retido || regApTribSN !== 1);
   const pAliq = informaAliq && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
   const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao || 1)}</tpRetISSQN>${pAliq}</tribMun>`;
   let totTrib;

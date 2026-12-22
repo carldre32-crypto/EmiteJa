@@ -17,7 +17,7 @@ const vigencias = [
   { de: "2028-01", ate: "2028-12", cbs: 10.4, ibsUf: 0.05, ibsMun: 0.05, cbsProvisoria: true, fonte: "LC 214/2025, arts. 344 e 347 (CBS de 2028 estimada com a referência de 2027 até a resolução do Senado para 2028)" },
 ];
 
-const TRANSICAO = { de: "2027-01", ate: "2027-02" };
+export const TRANSICAO = { de: "2027-01", ate: "2027-02" };
 /** Texto do aviso quando a competência cai em jan ou fev/2027 (transição sem alíquota oficial definida); senão null. */
 export function transicaoNaCompetencia(competencia) {
   const mes = String(competencia || "").slice(0, 7);
@@ -45,7 +45,7 @@ const tag = (xml, nome) => grupo(xml, nome).trim();
 
 /**
  * Confere as alíquotas cheias (antes da redução do cClassTrib) que o Sistema Nacional pôs na NFS-e com as da vigência.
- * regime: 1 Simples puro, 2 híbrido, 3 regular (regApIBSCBSSN), ou "normal" para empresa fora do Simples.
+ * regime: 1 Simples puro, 2 híbrido, 3 regular (regApIBSCBSSN), "mei", ou "normal" para empresa fora do Simples (regimeDaEmpresa(...).apuracao).
  * Devolve { ok, vigencia, divergencias: [texto], aviso } ou null quando não há o que conferir.
  */
 export function conferirNfse(nfseXml, competencia, regime = "normal") {
@@ -58,7 +58,7 @@ export function conferirNfse(nfseXml, competencia, regime = "normal") {
   const lidas = { cbs: num(tag(grupo(val, "fed"), "pCBS")), ibsUf: num(tag(grupo(val, "uf"), "pIBSUF")), ibsMun: num(tag(grupo(val, "mun"), "pIBSMun")) };
   // Em 2027+ no Simples puro (e na CBS do híbrido) o tributo vai no DAS: a NFS-e pode trazer outra conta; não confere.
   const ano = Number(String(competencia).slice(0, 4));
-  const confere = { cbs: ano <= 2026 || regime === "normal" || regime === 3, ibs: ano <= 2026 || regime !== 1 };
+  const confere = { cbs: ano <= 2026 || regime === "normal" || regime === 3, ibs: ano <= 2026 || (regime !== 1 && regime !== "mei") };
   const nomes = { cbs: "CBS", ibsUf: "IBS estadual", ibsMun: "IBS municipal" };
   const divergencias = [];
   for (const k of ["cbs", "ibsUf", "ibsMun"]) {

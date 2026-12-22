@@ -110,6 +110,7 @@ test("Emissão simulada pela tela, Notas com conferência IBS/CBS, DANFSe, Clien
   await pg.fill("#s-doc", "11222333000181"); await pg.fill("#s-nome", "TOMADOR FICTICIO DE TESTE LTDA");
   await pg.fill("#s-cep", "30130000"); await pg.fill("#s-log", "RUA DE TESTE"); await pg.fill("#s-num", "100"); await pg.fill("#s-bairro", "CENTRO"); await pg.fill("#s-cmun", "3106200");
   await pg.click("#s-go");
+  await pg.check("#s-confirm [data-servico]");
   await pg.locator("#s-confirm button", { hasText: "Emitir em teste" }).click();
   await pg.locator("#s-result").filter({ hasText: /autorizada|gerada/i }).waitFor({ timeout: 20000 });
   // a empresa tem código municipal: o Emissor falso recusa com E0314 e, no teste, o EmiteJá reenvia sem ele (etapa 1)
@@ -160,7 +161,7 @@ test("Emissão simulada pela tela, Notas com conferência IBS/CBS, DANFSe, Clien
 test("Conferência IBS/CBS de nota sem IBS/CBS calculado: diz que não há o que comparar", pular, async () => {
   gov.ibsNota = "";
   const antes = new Set(Object.values(await api("/api/notas")).map((n) => n.chave));
-  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICO", valor: 100, competencia: "2026-12-08" } });
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICO", valor: 100, competencia: "2026-12-08", toma: { doc: "11222333000181", nome: "TOMADOR", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "1", bairro: "CENTRO" } } });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   const nota = Object.values(await api("/api/notas")).find((n) => n.tipo === "nfse" && n.status === "autorizada" && !antes.has(n.chave));
   const c = await api(`/api/nfse/conferir-ibscbs?chave=${nota.chave}&e=${encodeURIComponent(ativa)}`);

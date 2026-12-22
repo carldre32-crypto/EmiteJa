@@ -76,6 +76,7 @@ test("Cópia pelo histórico: escolhe campos, competência nova obrigatória, to
   await pg.fill("#s-valor", "1700,00");
   await pg.click("#s-go");
   await pg.locator("#s-confirm dd", { hasText: "nota nova, número próprio" }).waitFor();
+  await pg.check("#s-confirm [data-servico]");
   await pg.click("#s-confirm button.primary");
   await pg.locator("#s-result .result.ok").waitFor({ timeout: 20000 });
   assert.equal(await pg.locator("[data-copia-ativa]").count(), 0);
@@ -114,6 +115,7 @@ test("Lote do mês: sem competência não prepara; com competência copia só os
   assert.equal(await pg.locator(".lote-item", { hasText: "Já emitida de novo" }).count(), 1);   // a original já tem cópia: desmarcada
   assert.match(await pg.locator("#l-rodape button").first().textContent(), /Revisar e emitir 1 nota/);
   await pg.click("#l-rodape button.primary");
+  await pg.click("[data-lote-servico-todas]");
   await pg.click("#l-rodape .confirm button.primary");
   await pg.locator("#l-rodape .result.ok").waitFor({ timeout: 30000 });
   assert.deepEqual(erros, []);
@@ -206,6 +208,7 @@ test("Lote: todas as cópias com exatamente a competência escolhida; item já c
   const n0 = gov.recebidos.length;
   const marcadas = await pg.locator(".lote-item .lote-topo input[type=checkbox]:checked").count();
   await pg.click("#l-rodape button.primary");
+  await pg.click("[data-lote-servico-todas]");
   await pg.click("#l-rodape .confirm button.primary");
   await pg.locator("#l-rodape .result.ok").waitFor({ timeout: 60000 });
   assert.deepEqual(erros, []);

@@ -13,7 +13,7 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { danfseHtml } from "./danfse.js";
-import { visualizarHtml } from "./nfse-visualizar.js";
+import { visualizarHtml, servicoDaDps } from "./nfse-visualizar.js";
 import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
@@ -24,14 +24,15 @@ import * as usuarios from "./usuarios.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
-import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
+import { conferirNfse as conferirIbsCbs, TRANSICAO } from "./ibscbs.js";
 import { previaIbsCbs, classificacaoDaNota, conferirNotaAutorizada } from "./ibscbs-previa.js";
 import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
 import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
-import { regimeIbsCbs } from "./nfe.js";
+import { regimeDaEmpresa, faltaIbsCbsNaNfe } from "./regime.js";
+import { declaracaoDe, direitoReducao, montarDeclaracao, requisitosDe } from "./beneficio.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 // Pasta onde fica "dados": a do EmiteJa.exe (versão antiga) ou, aberta pelo EmiteJa.bat, a pasta acima de "programa".
@@ -140,6 +141,8 @@ function estado() {
     empresa: cfg.empresa,
     cadastro: cadastro.cadastroParaTela(cfg.empresa),
     avisosConfig: avisosConfiguracao(cfg.empresa),
+    transicao: TRANSICAO,
+    beneficio: beneficioParaTela(cfg.empresa),
     copia: { grupos: copia.GRUPOS_COPIA.map(({ id, nome }) => ({ id, nome })), nunca: copia.NUNCA_COPIADOS },
     nfe: cfg.nfe,
     nfse: cfg.nfse,
@@ -147,6 +150,12 @@ function estado() {
     pastaDados: store.DADOS,
     usuario: usuarios.atual(),
   };
+}
+
+// Direito à redução do cClassTrib da Configuração, para a tela: o que o contador precisa declarar e a declaração atual.
+function beneficioParaTela(emp) {
+  const c = dig(emp.cClassTrib), req = requisitosDe(c), hoje = agoraBelem().data;
+  return req && { cClassTrib: c, ...req, exige: direitoReducao(emp, c, hoje, regimeDaEmpresa(emp, hoje)).exige, atual: declaracaoDe(emp, c) };
 }
 
 // Reserva o número sob a trava da empresa. Se outra nota da mesma empresa está sendo enviada agora
@@ -179,6 +188,8 @@ async function comRegistro(acao, b, fn) {
 }
 
 // ---------- NF-e ----------
+// O que identifica o conteúdo da NF-e: tudo menos número, código aleatório, chave e hora.
+const chaveNfe = (xml) => resumir(xml.replace(/ Id="[^"]*"/, "").replace(/<(cNF|nNF|cDV|dhEmi)>[^<]*<\/\1>/g, ""));
 async function emitirNFe(b) {
   exigirCert(); exigirValido(cert);
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
@@ -189,7 +200,10 @@ async function emitirNFe(b) {
   if (docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8) && cert.cnpj) {
     throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   }
-  montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
+  const nfe = montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
+  const falta = tpAmb === 1 && faltaIbsCbsNaNfe(emp, nfe.dhEmi);
+  if (falta) throw usuario("Nenhuma nota foi enviada. " + falta);
+  conferirPrevia(b, chaveNfe(nfe.xml));
 
   // Número já usado/inutilizado exige revisão e consulta. Não repetir a transmissão automaticamente.
   const fim = await emitirNFeUmaVez(b, tpAmb, cfg);
@@ -200,6 +214,7 @@ async function emitirNFeUmaVez(b, tpAmb, cfg) {
   let nfe;
   const reg = await reservarNumero("nfe", tpAmb, (numero, serie, c) => {
     nfe = montarNFe(c.empresa, b.dados, { tpAmb, serie, numero });
+    conferirPrevia(b, chaveNfe(nfe.xml)); // a Configuração pode ter mudado em outro computador
     return { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, competencia: nfe.dhEmi.slice(0, 7), cliente: b.dados.dest.nome, total: nfe.total,
       cnpjPrestador: docId(c.empresa.cnpj), docTomador: docId(b.dados.dest?.doc || b.dados.dest?.cnpj || b.dados.dest?.cpf),
       dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
@@ -343,8 +358,7 @@ function sugerirCadastroDaNota(reg, nfseXml) {
 function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   try {
     const comp = reg.dados?.competencia || reg.competencia;
-    const regime = Number(emp?.crt || 1) === 3 ? "normal" : regimeIbsCbs(emp || {}, comp) || "normal";
-    const c = conferirIbsCbs(nfseXml, comp, regime);
+    const c = conferirIbsCbs(nfseXml, comp, regimeDaEmpresa(emp, comp).apuracao);
     reg.avisoIbsCbs = c?.transicao ? c.aviso : c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
   } catch { /* conferência é só informativa */ }
 }
@@ -487,7 +501,14 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
     if (ib.divergeDaConfiguracao) b = { ...b, classificacaoDaNota: "A classificação IBS/CBS veio da própria nota e é diferente da Configuração atual." };
     if (ib.avisos.length) b = { ...b, avisosIbsCbs: ib.avisos };
   }
-  let opc = { leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() };
+  let opc = opcoesDps(emp, subst);
+  if (!confirmada) {
+    const p = prepararNfse(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], subst });
+    conferirPrevia(b, p.chave);
+    if (b.confirmarServico !== true) throw erroPrevia("confirmar-servico", `Confirme que o serviço prestado é este: ${p.servico.texto}.`);
+    b = { ...b, servicoConfirmado: { texto: p.servico.texto, por: `${quem().usuario} em ${quem().computador}`, em: new Date().toISOString() },
+      ...(p.servico.reducao ? { reducaoAplicada: { reducao: p.previa.classificacao.reducao, ...p.previa.direito.declaracao } } : {}) };
+  }
   if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
   nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   // O número da DPS é automático: o próximo livre. Se o Emissor Nacional disser que ele já existe (E0014, DPS feita
@@ -519,7 +540,7 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, origemFiscal: origemDosCampos(emp, b.dados), ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
-      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
+      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(b.servicoConfirmado ? { servicoConfirmado: b.servicoConfirmado } : {}), ...(b.reducaoAplicada ? { reducaoAplicada: b.reducaoAplicada } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   aoReservar?.(); // número reservado e nota "enviando agora": a trava da emissão já pode ser solta
   const { serie, numero } = reg;
@@ -764,14 +785,31 @@ function previaNfse(b) {
   const loja = b.empresa ? store.lojaDe(String(b.empresa)) : store.atual;
   const emp = loja.config().empresa || {};
   const d = b.dados || {};
-  const crt = Number(emp.crt || 1);
-  const comp = String(d.competencia || "");
-  const regime = crt === 4 ? "mei" : crt === 3 ? "normal" : (/^\d{4}-\d{2}/.test(comp) ? regimeIbsCbs(emp, comp) : null);
-  const p = previaIbsCbs({ competencia: comp, valor: d.valor, classificacao: classificacaoDaNota(emp, d), nbs: d.cNBS || emp.cNBS,
-    regime, simples: crt !== 3, tpAmb: Number(b.tpAmb) || undefined });
+  const comp = String(d.competencia || ""), reg = regimeDaEmpresa(emp, comp), classificacao = classificacaoDaNota(emp, d);
+  // ME/EPP: o regime depende da competência (opção por semestre, sublimite); sem ela, ou com o cadastro incompleto, não se presume.
+  const regime = reg.pendencia || (reg.opSimpNac === 3 && !/^\d{4}-\d{2}/.test(comp)) ? null : reg.apuracao;
+  const p = previaIbsCbs({ competencia: comp, valor: d.valor, classificacao, nbs: d.cNBS || emp.cNBS,
+    regime, simples: reg.opSimpNac !== 1, tpAmb: Number(b.tpAmb) || undefined, direito: direitoReducao(emp, classificacao.cClassTrib, comp, reg) });
   const f = p.classificacao.naTabela ? lc214.fundamento(p.classificacao.cClassTrib, { nbs: d.cNBS || emp.cNBS, token: TOKEN }) : null;
   if (f) p.classificacao.url = f.url;
   return p;
+}
+
+// Monta a NFS-e UMA vez, do mesmo jeito, para a prévia e para a emissão. A chave resume a DPS inteira (fora número, Id e hora)
+// e a conta mostrada na tela: a emissão só segue com a chave da prévia que a pessoa viu (mudou qualquer dado, a chave muda).
+const resumir = (xml, ...mais) => crypto.createHash("sha256").update(JSON.stringify([String(xml), ...mais])).digest("hex");
+const opcoesDps = (emp, subst) => ({ leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() });
+function prepararNfse(emp, dados, { tpAmb, serie, numero = 1, subst }) {
+  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, ...opcoesDps(emp, subst) });
+  const previa = previaNfse({ tpAmb, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
+  const { url: _u, ...classificacao } = previa.classificacao;
+  const chave = resumir(dps.xml.replace(/ Id="[^"]*"/, "").replace(/<dhEmi>[^<]*<\/dhEmi>|<nDPS>[^<]*<\/nDPS>/g, ""), previa.regime, previa.base, previa.aliquotas, previa.valores, classificacao, previa.direito);
+  return { dps, previa, chave, servico: { texto: servicoDaDps(dps.xml), reducao: previa.direito.exige && previa.direito.ok } };
+}
+const erroPrevia = (codigo, texto) => Object.assign(usuario("Nenhuma nota foi enviada. " + texto), { codigo });
+function conferirPrevia(b, chave) {
+  if (!b.previa) throw erroPrevia("previa-ausente", "Veja a prévia desta nota antes de emitir.");
+  if (b.previa !== chave) throw erroPrevia("previa-mudou", "Os dados da nota ou da Configuração mudaram depois da prévia. Clique em \"Revisar e emitir\" de novo para ver a nota atual.");
 }
 
 // A nota desenhada antes do envio (teste e produção): a mesma DPS e as mesmas conferências da emissão, sem certificado.
@@ -781,10 +819,9 @@ function visualizarNfse(b) {
   const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config(), emp = cfg.empresa, dados = b.dados || {};
   const { subst } = substituicaoPedida(b, tpAmb);
   const { serie, numero } = proximoNumero("nfse", tpAmb, cfg);
-  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
-  const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
+  const { dps, previa, chave, servico } = prepararNfse(emp, dados, { tpAmb, serie, numero, subst });
   const ib = decidirIbsCbs(emp, dados, tpAmb), futura = competenciaFutura(dados);
-  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), previa, situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
+  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), previa, chave, servico, situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
     avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
 }
 
@@ -792,7 +829,9 @@ function visualizarNfe(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
   const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config();
   const nfe = montarNFe(cfg.empresa, b.dados || {}, { tpAmb, ...proximoNumero("nfe", tpAmb, cfg) });
-  return { html: danfeHtml(nfe.xml, { previa: true }), situacao: "ok", mensagens: [], avisos: tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente."] : [] };
+  const falta = faltaIbsCbsNaNfe(cfg.empresa, nfe.dhEmi);
+  return { html: danfeHtml(nfe.xml, { previa: true }), chave: chaveNfe(nfe.xml), situacao: falta && tpAmb === 1 ? "bloquear" : "ok", mensagens: falta && tpAmb === 1 ? [falta] : [],
+    avisos: tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente.", ...(falta ? ["Em produção esta nota não sai. " + falta] : [])] : [] };
 }
 // O número que a próxima nota deve levar (só para mostrar; quem reserva é store.reservar).
 function proximoNumero(tipo, tpAmb, cfg) {
@@ -1060,7 +1099,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
-      return res.end(UI);
+      // A tela usa a mesma função de regime do servidor (regime.js). Função no replace: o código não pode ser lido como padrão ($&).
+      return res.end(UI.replace("/*REGIME_DA_EMPRESA*/", () => `const regimeDaEmpresa = (${regimeDaEmpresa.toString()});`));
     }
     const tokenOk = req.headers["x-emiteja-token"] === TOKEN || url.searchParams.get("t") === TOKEN;
     if (!tokenOk) { res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Abra o EmiteJá pelo atalho de novo."); }
@@ -1175,7 +1215,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST") {
       const b = await corpo(req);
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
-      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/usuarios": "administrador",
+      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/empresa/beneficio": "administrador", "/api/usuarios": "administrador",
         "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor", "/api/tomadores/sugestao": "emissor", "/api/nfse/copiar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
@@ -1273,7 +1313,7 @@ const server = http.createServer(async (req, res) => {
           // Sob a trava, relendo a configuração: outro computador pode ter avançado a numeração depois que esta tela abriu.
           // O próximo número nunca volta para um número já usado ou em uso.
           // Origem e data por campo do prestador; origens e sugestões só mudam por aqui e pelo botão da sugestão, nunca vindo da tela.
-          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, ...enviada } = b.empresa || {};
+          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, beneficios: _b, beneficiosHistorico: _h, ...enviada } = b.empresa || {};
           store.atualizarConfig((cfg) => {
             const ed = cadastro.aplicarEdicao(cfg.empresa, enviada, { carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
               origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por: `${quem().usuario} em ${quem().computador}` });
@@ -1293,6 +1333,20 @@ const server = http.createServer(async (req, res) => {
           });
           aposRenomear(store.renomearPeloCnpj());
           registro.operacao("salvar empresa", { empresa: store.ativa });
+          return json(res, 200, estado());
+        }
+        case "/api/empresa/beneficio": {
+          // Declaração do direito à redução: grava a nova e guarda a anterior no histórico (nunca apaga).
+          if (b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const por = `${quem().usuario} em ${quem().computador}`, c = dig(b.cClassTrib);
+          const nova = b.remover === true ? null : montarDeclaracao({ ...b, cClassTrib: c }, por);
+          store.atualizarConfig((cfg) => {
+            const e = cfg.empresa, antes = declaracaoDe(e, c);
+            if (!nova && !antes) throw usuario("Não há declaração para retirar.");
+            e.beneficios = [...(e.beneficios || []).filter((d) => d !== antes), ...(nova ? [nova] : [])];
+            if (antes) e.beneficiosHistorico = [...(e.beneficiosHistorico || []), { ...antes, encerradaPor: por, encerradaEm: new Date().toISOString() }];
+          });
+          registro.operacao(nova ? "declarar direito à redução" : "retirar declaração de redução", { empresa: store.ativa, cClassTrib: c, ...(nova ? { responsavel: nova.responsavel, inicio: nova.inicio, fim: nova.fim } : {}) });
           return json(res, 200, estado());
         }
         case "/api/empresa/sugestao": {
@@ -1341,10 +1395,17 @@ const server = http.createServer(async (req, res) => {
         case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
         case "/api/nfse/regra-ibscbs": { // lote: a situação de IBS/CBS de cada nota antes de emitir (só lê; a emissão confere de novo)
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
-          const emp = store.config().empresa, tpAmb = tpAmbDe(b.tpAmb);
+          const cfg = store.config(), emp = cfg.empresa, tpAmb = tpAmbDe(b.tpAmb);
           return json(res, 200, { itens: (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((d) => {
             const ib = decidirIbsCbs(emp, d || {}, tpAmb);
-            return { situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
+            let p = {};
+            if (ib.situacao !== "bloquear") {
+              const futura = competenciaFutura(d);
+              if (futura) return { situacao: "bloquear", mensagens: [futura], pendencias: [], avisos: ib.avisos };
+              try { const { chave, servico } = prepararNfse(emp, d || {}, { tpAmb, serie: cfg.nfse.serie[tpAmb] }); p = { previa: chave, servico }; }
+              catch (e) { if (!e.usuario) throw e; return { situacao: "bloquear", mensagens: [e.message], pendencias: [], avisos: ib.avisos }; }
+            }
+            return { ...p, situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
           }) });
         }
         case "/api/tomadores/sugestao": {

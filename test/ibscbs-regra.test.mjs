@@ -24,7 +24,9 @@ const SIMPLES = { cnpj: "11343899000161", crt: 1, cTribNac: "171901", cNBS: "113
 const NORMAL = { ...SIMPLES, crt: 3 };
 const MEI = { ...SIMPLES, crt: 4 };
 const GRUPO = { cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };
-const nota = (comp, extra = {}) => ({ competencia: comp, valor: 1621, descricao: "SERVICOS CONTABEIS", ...extra });
+const TOMA = { doc: "44641193000135", nome: "X", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO", cMun: "1501402" }; // 100301 exige endereço (E0239)
+const nota = (comp, extra = {}) => ({ competencia: comp, valor: 1621, descricao: "SERVICOS CONTABEIS", toma: TOMA, ...extra });
+const DECLARADO = { beneficios: [{ cClassTrib: "200052", responsavel: "Contador", inicio: "2026-01-01", fim: "2027-12-31" }] };
 const sit = (emp, d) => R.decidirIbsCbs(emp, d).situacao;
 
 test("Simples, serviço contábil (17.19): facultativo até 31/12/2026, obrigatório a partir de 01/01/2027 (§ 1º, I)", () => {
@@ -73,7 +75,7 @@ test("Fora do Simples: cada alínea do inciso III com a sua data (sem regra gen�
 test("Grupo completo e coerente passa em qualquer data (inclusive antes da obrigação)", () => {
   assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2026-12-01")), "ok");
   assert.equal(sit({ ...SIMPLES, ...GRUPO }, nota("2027-01-01")), "ok");
-  assert.equal(sit({ ...NORMAL, ...GRUPO }, nota("2026-10-01")), "ok");
+  assert.equal(sit({ ...NORMAL, ...GRUPO, ...DECLARADO }, nota("2026-10-01")), "ok");
   // sem cIndOp com cClassTrib tributado (200052): bloqueia, o governo recusaria (Anexo I 1.02, E0860)
   const s1 = R.decidirIbsCbs({ ...SIMPLES, ...GRUPO, cIndOp: "" }, nota("2027-01-01"));
   assert.equal(s1.situacao, "bloquear"); assert.match(s1.mensagens[0], /cIndOp\) é obrigatório \(regra E0860/);
@@ -208,7 +210,7 @@ test("Classificação da nota x Configuração: a da nota nunca é trocada em si
     assert.equal(r.situacao, esperado, nome); assert.equal(r.origem, origem, nome);
     // a DPS leva exatamente a classificação decidida (montarDps e a regra usam a mesma fonte)
     const rt = R.classificacaoEnviada(emp, d);
-    const { xml } = R.montarDps({ ...emp }, { ...d, toma: { doc: "44641193000135", nome: "X" } }, { tpAmb: 2, serie: 1, nDPS: 1 });
+    const { xml } = R.montarDps({ ...emp }, d, { tpAmb: 2, serie: 1, nDPS: 1 });
     if (rt) assert.match(xml, new RegExp(`<CST>${rt.cst}</CST><cClassTrib>${rt.cClassTrib}</cClassTrib>`), nome);
     else assert.doesNotMatch(xml, /<IBSCBS>/, nome);
   }
@@ -314,7 +316,7 @@ test("cIndOp: o Emissor Nacional usa a lista do Anexo VII (E0901 apurado em 17/1
   assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não vale no período atual pelo Anexo I v1\.02.*em produção/);
   assert.equal(ind("020202").situacao, "bloquear");                         // sem ambiente: regra de produção
   d = ind("020202", 2);
-  assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente"]); assert.match(d.mensagens.join(" "), /ambiente de teste/);
+  assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente", "sem-imovel"]); assert.match(d.mensagens.join(" "), /ambiente de teste.*E0932/);
   // só no Anexo VII: confirmação da nota, não bloqueio
   d = ind("020102", 1);
   assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente"]);

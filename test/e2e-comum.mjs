@@ -78,13 +78,25 @@ export async function abrirPrograma(srv, { base, env = {} } = {}) {
     prog.on("exit", (c) => falha(new Error("programa saiu: " + c + " " + s)));
   });
   const URLBASE = url.replace(/\/\?t=.*/, ""), TOKEN = url.split("t=")[1];
-  const api = async (p, body) => {
+  const chamar = async (p, body) => {
     const r = await fetch(URLBASE + p, { method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", "X-EmiteJa-Token": TOKEN }, body: body === undefined ? undefined : JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     return { ok: r.ok, ...j };
   };
+  // Emitir pela tela é: ver a prévia, confirmar o serviço e emitir. Aqui a mesma sequência, salvo quando o teste manda os
+  // próprios campos ou pede semPrevia (para conferir a recusa).
+  const api = async (p, body) => {
+    const m = /^\/api\/(nfe|nfse)\/emitir$/.exec(p);
+    if (!m || body.semPrevia || "previa" in body || body.confirmacao) return chamar(p, body);
+    const v = await chamar(`/api/${m[1]}/visualizar`, body);
+    return chamar(p, { ...body, previa: v.chave, confirmarServico: true });
+  };
   return { BASE, prog, URLBASE, TOKEN, api };
 }
+
+// Declaração do contador de que a empresa tem direito à redução do cClassTrib 200052 (LC 214/2025, art. 127).
+export const declararReducao = (api, empresa, extra = {}) => api("/api/empresa/beneficio", { empresa, cClassTrib: "200052", responsavel: "Contador de Teste", registro: "CRC-PA 000", inicio: "2026-01-01", fim: "2028-12-31",
+  requisitos: { sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true }, ...extra });
 
 // Etapa 7: a emissão de NFS-e fica em cinco seções que abrem e fecham (só a 1ª começa aberta).
 // Abre a seção pelo título, como a pessoa faz, antes de mexer nos campos dela.
