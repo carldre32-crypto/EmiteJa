@@ -31,7 +31,7 @@ import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
 import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
-import { regimeDaEmpresa, faltaIbsCbsNaNfe } from "./regime.js";
+import { regimeDaEmpresa, faltaIbsCbsNaNfe, avisoIbsCbsNaNfe } from "./regime.js";
 import { faltasNfe, textoFaltas } from "./faltas.js";
 import { declaracaoDe, direitoReducao, montarDeclaracao, requisitosDe } from "./beneficio.js";
 
@@ -143,6 +143,7 @@ function estado() {
     cadastro: cadastro.cadastroParaTela(cfg.empresa),
     avisosConfig: avisosConfiguracao(cfg.empresa),
     avisosNfe: avisosNfe(cfg.empresa),
+    avisoNfeFuturo: avisoIbsCbsNaNfe(cfg.empresa, agoraBelem().data),
     municipio: municipio(dig(cfg.empresa.cMun)),
     transicao: TRANSICAO,
     beneficio: beneficioParaTela(cfg.empresa),
@@ -839,9 +840,9 @@ function visualizarNfe(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
   const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config();
   const nfe = montarNFe(cfg.empresa, b.dados || {}, { tpAmb, ...proximoNumero("nfe", tpAmb, cfg) });
-  const falta = faltaIbsCbsNaNfe(cfg.empresa, nfe.dhEmi);
+  const falta = faltaIbsCbsNaNfe(cfg.empresa, nfe.dhEmi), futuro = avisoIbsCbsNaNfe(cfg.empresa, nfe.dhEmi);
   return { html: danfeHtml(nfe.xml, { previa: true }), chave: chaveNfe(nfe.xml), situacao: falta && tpAmb === 1 ? "bloquear" : "ok", mensagens: falta && tpAmb === 1 ? [falta] : [],
-    avisos: tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente.", ...(falta ? ["Em produção esta nota não sai. " + falta] : [])] : [] };
+    avisos: [...(tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente.", ...(falta ? ["Em produção esta nota não sai. " + falta] : [])] : []), ...(futuro ? [futuro] : [])] };
 }
 // O número que a próxima nota deve levar (só para mostrar; quem reserva é store.reservar).
 function proximoNumero(tipo, tpAmb, cfg) {

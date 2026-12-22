@@ -199,8 +199,28 @@ test("Tomador com CPF: dígitos verificadores conferidos (E0239)", () => {
 
 test("NF-e: fora do DAS o grupo IBS/CBS falta (Ato Conjunto 4/2026); Simples puro e MEI seguem", () => {
   assert.match(R.faltaIbsCbsNaNfe(NORMAL, "2026-12-22"), /art\. 1º, I/);
-  assert.match(R.faltaIbsCbsNaNfe(HIBRIDO, "2027-01-02"), /regime regular/);
+  assert.match(R.faltaIbsCbsNaNfe(HIBRIDO, "2027-01-02"), /híbrida.*01\/03\/2027/);
   for (const e of [PURO, MEI, HIBRIDO]) assert.equal(R.faltaIbsCbsNaNfe(e, "2026-12-22"), "");
+});
+
+// Ato Conjunto 4/2026, art. 1º, I e § 1º, II (redação do Ato 7/2026): NF-e do Simples em 01/03/2027.
+const FALTA = (e, data) => R.faltaIbsCbsNaNfe(e, data);
+for (const [nome, emp, quem] of [["Simples puro", PURO, /para o Simples Nacional desde 01\/03\/2027/], ["MEI", MEI, /para o MEI, optante do Simples Nacional, desde 01\/03\/2027/]])
+  test(`NF-e, ${nome}: livre com aviso até 28/02/2027, bloqueada desde 01/03/2027`, () => {
+    for (const d of ["2026-12-22", "2026-12-31", "2027-01-01", "2027-02-28", "2027-02-28T23:59:59-03:00"]) {
+      assert.equal(FALTA(emp, d), "", d); assert.match(R.avisoIbsCbsNaNfe(emp, d), /A partir de 01\/03\/2027.*bloqueada em produção em 01\/03\/2027/, d);
+    }
+    for (const d of ["2027-03-01", "2027-03-01T00:00:00-03:00", "2027-12-31"]) { assert.match(FALTA(emp, d), quem, d); assert.match(FALTA(emp, d), /§ 1º, II.*Ato Conjunto 7\/2026/); assert.doesNotMatch(FALTA(emp, d), /03\/08\/2026/); assert.equal(R.avisoIbsCbsNaNfe(emp, d), "", d); }
+  });
+for (const [nome, emp, quem] of [["híbrido", HIBRIDO, /é híbrida e paga o IBS fora do DAS/], ["regular do Simples", REGULAR_SN, /paga o IBS e a CBS pelo regime regular/], ["excesso de sublimite", SUBLIMITE, /passou do sublimite/]])
+  test(`NF-e, ${nome}: bloqueada desde 01/01/2027, com a data do Simples na mensagem`, () => {
+    for (const d of ["2026-12-22", "2026-12-31T23:59:59-03:00"]) { assert.equal(FALTA(emp, d), "", d); assert.match(R.avisoIbsCbsNaNfe(emp, d), /bloqueada em produção em 01\/01\/2027/, d); }
+    for (const d of ["2027-01-01", "2027-02-28", "2027-03-01"]) { assert.match(FALTA(emp, d), quem, d); assert.match(FALTA(emp, d), /a partir de 01\/03\/2027.*desde 01\/01\/2027, por segurança/); assert.doesNotMatch(FALTA(emp, d), /03\/08\/2026/); assert.equal(R.avisoIbsCbsNaNfe(emp, d), "", d); }
+  });
+test("NF-e, aviso: regime normal e cadastro com pendência não recebem o aviso do Simples; opção só a partir de julho para em março", () => {
+  for (const e of [NORMAL, { ...PURO, regIbsCbs: "" }, {}]) assert.equal(R.avisoIbsCbsNaNfe(e, "2026-12-22"), "");
+  assert.match(R.avisoIbsCbsNaNfe({ ...HIBRIDO, regIbsCbsDesde: "2027-07" }, "2027-02-28"), /em produção em 01\/03\/2027/);
+  assert.match(FALTA({ ...HIBRIDO, regIbsCbsDesde: "2027-07" }, "2027-03-01"), /para o Simples Nacional desde/);
 });
 
 test("A confirmação de uma nota cai se mudar a opção do regime, o sublimite ou a declaração", () => {

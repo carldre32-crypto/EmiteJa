@@ -768,7 +768,7 @@ a{color:var(--accent)}
     $("e-todoMes").checked = emp.emiteTodoMes === true;
     $("e-plataformaDigital").checked = emp.plataformaDigital === true;
     mostrarAConfirmar(emp); $("e-mun-nome").textContent = estado.municipio && dig($("e-cMun").value) ? estado.municipio.join("/") : "Define o município da nota. O nome aparece depois de salvar.";
-    $("n-cad-hint").replaceChildren(...(estado.avisosNfe||[]).map(t => el("div",{}, "Impede a NF-e: " + t)));
+    $("n-cad-hint").replaceChildren(...(estado.avisosNfe||[]).map(t => el("div",{}, "Impede a NF-e: " + t)), ...(estado.avisoNfeFuturo ? [el("div",{}, "Aviso: " + estado.avisoNfeFuturo)] : []));
     rtcVer(); beneficioVer();
     $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
     carregarTomadores();

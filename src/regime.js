@@ -47,12 +47,26 @@ export function regimeDaEmpresa(emp, data) {
 }
 
 /**
- * NF-e de quem apura IBS (e CBS) fora do DAS: o EmiteJá ainda não monta o grupo IBS/CBS da NF-e. Devolve o motivo ou "".
- * Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I: obrigatório desde 03/08/2026 fora do Simples.
+ * O EmiteJá ainda não monta o grupo IBS/CBS da NF-e. Devolve o motivo de a NF-e não poder sair em produção na data, ou "".
+ * NF-e (Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I): fora do Simples, desde 03/08/2026. Simples Nacional e MEI: 01/03/2027 (§ 1º, II, na
+ * redação do Ato Conjunto 7/2026). Simples com o IBS fora do DAS (híbrido, regular, excesso de sublimite) já para em 01/01/2027, por segurança.
  * Pendência só da opção do IBS/CBS não para a NF-e antes de 2027, porque a nota não leva esse dado (o CRT montarNFe confere sempre).
  */
+const NFE_SIMPLES = "2027-03-01", ATO_NFE_SIMPLES = "Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I e § 1º, II, na redação do Ato Conjunto 7/2026";
 export function faltaIbsCbsNaNfe(emp, data) {
+  const r = regimeDaEmpresa(emp, data), dia = String(data).slice(0, 10);
+  if (r.pendencia && (!r.opSimpNac || dia >= "2027-01-01")) return r.pendencia;
+  const fim = "Emita esta NF-e por outro sistema; no EmiteJá só o ambiente de teste continua disponível.";
+  if (r.codigo === "normal") return `Esta empresa apura IBS/CBS pelo regime regular, e o EmiteJá ainda não monta o grupo IBS/CBS da NF-e (obrigatório fora do Simples desde 03/08/2026: Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I). ${fim}`;
+  if (r.ibsFora) return `${r.regAp === 3 ? "Esta empresa do Simples paga o IBS e a CBS pelo regime regular" : r.excesso ? "Esta empresa passou do sublimite do Simples e paga o IBS fora do DAS" : "Esta empresa do Simples é híbrida e paga o IBS fora do DAS"}, e o EmiteJá ainda não monta o grupo IBS/CBS da NF-e. Para o Simples ele é obrigatório a partir de 01/03/2027 (${ATO_NFE_SIMPLES}); com imposto fora do DAS, o EmiteJá bloqueia a produção desde 01/01/2027, por segurança. ${fim}`;
+  if (r.codigo && dia >= NFE_SIMPLES) return `O grupo IBS/CBS da NF-e é obrigatório para ${r.codigo === "mei" ? "o MEI, optante do Simples Nacional," : "o Simples Nacional"} desde 01/03/2027 (${ATO_NFE_SIMPLES}), e o EmiteJá ainda não monta esse grupo. ${fim}`;
+  return "";
+}
+
+/** Simples e MEI, enquanto a NF-e ainda sai: desde quando ela vai parar em produção. "" se não se aplica ou se já está parada. */
+export function avisoIbsCbsNaNfe(emp, data) {
   const r = regimeDaEmpresa(emp, data);
-  if (r.pendencia && (!r.opSimpNac || String(data).slice(0, 7) >= "2027-01")) return r.pendencia;
-  return r.ibsFora ? "Esta empresa apura IBS/CBS pelo regime regular, e o EmiteJá ainda não monta o grupo IBS/CBS da NF-e (obrigatório fora do Simples desde 03/08/2026: Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I). Emita esta NF-e por outro sistema." : "";
+  if (r.pendencia || faltaIbsCbsNaNfe(emp, data)) return "";
+  const para = ["2027-01-01", "2027-02-01", NFE_SIMPLES].find((d) => faltaIbsCbsNaNfe(emp, d));
+  return `A partir de 01/03/2027 a NF-e ${r.codigo === "mei" ? "do MEI" : "do Simples Nacional"} precisa do grupo IBS/CBS (${ATO_NFE_SIMPLES}), que o EmiteJá ainda não monta. Sem isso pronto, a NF-e desta empresa será bloqueada em produção em ${para.split("-").reverse().join("/")}.`;
 }
