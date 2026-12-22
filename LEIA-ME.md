@@ -103,7 +103,7 @@ A aba **Serviço (NFS-e)** é dividida em cinco seções. Clique no título para
 
 Competência futura (depois de hoje) dá para visualizar, com aviso, mas não para enviar: o governo recusa (E0015).
 
-Clique em **Visualizar a nota** para ver a folha como vai sair (DANFSe com a marca "PRÉVIA"), no ambiente de teste ou no oficial. Nada é enviado, gravado ou numerado. Número, chave e município de incidência ficam em branco porque o governo é que define; IBS/CBS e ISS retido são previsão. O mesmo botão está no quadro de confirmação e em cada nota do **Lote do mês**, e também na aba **Produto (NF-e)**.
+Clique em **Visualizar a nota** para ver a folha como vai sair (DANFSe com a marca "PRÉVIA"), no ambiente de teste ou no oficial. Nada é enviado, gravado ou numerado. Número, chave e município de incidência ficam em branco porque o governo é que define; IBS/CBS e ISS retido são previsão. Acima da folha e no quadro de confirmação aparece a **redução de IBS/CBS**: percentual, motivo, base legal (abre o PDF da LC 214 grifado) e quanto muda em reais. O percentual vem do cClassTrib; se a empresa cumpre os requisitos da lei, quem confirma é o contador. O mesmo botão está no quadro de confirmação e em cada nota do **Lote do mês**, e também na aba **Produto (NF-e)**.
 
 Clique em **Revisar e emitir NFS-e**, confira o resumo e confirme.
 

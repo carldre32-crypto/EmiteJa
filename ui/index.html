@@ -1483,6 +1483,21 @@ a{color:var(--accent)}
       aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),
       competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim(), ...(copiandoDe ? copiaExtra : {}) };
   }
+  // Redução de IBS/CBS desta nota: percentual, motivo, base legal (PDF grifado) e quanto muda. p: resposta de previa-ibscbs.
+  function blocoReducao(p){
+    const c = p.classificacao, R = c.reducao, box = (tit, ...x) => el("div",{class:"prev","data-reducao":""}, el("b",{}, tit), ...x);
+    const dica = (...x) => el("span",{class:"hint"}, ...x);
+    if(!c.cClassTrib) return box("Sem redução de IBS/CBS", dica("A nota vai sem CST e cClassTrib, e é o cClassTrib que define a redução."));
+    if(!R) return box("Redução de IBS/CBS não identificada", dica(`O cClassTrib ${c.cClassTrib} não está na tabela oficial.`));
+    const lei = c.url ? el("a",{href:linkLei({url:c.url}), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, c.artigo) : c.artigo;
+    const tem = R.cbs || R.ibsUf || R.ibsMun, igual = R.cbs===R.ibsUf && R.cbs===R.ibsMun;
+    const motivo = dica(`Motivo: ${c.descricao.replace(/\.+$/, "")} (cClassTrib ${c.cClassTrib}). Base legal: `, lei, ".");
+    if(!tem) return box("Sem redução de IBS/CBS", motivo);
+    const A = p.aliquotas, cheio = A && r2(p.base.bc*A.ibsUf.cheia/100) + r2(p.base.bc*A.ibsMun.cheia/100) + r2(p.base.bc*A.cbs.cheia/100);
+    return box(igual ? `Redução de ${pctR(R.cbs)} no IBS e na CBS` : `Redução de ${pctR(R.cbs)} na CBS, ${pctR(R.ibsUf)} no IBS estadual e ${pctR(R.ibsMun)} no IBS municipal`, motivo,
+      el("span",{}, A ? `IBS/CBS previsto: ${brl(cheio)} sem a redução, ${brl(p.valores.total)} com ela (menos ${brl(cheio - p.valores.total)}).` : "O valor em reais não é calculado neste caso; o percentual vale do mesmo jeito."),
+      dica((c.admitidaPeloNbs===true ? "Conferido: este cClassTrib é aceito para o NBS da nota. " : c.admitidaPeloNbs===false ? "Atenção: este cClassTrib não é aceito para o NBS da nota. " : "Não deu para conferir o cClassTrib com o NBS da nota. ") + "O EmiteJá não verifica se a empresa cumpre os requisitos da lei; quem confirma é o contador."));
+  }
   // Mostra a nota desenhada como vai sair, antes de enviar. O servidor só monta e devolve a folha: nada é enviado nem numerado.
   async function visualizarNota(tipo, bt, onde, dados, substituir){
     bt.disabled = true;
@@ -1495,6 +1510,7 @@ a{color:var(--accent)}
         el("h3",{}, "Como a nota vai sair · " + (prod ? "PRODUÇÃO (nota real)" : "teste (sem valor fiscal)")),
         el("span",{class:"hint"}, tipo==="nfse" ? "Nada foi enviado. Campo com traço está vazio na nota ou é o governo que define (número da NFS-e, chave, município de incidência). Os valores de IBS/CBS e de ISS retido são previsão do EmiteJá." : "Nada foi enviado. A chave de acesso e o protocolo só existem depois da emissão. O número é o próximo livre agora."),
         r.situacao==="bloquear" ? el("div",{class:"result err"}, "Assim esta nota não sai: " + r.mensagens.join(" ")) : r.situacao==="confirmar" ? el("div",{class:"result wait"}, "Na emissão será pedida uma confirmação: " + r.mensagens.join(" ")) : null,
+        r.previa ? blocoReducao(r.previa) : null,
         r.avisos.length ? el("ul",{class:"hint"}, ...r.avisos.map(a => el("li",{}, a))) : null, folha), el("div",{class:"pe"}, fechar));
       dlg.addEventListener("close", () => dlg.remove());
       document.body.append(dlg); dlg.showModal(); fechar.focus();
@@ -1532,8 +1548,10 @@ a{color:var(--accent)}
       }
     };
     go.onclick = () => enviar();
+    const reducao = el("div",{});
+    api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: d }).then(p => reducao.replaceChildren(blocoReducao(p))).catch(e => reducao.replaceChildren(el("span",{class:"hint"}, "Não consegui mostrar a redução de IBS/CBS: " + e.message)));
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
-      el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), el("span",{class:"hint"}, prod ? "Vai para: sefin.nfse.gov.br/v2 · versão 1.02" : "Vai para: Produção Restrita (sefin.producaorestrita.nfse.gov.br) · versão 1.02"), dl,
+      el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), el("span",{class:"hint"}, prod ? "Vai para: sefin.nfse.gov.br/v2 · versão 1.02" : "Vai para: Produção Restrita (sefin.producaorestrita.nfse.gov.br) · versão 1.02"), dl, reducao,
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
       el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:(ev)=>visualizarNota("nfse", ev.currentTarget, $("s-result"), d, substituir)},"Visualizar a nota"), el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };

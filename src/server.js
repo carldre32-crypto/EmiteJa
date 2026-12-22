@@ -784,7 +784,7 @@ function visualizarNfse(b) {
   const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
   const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
   const ib = decidirIbsCbs(emp, dados, tpAmb), futura = competenciaFutura(dados);
-  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
+  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), previa, situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
     avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
 }
 

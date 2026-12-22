@@ -20,7 +20,7 @@ export function visualizarHtml(dpsXml, { emp, dados, previa }) {
   const cMun = dig(emp.cMun);
   const emit = `<emit><CNPJ>${docId(emp.cnpj)}</CNPJ>${tag("xNome", emp.razao)}<enderNac>${tag("xLgr", emp.logradouro)}${tag("nro", emp.numero)}${tag("xCpl", emp.complemento)}${tag("xBairro", emp.bairro)}${tag("cMun", cMun)}${tag("UF", municipio(cMun)?.[1])}${tag("CEP", dig(emp.cep))}</enderNac></emit>`;
   let ibs = "";
-  const v = previa.valores, a = previa.aliquotas;
+  const v = previa.valores, a = previa.aliquotas, red = previa.classificacao.reducao;
   if (v && /<IBSCBS>/.test(dpsXml)) {
     // vTotNF só em 2026 (IBS/CBS de teste, fora do total); depois disso quem define é o Sistema Nacional.
     const tot = previa.competencia.startsWith("2026") ? tag("vTotNF", liq) : "";
@@ -30,6 +30,9 @@ export function visualizarHtml(dpsXml, { emp, dados, previa }) {
       `<fed>${tag("pCBS", a.cbs.cheia)}${tag("pRedAliqCBS", a.cbs.reducao)}${tag("pAliqEfetCBS", a.cbs.efetiva)}</fed></valores>` +
       `<totCIBS>${tot}<gIBS>${tag("vIBSTot", r2(v.ibs))}<gIBSUFTot>${tag("vIBSUF", r2(v.ibsUf))}</gIBSUFTot><gIBSMunTot>${tag("vIBSMun", r2(v.ibsMun))}</gIBSMunTot></gIBS><gCBS>${tag("vCBS", r2(v.cbs))}</gCBS></totCIBS></IBSCBS>`;
   }
+  // Sem valores (ex.: jan e fev/2027) o percentual de redução ainda aparece: vem da tabela do cClassTrib, não da alíquota.
+  else if (/<IBSCBS>/.test(dpsXml) && red && (red.ibsUf || red.ibsMun || red.cbs))
+    ibs = `<IBSCBS><valores><uf>${tag("pRedAliqUF", red.ibsUf)}</uf><mun>${tag("pRedAliqMun", red.ibsMun)}</mun><fed>${tag("pRedAliqCBS", red.cbs)}</fed></valores></IBSCBS>`;
   const xml = `<NFSe><infNFSe>${tag("xLocEmi", nomeMun(lido(dpsXml, "cLocEmi")))}${tag("xLocPrestacao", nomeMun(lido(dpsXml, "cLocPrestacao")))}` +
     `${tag("xTribNac", ANEXO_B.codigos[lido(dpsXml, "cTribNac")])}${emit}` +
     `<valores>${iss ? tag("vBC", r2(valor)) + tag("pAliqAplic", aliq) + tag("vISSQN", iss) + tag("vTotalRet", iss) : ""}${tag("vLiq", liq)}</valores>${ibs}${dpsXml}</infNFSe></NFSe>`;

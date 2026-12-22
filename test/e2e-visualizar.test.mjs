@@ -51,6 +51,7 @@ test("ISS retido entra no líquido; jan/2027 não inventa IBS/CBS; dado que falt
   assert.match(ret, /VALOR LÍQUIDO DA NFS-e\|R\$ 950,00/);
   const jan = await ver(1, { competencia: "2027-01-05" });
   assert.match(texto(jan.html), /Valor Total Apurado - CBS\|-/);
+  assert.match(texto(jan.html), /Red\. Alíquota CBS\|30,00 % \/ 30,00 % \/ 30,00 %/);  // o percentual não depende da alíquota
   assert.ok(jan.avisos.some((a) => /período de transição/.test(a)));
   // competência futura: a folha abre com o aviso, mas o envio é barrado nos dois ambientes (E0015)
   const amanha = new Date(Date.now() + 21 * 3600e3).toISOString().slice(0, 10);
@@ -83,6 +84,12 @@ test("Tela: o botão abre a folha nos dois ambientes, também no quadro de confi
     const dlg = pg.locator("dialog[data-visualizar]");
     await dlg.waitFor();
     assert.match(await dlg.locator("h3").innerText(), t);
+    const red = dlg.locator("[data-reducao]");
+    const tRed = (await red.innerText()).replace(/\u00a0/g, " ");
+    assert.match(tRed, /Redução de 30,00% no IBS e na CBS/);
+    assert.match(tRed, /profissões intelectuais \(cClassTrib 200052\)\. Base legal: LC 214\/2025, Art\. 127/);
+    assert.match(tRed, /R\$ 10,00 sem a redução, R\$ 7,00 com ela \(menos R\$ 3,00\)/);
+    assert.match(await red.locator("a").getAttribute("href"), /\/api\/lc214\/pdf\?c=200052.*#page=66/);
     const folha = pg.frameLocator("dialog[data-visualizar] iframe");
     await folha.getByText("CLIENTE DE TESTE LTDA").waitFor();
     if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await pg.screenshot({ path: path.join(PRINTS, `visualizar-${nome}.png`) }); await folha.locator(".pag").screenshot({ path: path.join(PRINTS, `folha-${nome}.png`) }); }
@@ -90,6 +97,8 @@ test("Tela: o botão abre a folha nos dois ambientes, também no quadro de confi
     await dlg.waitFor({ state: "detached" });
   }
   await pg.click("#s-go");
+  await pg.locator("#s-confirm [data-reducao]").getByText("Redução de 30,00% no IBS e na CBS").waitFor();
+  if (PRINTS) await pg.locator("#s-confirm").screenshot({ path: path.join(PRINTS, "confirmar-reducao.png") });
   await pg.locator("#s-confirm").getByRole("button", { name: "Visualizar a nota" }).click();
   await pg.locator("dialog[data-visualizar]").waitFor();
   assert.equal(gov.recebidos.length, 0);
