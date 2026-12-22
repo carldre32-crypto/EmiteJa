@@ -25,7 +25,7 @@ function digitais(reg) {
 before(async () => {
   if (!chromium) return;
   srv = await emissorFalso();
-  ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv));
+  ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv, { env: { EMITEJA_HOJE: "2027-12-31" } }));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
   const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", aliqIss: "2", fone: "9132428603",

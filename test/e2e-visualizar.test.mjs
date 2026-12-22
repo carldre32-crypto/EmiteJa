@@ -52,6 +52,15 @@ test("ISS retido entra no líquido; jan/2027 não inventa IBS/CBS; dado que falt
   const jan = await ver(1, { competencia: "2027-01-05" });
   assert.match(texto(jan.html), /Valor Total Apurado - CBS\|-/);
   assert.ok(jan.avisos.some((a) => /período de transição/.test(a)));
+  // competência futura: a folha abre com o aviso, mas o envio é barrado nos dois ambientes (E0015)
+  const amanha = new Date(Date.now() + 21 * 3600e3).toISOString().slice(0, 10);
+  const fut = await ver(1, { competencia: amanha });
+  assert.ok(fut.html); assert.equal(fut.situacao, "bloquear"); assert.match(fut.mensagens[0], /é futura.*E0015/);
+  for (const amb of [1, 2]) {
+    const em = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: amb, confirmarProducao: true, dados: { ...DADOS, competencia: amanha } });
+    assert.equal(em.ok, false); assert.match(em.erro, /^Nenhuma nota foi enviada\..*E0015/);
+  }
+  assert.ok(!(await ver(1, { competencia: new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) })).mensagens.some((m) => /futura/.test(m)), "hoje pode");
   const falta = await ver(1, { descricao: "" });
   assert.equal(falta.ok, false); assert.match(falta.erro, /descrição do serviço/);
   assert.equal((await ver(3)).ok, false);

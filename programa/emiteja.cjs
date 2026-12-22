@@ -92351,6 +92351,11 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   } catch {
   }
 }
+function competenciaFutura(d2) {
+  const c2 = String(d2?.competencia || "").slice(0, 10);
+  const hoje = SIMULADO && process.env.EMITEJA_HOJE || agoraBelem().data;
+  return c2 > hoje ? `A compet\xEAncia ${c2.split("-").reverse().join("/")} \xE9 futura: o governo recusa compet\xEAncia depois da data de emiss\xE3o (E0015). Envie a partir desse dia ou corrija a compet\xEAncia.` : "";
+}
 async function emitirNFSe(b2) {
   if (b2.confirmacao) {
     if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Selecione a empresa da nota recusada.");
@@ -92362,6 +92367,8 @@ async function emitirNFSe(b2) {
   if (b2.empresa && b2.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b2.tpAmb);
   if (tpAmb === 1 && b2.confirmarProducao !== true) throw usuario("Confirme que esta \xE9 uma nota real antes de emitir em produ\xE7\xE3o.");
+  const futura = competenciaFutura(b2.dados);
+  if (futura) throw usuario("Nenhuma nota foi enviada. " + futura);
   const cfg = store.config();
   const emp = cfg.empresa;
   if (!procuracao && cert2.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert2.cnpj).slice(0, 8)) throw usuario(`O certificado aberto \xE9 do CNPJ ${cert2.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
@@ -92816,11 +92823,11 @@ function visualizarNfse(b2) {
   const { serie, numero } = proximoNumero("nfse", tpAmb, cfg);
   const dps = montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
   const previa = previaNfse({ ...b2, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
-  const ib = decidirIbsCbs(emp, dados, tpAmb);
+  const ib = decidirIbsCbs(emp, dados, tpAmb), futura = competenciaFutura(dados);
   return {
     html: visualizarHtml(dps.xml, { emp, dados, previa }),
-    situacao: ib.situacao,
-    mensagens: ib.situacao === "ok" ? [] : ib.mensagens,
+    situacao: futura ? "bloquear" : ib.situacao,
+    mensagens: [futura, ...ib.situacao === "ok" ? [] : ib.mensagens].filter(Boolean),
     avisos: [...ib.avisos, ...previa.pendencias.filter((p2) => p2.tipo !== "ausente").map((p2) => p2.texto), ...previa.avisos.filter((a2) => a2.campo === "ambiente").map((a2) => a2.texto)]
   };
 }

@@ -349,6 +349,13 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   } catch { /* conferência é só informativa */ }
 }
 
+// Regra E0015 do Emissor Nacional: a competência não pode ser posterior à data de emissão (hoje, em Belém).
+function competenciaFutura(d) {
+  const c = String(d?.competencia || "").slice(0, 10);
+  const hoje = (SIMULADO && process.env.EMITEJA_HOJE) || agoraBelem().data; // EMITEJA_HOJE: só nos testes com o governo simulado
+  return c > hoje ? `A competência ${c.split("-").reverse().join("/")} é futura: o governo recusa competência depois da data de emissão (E0015). Envie a partir desse dia ou corrija a competência.` : "";
+}
+
 async function emitirNFSe(b) {
   if (b.confirmacao) {
     // Antes de tudo (até do certificado): a confirmação só vale na empresa e na pasta de dados onde nasceu.
@@ -361,6 +368,8 @@ async function emitirNFSe(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
   const tpAmb = tpAmbDe(b.tpAmb);
   if (tpAmb === 1 && b.confirmarProducao !== true) throw usuario("Confirme que esta é uma nota real antes de emitir em produção.");
+  const futura = competenciaFutura(b.dados);
+  if (futura) throw usuario("Nenhuma nota foi enviada. " + futura);
   const cfg = store.config();
   const emp = cfg.empresa;
   if (!procuracao && cert.cnpj && docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8)) throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
@@ -774,8 +783,8 @@ function visualizarNfse(b) {
   const { serie, numero } = proximoNumero("nfse", tpAmb, cfg);
   const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
   const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
-  const ib = decidirIbsCbs(emp, dados, tpAmb);
-  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), situacao: ib.situacao, mensagens: ib.situacao === "ok" ? [] : ib.mensagens,
+  const ib = decidirIbsCbs(emp, dados, tpAmb), futura = competenciaFutura(dados);
+  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
     avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
 }
 
