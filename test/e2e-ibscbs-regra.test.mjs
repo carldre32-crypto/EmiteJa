@@ -105,11 +105,15 @@ test("Servidor: gTribRegular, Anexo VIII e Anexo B bloqueiam sem confirmação q
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "030103" });
   assert.match((await emitir({ ...DADOS, competencia: "2026-12-03" })).erro, /Anexo VII v1\.03.*E0901/);
   assert.equal(gov.recebidos.length, antes);
-  // 020202 (Anexo VII sim, Anexo I "não vale"): no teste só sai com a confirmação desta nota
+  // 020202 na contabilidade: não sai em nenhum ambiente, nem mandando uma confirmação; o cadastro e as notas não mudam
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "020202" });
-  const c = await emitir({ ...DADOS, competencia: "2026-12-03" });
-  assert.equal(c.ok, false); assert.deepEqual(c.pendencias, ["cindop-divergente", "sem-imovel"]); assert.equal(gov.recebidos.length, antes);
-  assert.equal((await emitir({ ...DADOS, competencia: "2026-12-03" }, { confirmarSemIbsCbs: c.confirmacao })).status, "autorizada");
+  const notasAntes = JSON.stringify(notas()), d3 = { ...DADOS, competencia: "2026-12-03" };
+  const vis = (await api("/api/nfse/regra-ibscbs", { empresa: ativa, tpAmb: 2, itens: [d3] })).itens[0]; assert.equal(vis.situacao, "bloquear"); assert.equal(vis.confirmacao, undefined);
+  for (const extra of [{}, { confirmarSemIbsCbs: "qualquer" }, { confirmarSemIbsCbs: true }]) for (const tpAmb of [1, 2]) {
+    const c = await api("/api/nfse/emitir", { empresa: ativa, tpAmb, dados: d3, confirmarServico: true, confirmarProducao: true, ...extra });
+    assert.equal(c.ok, false); assert.match(c.erro, /020202.*Use 100301/); assert.equal(c.confirmacao, undefined);
+  }
+  assert.equal(gov.recebidos.length, antes); assert.equal(JSON.stringify(notas()), notasAntes); assert.equal((await api("/api/estado")).empresa.cIndOp, "020202");
   // 100302: vale nas duas tabelas, diverge do INDOP do Anexo VIII: sai, com o aviso gravado na nota
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100302" });
   const ok = await emitir({ ...DADOS, competencia: "2026-12-04" });

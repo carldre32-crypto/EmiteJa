@@ -9,7 +9,7 @@ import ANEXO_B from "./anexo-b.json";
 import CINDOP from "./cindop.json";
 import { classTribDoNbs, nbsNoAnexoB, FONTE_ANEXO_VIII } from "./nbs-correlacao.js";
 import { CRONOGRAMA } from "./ibscbs-cronograma.js";
-import { agoraBelem, docId } from "./nfe.js";
+import { agoraBelem, docValido } from "./nfe.js";
 import { regimeDaEmpresa } from "./regime.js";
 import { faltasNfse } from "./faltas.js";
 import { direitoReducao, temReducao } from "./beneficio.js";
@@ -155,8 +155,9 @@ export function problemasDoGrupo(rt, { cNBS, competencia, tpAmb, cTribNac, regim
       : `O NBS ${nbs} não está no Anexo VIII, e o validador da Calculadora da RFB não admite o cClassTrib ${rt.cClassTrib} para ele.`);
   }
   if (rt.cIndOp && !/^[0-9]{6}$/.test(rt.cIndOp)) p.push(`O indicador da operação (cIndOp) precisa ter 6 dígitos; está "${rt.cIndOp}".`);
+  else if (imovelNaContabilidade(rt.cIndOp, cNBS, cTribNac)) p.push(MSG_IMOVEL_CONTABILIDADE);
   else if (rt.cIndOp) p.push(...conferirIndOp(rt.cIndOp, tpAmb).erros);
-  if (faltaImovel(rt.cIndOp, cTribNac) && Number(tpAmb) !== 2) p.push(msgImovel(rt.cIndOp));
+  if (!imovelNaContabilidade(rt.cIndOp, cNBS, cTribNac) && faltaImovel(rt.cIndOp, cTribNac) && Number(tpAmb) !== 2) p.push(msgImovel(rt.cIndOp));
   // Anexo I da DPS 1.02 (10/12/2026), regras E0860/E0859: cIndOp obrigatório se o cClassTrib exige o grupo IBS/CBS, proibido se não.
   if (tab?.exigeGrupoIbsCbs === true && !rt.cIndOp) p.push(`O cClassTrib ${rt.cClassTrib} tem tributação de IBS/CBS: o indicador da operação (cIndOp) é obrigatório (regra E0860 do Emissor Nacional).`);
   if (tab?.exigeGrupoIbsCbs === false && rt.cIndOp) p.push(`O cClassTrib ${rt.cClassTrib} não tem tributação de IBS/CBS: o indicador da operação (cIndOp) não pode ir na nota (regra E0859 do Emissor Nacional).`);
@@ -175,10 +176,16 @@ const SERVICO_SEM_IMOVEL = ["070201", "070202", "070401", "070501", "070502", "0
 const faltaImovel = (cIndOp, cTribNac) => INDOP_IMOVEL.includes(cIndOp) && !SERVICO_SEM_IMOVEL.includes(dig(cTribNac));
 const msgImovel = (c) => `O indicador da operação (cIndOp) ${c} é de serviço sobre bem imóvel e exige o grupo de dados do imóvel (regra E0932 do Emissor Nacional), que o EmiteJá não monta. Confira se o serviço é mesmo sobre um imóvel.`;
 
+// Contabilidade com o cIndOp de serviço sobre imóvel: errado pela LC 214/2025 (art. 11, II x art. 11, X) e pelo Anexo VIII, que só relaciona
+// 100301 ao item 17.19. Bloqueia nos dois ambientes, sem confirmação (a Produção Restrita autorizou notas assim: autorização não prova o código).
+// Vale pelo NBS ou pelo código do serviço, para um NBS errado não abrir caminho. Fora da contabilidade o 020202 segue as próprias regras.
+const imovelNaContabilidade = (cIndOp, cNBS, cTribNac) => cIndOp === "020202" && (dig(cNBS) === "113022100" || dig(cTribNac) === "171901");
+const MSG_IMOVEL_CONTABILIDADE = "O indicador da operação (cIndOp) 020202 é de serviço prestado fisicamente sobre bem imóvel (LC 214/2025, art. 11, II) e não serve para contabilidade. Use 100301, o que o Anexo VIII v1.02 relaciona ao serviço contábil (item 17.19, NBS 113022100), e corrija em Configuração. O bloqueio vale no teste e na produção e não pode ser confirmado.";
+
 /** Regra E0239: com cIndOp cujo local é o endereço do tomador, a nota precisa de CPF/CNPJ e endereço no país. Devolve o texto do que falta ou "". */
 function faltaTomador(rt, toma) {
   if (DADOS.classTrib[rt.cClassTrib]?.exigeGrupoIbsCbs !== true || CINDOP.codigos[rt.cIndOp]?.local !== "Endereço do Tomador/Adquirente") return "";
-  const t = toma || {}, falta = [[docId(t.doc), "CPF ou CNPJ"], [dig(t.cMun).length === 7, "código IBGE da cidade"], [dig(t.cep).length === 8, "CEP"], [String(t.logradouro || "").trim(), "logradouro"], [String(t.bairro || "").trim(), "bairro"]].filter(([ok]) => !ok).map(([, n]) => n);
+  const t = toma || {}, falta = [[docValido(t.doc), "CPF ou CNPJ válido"], [dig(t.cMun).length === 7, "código IBGE da cidade"], [dig(t.cep).length === 8, "CEP"], [String(t.logradouro || "").trim(), "logradouro"], [String(t.numero || "").trim(), "número (se não houver, S/N)"], [String(t.bairro || "").trim(), "bairro"]].filter(([ok]) => !ok).map(([, n]) => n);
   return falta.length ? `Com o indicador da operação (cIndOp) ${rt.cIndOp}, o local do IBS/CBS é o endereço do tomador, e o Emissor Nacional recusa a nota sem esse endereço (regra E0239). Falta no tomador: ${falta.join(", ")}.` : "";
 }
 
@@ -191,7 +198,7 @@ const msgNbsForaDoAnexoB = (nbs) => `O NBS ${nbs} não existe na lista NBS do An
  * Nacional confere a existência pela lista do Anexo VII. Regra:
  * - fora do Anexo VII: bloqueia (E0901), mesmo que o Anexo I o dê como válido;
  * - no Anexo VII mas "não vale" no Anexo I (ex.: 020202): bloqueia em produção; no ambiente de teste (tpAmb 2) pede
- *   confirmação, para apurar o que o governo responde (ainda não testado);
+ *   confirmação (na contabilidade o 020202 nem chega aqui: imovelNaContabilidade);
  * - no Anexo VII e fora do Anexo I (ex.: 020102): pede confirmação;
  * - no Anexo VII e válido no Anexo I: passa; aviso se o Anexo I diz que deixa de valer na data futura ainda sem data
  *   (shortcut: só a coluna atual decide; quando a data sair, usar a vigência na competência).
@@ -244,7 +251,7 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
   const rt = classificacaoEnviada(emp, d);
   if (rt) {
     const p = problemasDoGrupo(rt, { cNBS: d.cNBS || emp.cNBS, competencia: comp, tpAmb, cTribNac: d.cTribNac || emp.cTribNac, regime });
-    const direito = direitoReducao(emp, rt.cClassTrib, comp, regime), semToma = faltaTomador(rt, d.toma);
+    const direito = direitoReducao(emp, rt.cClassTrib, comp, regime), semToma = faltaTomador(imovelNaContabilidade(rt.cIndOp, nbs, d.cTribNac || emp.cTribNac) ? { ...rt, cIndOp: "100301" } : rt, d.toma);
     if (direito.exige && !direito.ok) p.push(direito.motivo);
     if (semToma) p.push(semToma);
     if (p.length) return { ...base, situacao: "bloquear", mensagens: p };

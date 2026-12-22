@@ -312,10 +312,11 @@ test("cIndOp: o Emissor Nacional usa a lista do Anexo VII (E0901 apurado em 17/1
     assert.equal(d.situacao, "bloquear", c); assert.match(d.mensagens.join(" "), /não está na lista de NFS-e do Anexo VII v1\.03.*030103.*E0901/);
   }
   // no Anexo VII e "não vale" no Anexo I: produção bloqueia; teste pede confirmação para apurar
-  d = ind("020202", 1);
+  const ind2 = (c, tpAmb) => R.decidirIbsCbs({ ...comNbs("124069000", "000", "000001", c), cTribNac: "071001" }, nota("2026-12-02"), tpAmb); // limpeza (item 07.10)
+  d = ind2("020202", 1);
   assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não vale no período atual pelo Anexo I v1\.02.*em produção/);
-  assert.equal(ind("020202").situacao, "bloquear");                         // sem ambiente: regra de produção
-  d = ind("020202", 2);
+  assert.equal(ind2("020202").situacao, "bloquear");                         // sem ambiente: regra de produção
+  d = ind2("020202", 2);
   assert.equal(d.situacao, "confirmar"); assert.deepEqual(d.pendencias, ["cindop-divergente", "sem-imovel"]); assert.match(d.mensagens.join(" "), /ambiente de teste.*E0932/);
   // só no Anexo VII: confirmação da nota, não bloqueio
   d = ind("020102", 1);

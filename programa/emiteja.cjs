@@ -87094,9 +87094,14 @@ var cnpjValido = (s2) => {
   const d2 = docId(s2);
   return /^[0-9A-Z]{12}[0-9]{2}$/.test(d2) && dvCnpj(d2.slice(0, 12)) === d2.slice(12);
 };
+var cpfValido = (d2) => /^[0-9]{11}$/.test(d2) && !/^(.)\1+$/.test(d2) && [9, 10].every((n3) => {
+  let t2 = 0;
+  for (let i2 = 0; i2 < n3; i2++) t2 += d2[i2] * (n3 + 1 - i2);
+  return t2 * 10 % 11 % 10 === Number(d2[n3]);
+});
 var docValido = (s2) => {
   const d2 = docId(s2);
-  return /^[0-9]{11}$/.test(d2) || cnpjValido(d2);
+  return cpfValido(d2) || cnpjValido(d2);
 };
 var n2 = (v3) => Number(v3).toFixed(2);
 var n4 = (v3) => Number(v3).toFixed(4);
@@ -92229,8 +92234,9 @@ function problemasDoGrupo(rt2, { cNBS, competencia, tpAmb, cTribNac, regime }) {
     } else if (!corr.lista.includes(rt2.cClassTrib)) p2.push(corr.fonte === "anexo-viii" ? `Pela correla\xE7\xE3o oficial da NFS-e (Anexo VIII v1.02), o NBS ${nbs2} s\xF3 admite cClassTrib ${corr.lista.join(", ")}; a nota est\xE1 com ${rt2.cClassTrib}.` : `O NBS ${nbs2} n\xE3o est\xE1 no Anexo VIII, e o validador da Calculadora da RFB n\xE3o admite o cClassTrib ${rt2.cClassTrib} para ele.`);
   }
   if (rt2.cIndOp && !/^[0-9]{6}$/.test(rt2.cIndOp)) p2.push(`O indicador da opera\xE7\xE3o (cIndOp) precisa ter 6 d\xEDgitos; est\xE1 "${rt2.cIndOp}".`);
+  else if (imovelNaContabilidade(rt2.cIndOp, cNBS, cTribNac)) p2.push(MSG_IMOVEL_CONTABILIDADE);
   else if (rt2.cIndOp) p2.push(...conferirIndOp(rt2.cIndOp, tpAmb).erros);
-  if (faltaImovel(rt2.cIndOp, cTribNac) && Number(tpAmb) !== 2) p2.push(msgImovel(rt2.cIndOp));
+  if (!imovelNaContabilidade(rt2.cIndOp, cNBS, cTribNac) && faltaImovel(rt2.cIndOp, cTribNac) && Number(tpAmb) !== 2) p2.push(msgImovel(rt2.cIndOp));
   if (tab?.exigeGrupoIbsCbs === true && !rt2.cIndOp) p2.push(`O cClassTrib ${rt2.cClassTrib} tem tributa\xE7\xE3o de IBS/CBS: o indicador da opera\xE7\xE3o (cIndOp) \xE9 obrigat\xF3rio (regra E0860 do Emissor Nacional).`);
   if (tab?.exigeGrupoIbsCbs === false && rt2.cIndOp) p2.push(`O cClassTrib ${rt2.cClassTrib} n\xE3o tem tributa\xE7\xE3o de IBS/CBS: o indicador da opera\xE7\xE3o (cIndOp) n\xE3o pode ir na nota (regra E0859 do Emissor Nacional).`);
   if (String(competencia || "").slice(0, 7) < "2026-01") p2.push("O grupo IBS/CBS s\xF3 vale para compet\xEAncia a partir de 01/2026 (regra E0850 do Emissor Nacional).");
@@ -92242,9 +92248,11 @@ var INDOP_IMOVEL = ["020101", "020201", "020202", "020301", "020401"];
 var SERVICO_SEM_IMOVEL = ["070201", "070202", "070401", "070501", "070502", "070601", "070602", "070701", "070801", "071701", "071901"];
 var faltaImovel = (cIndOp, cTribNac) => INDOP_IMOVEL.includes(cIndOp) && !SERVICO_SEM_IMOVEL.includes(dig9(cTribNac));
 var msgImovel = (c2) => `O indicador da opera\xE7\xE3o (cIndOp) ${c2} \xE9 de servi\xE7o sobre bem im\xF3vel e exige o grupo de dados do im\xF3vel (regra E0932 do Emissor Nacional), que o EmiteJ\xE1 n\xE3o monta. Confira se o servi\xE7o \xE9 mesmo sobre um im\xF3vel.`;
+var imovelNaContabilidade = (cIndOp, cNBS, cTribNac) => cIndOp === "020202" && (dig9(cNBS) === "113022100" || dig9(cTribNac) === "171901");
+var MSG_IMOVEL_CONTABILIDADE = "O indicador da opera\xE7\xE3o (cIndOp) 020202 \xE9 de servi\xE7o prestado fisicamente sobre bem im\xF3vel (LC 214/2025, art. 11, II) e n\xE3o serve para contabilidade. Use 100301, o que o Anexo VIII v1.02 relaciona ao servi\xE7o cont\xE1bil (item 17.19, NBS 113022100), e corrija em Configura\xE7\xE3o. O bloqueio vale no teste e na produ\xE7\xE3o e n\xE3o pode ser confirmado.";
 function faltaTomador(rt2, toma) {
   if (lc214_dados_default.classTrib[rt2.cClassTrib]?.exigeGrupoIbsCbs !== true || cindop_default.codigos[rt2.cIndOp]?.local !== "Endere\xE7o do Tomador/Adquirente") return "";
-  const t2 = toma || {}, falta = [[docId(t2.doc), "CPF ou CNPJ"], [dig9(t2.cMun).length === 7, "c\xF3digo IBGE da cidade"], [dig9(t2.cep).length === 8, "CEP"], [String(t2.logradouro || "").trim(), "logradouro"], [String(t2.bairro || "").trim(), "bairro"]].filter(([ok]) => !ok).map(([, n3]) => n3);
+  const t2 = toma || {}, falta = [[docValido(t2.doc), "CPF ou CNPJ v\xE1lido"], [dig9(t2.cMun).length === 7, "c\xF3digo IBGE da cidade"], [dig9(t2.cep).length === 8, "CEP"], [String(t2.logradouro || "").trim(), "logradouro"], [String(t2.numero || "").trim(), "n\xFAmero (se n\xE3o houver, S/N)"], [String(t2.bairro || "").trim(), "bairro"]].filter(([ok]) => !ok).map(([, n3]) => n3);
   return falta.length ? `Com o indicador da opera\xE7\xE3o (cIndOp) ${rt2.cIndOp}, o local do IBS/CBS \xE9 o endere\xE7o do tomador, e o Emissor Nacional recusa a nota sem esse endere\xE7o (regra E0239). Falta no tomador: ${falta.join(", ")}.` : "";
 }
 var msgNbsForaDoAnexoB = (nbs2) => `O NBS ${nbs2} n\xE3o existe na lista NBS do Anexo B v1.01 da NFS-e: o Emissor Nacional recusa (regra E0316). Use um NBS da lista oficial.`;
@@ -92280,7 +92288,7 @@ function decidirIbsCbs(emp = {}, d2 = {}, tpAmb) {
   const rt2 = classificacaoEnviada(emp, d2);
   if (rt2) {
     const p2 = problemasDoGrupo(rt2, { cNBS: d2.cNBS || emp.cNBS, competencia: comp, tpAmb, cTribNac: d2.cTribNac || emp.cTribNac, regime });
-    const direito = direitoReducao(emp, rt2.cClassTrib, comp, regime), semToma = faltaTomador(rt2, d2.toma);
+    const direito = direitoReducao(emp, rt2.cClassTrib, comp, regime), semToma = faltaTomador(imovelNaContabilidade(rt2.cIndOp, nbs2, d2.cTribNac || emp.cTribNac) ? { ...rt2, cIndOp: "100301" } : rt2, d2.toma);
     if (direito.exige && !direito.ok) p2.push(direito.motivo);
     if (semToma) p2.push(semToma);
     if (p2.length) return { ...base, situacao: "bloquear", mensagens: p2 };

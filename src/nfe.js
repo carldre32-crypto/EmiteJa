@@ -19,7 +19,8 @@ function dvCnpj(base) {
   const d1 = calc(base); return `${d1}${calc(base + d1)}`;
 }
 export const cnpjValido = (s) => { const d = docId(s); return /^[0-9A-Z]{12}[0-9]{2}$/.test(d) && dvCnpj(d.slice(0, 12)) === d.slice(12); };
-export const docValido = (s) => { const d = docId(s); return /^[0-9]{11}$/.test(d) || cnpjValido(d); };
+const cpfValido = (d) => /^[0-9]{11}$/.test(d) && !/^(.)\1+$/.test(d) && [9, 10].every((n) => { let t = 0; for (let i = 0; i < n; i++) t += d[i] * (n + 1 - i); return (t * 10 % 11) % 10 === Number(d[n]); });
+export const docValido = (s) => { const d = docId(s); return cpfValido(d) || cnpjValido(d); };
 const n2 = (v) => Number(v).toFixed(2);
 const n4 = (v) => Number(v).toFixed(4);
 const r2 = (v) => Math.round(Number(v) * 100) / 100;

@@ -157,12 +157,44 @@ test("8 e 9. cIndOp e NBS: inexistente, de imóvel sem o grupo (E0932) e NBS inc
 });
 
 test("Endereço do tomador: obrigatório com cIndOp de local do tomador (E0239); não exigido nos outros", () => {
-  for (const [campo, nome] of [["doc", "CPF ou CNPJ"], ["cMun", "código IBGE"], ["cep", "CEP"], ["logradouro", "logradouro"], ["bairro", "bairro"]]) {
+  for (const [campo, nome] of [["doc", "CPF ou CNPJ válido"], ["numero", "número"], ["cMun", "código IBGE"], ["cep", "CEP"], ["logradouro", "logradouro"], ["bairro", "bairro"]]) {
     const d = R.decidirIbsCbs(PURO, nota("2026-12-01", { toma: { ...TOMA, [campo]: "" } }), 1);
     assert.equal(d.situacao, "bloquear", campo); assert.match(d.mensagens.join(" "), new RegExp(`E0239\\)\\. Falta no tomador: ${nome}`), campo);
   }
   assert.equal(R.decidirIbsCbs(PURO, nota("2026-12-01", { toma: undefined }), 1).situacao, "bloquear");
   assert.equal(R.decidirIbsCbs({ ...PURO, cIndOp: "100302" }, nota("2026-12-01", { toma: { doc: TOMA.doc, nome: "X" } }), 1).situacao, "ok");
+});
+
+test("020202 na contabilidade: bloqueia no teste e na produção, sem confirmação, e orienta 100301", () => {
+  const errada = { ...PURO, cIndOp: "020202" }, copia = structuredClone(errada);
+  const casos = [[errada, {}], [{ ...errada, cNBS: "109058000" }, {}], [{ ...errada, cTribNac: "171902" }, {}], [PURO, { ibsCbs: { cst: "200", cClassTrib: "200052", cIndOp: "020202" } }], [comDireito({ ...NORMAL, cIndOp: "020202" }), {}]];
+  for (const [emp, mais] of casos) for (const tpAmb of [1, 2, undefined]) for (const comp of ["2026-12-01", "2027-01-04"]) {
+    const d = R.decidirIbsCbs(emp, nota(comp, mais), tpAmb), t = d.mensagens.join(" ");
+    assert.equal(d.situacao, "bloquear"); assert.deepEqual(d.pendencias, []);                    // sem pendência não há o que confirmar
+    assert.match(t, /020202.*bem imóvel.*art\. 11, II.*Use 100301.*Anexo VIII/); assert.doesNotMatch(t, /pode sair com confirmação|E0932/);
+  }
+  assert.deepEqual(errada, copia);                                                               // nada é trocado sozinho
+  assert.ok(R.avisosConfiguracao(errada, "2026-12-01").some((a) => a.nivel === "bloqueio" && /Use 100301/.test(a.texto)));
+  // o que falta no tomador para o 100301 já aparece junto; com 100301 e tomador completo a nota sai
+  assert.match(R.decidirIbsCbs(errada, nota("2026-12-01", { toma: { ...TOMA, cep: "" } }), 2).mensagens.join(" "), /Use 100301.*E0239\)\. Falta no tomador: CEP/);
+  for (const tpAmb of [1, 2]) assert.equal(R.decidirIbsCbs(PURO, nota("2026-12-01"), tpAmb).situacao, "ok");
+});
+
+test("020202 em operação imobiliária legítima: não cai no bloqueio da contabilidade e segue as próprias regras", () => {
+  const obra = { ...PURO, cNBS: "101021100", cClassTrib: "200046", cIndOp: "020202" };             // Anexo VIII: NBS 1.0102.11.00, item 07.02, 020202
+  const dispensado = (tpAmb) => R.decidirIbsCbs({ ...obra, cTribNac: "070201" }, nota("2026-12-01"), tpAmb);
+  const teste = dispensado(2); assert.equal(teste.situacao, "confirmar"); assert.deepEqual(teste.pendencias, ["cindop-divergente"]);
+  const prod = dispensado(1); assert.equal(prod.situacao, "bloquear"); assert.match(prod.mensagens.join(" "), /não vale no período atual pelo Anexo I/);
+  const limpeza = { ...PURO, cTribNac: "071001", cNBS: "124069000", cClassTrib: "000001", cstIbsCbs: "000", cIndOp: "020202" }; // item 07.10: exige o grupo de imóvel
+  assert.deepEqual(R.decidirIbsCbs(limpeza, nota("2026-12-01"), 2).pendencias, ["cindop-divergente", "sem-imovel"]);
+  assert.match(R.decidirIbsCbs(limpeza, nota("2026-12-01"), 1).mensagens.join(" "), /E0932/);
+  for (const e of [obra, limpeza]) for (const t of [1, 2]) assert.doesNotMatch(R.decidirIbsCbs({ ...e, cTribNac: e === obra ? "070201" : e.cTribNac }, nota("2026-12-01"), t).mensagens.join(" "), /contabilidade|100301/);
+});
+
+test("Tomador com CPF: dígitos verificadores conferidos (E0239)", () => {
+  const d = (doc) => R.decidirIbsCbs(PURO, nota("2026-12-01", { toma: { ...TOMA, doc } }), 2);
+  assert.equal(d("529.982.247-25").situacao, "ok");
+  for (const ruim of ["52998224724", "11111111111", "5299822472", "44641193000134", "ABC"]) assert.match(d(ruim).mensagens.join(" "), /E0239\)\. Falta no tomador: CPF ou CNPJ válido/, ruim);
 });
 
 test("NF-e: fora do DAS o grupo IBS/CBS falta (Ato Conjunto 4/2026); Simples puro e MEI seguem", () => {
