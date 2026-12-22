@@ -158,10 +158,11 @@ textarea{min-height:64px;resize:vertical}
 .prev tr.tot td{border-top:1px solid var(--muted);font-weight:600} .prev tr.sub td{font-weight:600} .prev tr.info td{color:var(--muted)} .prev .red{color:var(--good)} .prev a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .confirm{border:2px solid var(--accent);border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px}
 .confirm.isprod{border-color:var(--prod)}
+.confirm input[type=checkbox]{width:18px;height:18px;flex:none;padding:0}
 dialog.aviso{max-width:680px;width:calc(100% - 32px);border:2px solid var(--prod);border-radius:var(--r);background:var(--surface);color:var(--fg);padding:0}
 dialog.aviso::backdrop{background:rgba(8,15,35,.55)}
 dialog.aviso .corpo{padding:16px 18px;display:grid;gap:12px;max-height:78vh;overflow:auto}
-dialog.nota{max-width:900px;border-color:var(--line)} dialog.nota.isprod{border-color:var(--prod)} dialog.nota iframe{width:100%;height:62vh;border:1px solid var(--line);background:#e9edf2}
+dialog.nota{max-width:900px;border-color:var(--line)} dialog.nota.isprod{border-color:var(--prod)} iframe.folha{width:100%;height:62vh;border:1px solid var(--line);background:#e9edf2}
 dialog.aviso h3{margin:0;font-size:18px} dialog.aviso h4{margin:4px 0 0;font-size:14px}
 dialog.aviso ul{margin:0;padding-left:20px;display:grid;gap:6px} dialog.aviso li{line-height:1.4}
 dialog.aviso .lei{font-size:12px;margin-left:4px}
@@ -422,7 +423,6 @@ a{color:var(--accent)}
     </details>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
-      <button type="button" class="btn" id="s-ver">Visualizar a nota</button>
       <button type="button" class="btn" id="s-clear">Limpar</button>
     </div>
     <div id="s-confirm"></div>
@@ -469,7 +469,6 @@ a{color:var(--accent)}
     </fieldset>
     <div class="row">
       <button type="button" class="btn primary" id="n-go">Revisar e emitir NF-e</button>
-      <button type="button" class="btn" id="n-ver">Visualizar a nota</button>
       <button type="button" class="btn" id="n-clear">Limpar</button>
     </div>
     <div id="n-confirm"></div>
@@ -1026,7 +1025,8 @@ a{color:var(--accent)}
     const cst = dig(emp.cstIbsCbs), cct = dig(emp.cClassTrib);
     buscarFundamento(cct);
     const regular = (ano>=2027 && crt===3) || reg===2 || reg===3;
-    if(tipo==="s" && cst.length===3 && !regular){
+    // Só fora do Simples: no Simples puro e no MEI o imposto é o do DAS, sem alíquota de teste nem redução do cClassTrib.
+    if(tipo==="s" && cst.length===3 && !regular && crt===3){
       const red = cst==="200" ? REDUCOES[cct] : null;
       if(ano===2026){
         const f = red ? 1 - red.pct/100 : 1;
@@ -1094,7 +1094,7 @@ a{color:var(--accent)}
     const pend = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));
     box.replaceChildren(el("div",{class:"prev rtc conf"}, el("div",{class:"row"}, titulo, fechar),
       el("div",{class:"hint"}, `Classificação enviada na DPS: CST ${p.classificacao.cst || "—"} · cClassTrib ${p.classificacao.cClassTrib || "—"} · cIndOp ${p.classificacao.cIndOp || "—"} · competência ${p.competencia || "—"}`),
-      corpo, conf, pend.length ? el("ul",{}, ...pend) : null, el("span",{class:"hint"},"Só conferência: nada foi gravado na nota nem no XML.")));
+      p.noDas ? el("div",{class:"hint aviso"}, p.noDas) : null, corpo, conf, pend.length ? el("ul",{}, ...pend) : null, el("span",{class:"hint"},"Só conferência: nada foi gravado na nota nem no XML.")));
     box.scrollIntoView({block:"nearest"});
   }
 
@@ -1145,7 +1145,7 @@ a{color:var(--accent)}
     const seq = ++rtcSeq; let p;
     try { p = await api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: dadosNfse() }); } catch(e){ box.replaceChildren(el("b",{},"Prévia IBS/CBS"), el("span",{class:"hint"}, e.message)); return; }
     if(seq !== rtcSeq) return;
-    const c = p.classificacao, SIT = { completa: "Completa", incompleta: "Com pendências", "sem-calculo": "Sem cálculo" };
+    const c = p.classificacao, SIT = { "no-das": "Dentro do DAS", completa: "Completa", incompleta: "Com pendências", "sem-calculo": "Sem cálculo" };
     resumoRtc = (SIT[p.situacao] || p.situacao) + (p.valores ? " · " + brl(p.valores.total) + " previsto" : ""); atualizarSecoes();
     const cab = el("div",{}, el("b",{},"Prévia IBS/CBS "), el("span",{class:"hint"},"(informativa, não vai na DPS) · "), el("span",{class:"sit","data-situacao":p.situacao}, SIT[p.situacao] || p.situacao));
     const linhaCl = c.cst || c.cClassTrib
@@ -1156,12 +1156,12 @@ a{color:var(--accent)}
     if(p.valores){
       const A = p.aliquotas;
       tb.append(el("tr",{}, el("td",{}, "Base de cálculo", el("div",{class:"hint"}, p.base.exclusoes.length ? "Valor menos " + p.base.exclusoes.map(x=>x.nome.toLowerCase()).join(", ") : "Valor do serviço (" + p.base.fonte + ")")), el("td",{class:"v"}, brl(p.base.bc))));
-      for(const [k,n] of [["ibsUf","IBS estadual"],["ibsMun","IBS municipal"],["cbs","CBS"]])
+      for(const [k,n] of [["ibsUf","IBS estadual"],["ibsMun","IBS municipal"],["cbs","CBS"]]) if(A[k])
         tb.append(el("tr",{"data-rtc":k}, el("td",{}, `${n} ${pctR(A[k].cheia)}` + (A[k].reducao ? ` − ${A[k].reducao}% = ${pctR(A[k].efetiva)}` : "")), el("td",{class:"v"}, brl(p.valores[k]))));
       tb.append(el("tr",{class:"tot"}, el("td",{}, "Total IBS/CBS previsto", el("div",{class:"hint"}, A.fonte)), el("td",{class:"v"}, brl(p.valores.total))));
     }
     const itens = [...p.pendencias, ...p.avisos].map(x => el("li",{"data-tipo":x.tipo,"data-campo":x.campo}, el("span",{class:"tag " + x.tipo}, ROT_PEND[x.tipo] || x.tipo), x.texto));
-    box.replaceChildren(cab, linhaCl, p.valores ? tb : el("span",{class:"hint"}, "Sem valores: faltam dados ou o tratamento não é calculado pela prévia (veja abaixo)."), itens.length ? el("ul",{}, ...itens) : null, el("span",{class:"hint"}, p.aviso));
+    box.replaceChildren(cab, linhaCl, p.valores ? tb : el("span",{class:"hint"}, p.noDas || "Sem valores: faltam dados ou o tratamento não é calculado pela prévia (veja abaixo)."), itens.length ? el("ul",{}, ...itens) : null, el("span",{class:"hint"}, p.aviso));
   }
   ["s-valor","s-comp-data","s-ctn"].forEach(i => { $(i).addEventListener("input", agendarPreviaRtc); $(i).addEventListener("change", agendarPreviaRtc); });
 
@@ -1309,23 +1309,22 @@ a{color:var(--accent)}
       pagamento: $("n-pag").value, presenca: Number($("n-pres").value), frete: Number($("n-frete").value), observacoes: $("n-obs").value.trim()
     };
   }
-  $("n-ver").onclick = (ev) => visualizarNota("nfe", ev.currentTarget, $("n-result"), dados());
   $("n-go").onclick = () => {
     const d = dados(); const prod = tpAmb===1; const box = $("n-confirm"); $("n-result").replaceChildren();
     const dl = el("dl",{});
-    [["Emitente", nomeEmpresa()],["Cliente", d.dest.nome || "—"],["Documento", d.dest.doc || "—"],["Cidade", `${d.dest.municipio}/${d.dest.uf}`],["Produtos", `${d.itens.length} item(ns)`],["Total", brl(calcTotal())],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("n"))],["Próximo número", estado ? estado.nfe.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [["Cliente", d.dest.nome || "—"],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("n"))]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir nota real" : "Emitir em homologação");
-    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     go.onclick = async () => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando à SEFAZ…";
       try { const r = await api("/api/nfe/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d }); box.replaceChildren(); mostrar(r); carregar(); }
       catch(e){ $("n-result").replaceChildren(el("div",{class:"result err"}, e.message)); go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo"; }
     };
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
-      el("strong",{}, prod ? "NF-e em PRODUÇÃO" : "NF-e em homologação (sem valor fiscal)"), dl,
+      el("strong",{}, prod ? "NF-e em PRODUÇÃO" : "NF-e em homologação (sem valor fiscal)"), dl, previaNaRevisao("nfe", d, undefined, go, chk),
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
-      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:(ev)=>visualizarNota("nfe", ev.currentTarget, $("n-result"), d)},"Visualizar a nota"), el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+    box.scrollIntoView({ block:"start" });
   };
   function checkSvg(){
     const ns="http://www.w3.org/2000/svg", sv=document.createElementNS(ns,"svg"); sv.setAttribute("viewBox","0 0 24 24"); sv.setAttribute("class","check");
@@ -1485,39 +1484,56 @@ a{color:var(--accent)}
   }
   // Redução de IBS/CBS desta nota: percentual, motivo, base legal (PDF grifado) e quanto muda. p: resposta de previa-ibscbs.
   function blocoReducao(p){
-    const c = p.classificacao, R = c.reducao, box = (tit, ...x) => el("div",{class:"prev","data-reducao":""}, el("b",{}, tit), ...x);
+    const c = p.classificacao, R = c.reducao, hib = p.regime===2, box = (tit, ...x) => el("div",{class:"prev","data-reducao":""}, el("b",{}, tit), ...x);
     const dica = (...x) => el("span",{class:"hint"}, ...x);
+    if(p.noDas) return box("IBS/CBS pelo DAS: sem redução e sem valor por fora", el("span",{}, p.noDas),
+      c.cClassTrib ? dica(`O cClassTrib ${c.cClassTrib}${c.descricao ? " (" + c.descricao.replace(/\.+$/, "") + ")" : ""} vai na nota só para identificar o serviço` + (c.admitidaPeloNbs ? "; é um código aceito para o NBS informado." : ".")) : null);
     if(!c.cClassTrib) return box("Sem redução de IBS/CBS", dica("A nota vai sem CST e cClassTrib, e é o cClassTrib que define a redução."));
     if(!R) return box("Redução de IBS/CBS não identificada", dica(`O cClassTrib ${c.cClassTrib} não está na tabela oficial.`));
     const lei = c.url ? el("a",{href:linkLei({url:c.url}), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, c.artigo) : c.artigo;
-    const tem = R.cbs || R.ibsUf || R.ibsMun, igual = R.cbs===R.ibsUf && R.cbs===R.ibsMun;
+    const tem = (!hib && R.cbs) || R.ibsUf || R.ibsMun, igual = R.ibsUf===R.ibsMun && (hib || R.cbs===R.ibsUf);
     const motivo = dica(`Motivo: ${c.descricao.replace(/\.+$/, "")} (cClassTrib ${c.cClassTrib}). Base legal: `, lei, ".");
     if(!tem) return box("Sem redução de IBS/CBS", motivo);
-    const A = p.aliquotas, cheio = A && r2(p.base.bc*A.ibsUf.cheia/100) + r2(p.base.bc*A.ibsMun.cheia/100) + r2(p.base.bc*A.cbs.cheia/100);
-    return box(igual ? `Redução de ${pctR(R.cbs)} no IBS e na CBS` : `Redução de ${pctR(R.cbs)} na CBS, ${pctR(R.ibsUf)} no IBS estadual e ${pctR(R.ibsMun)} no IBS municipal`, motivo,
-      el("span",{}, A ? `IBS/CBS previsto: ${brl(cheio)} sem a redução, ${brl(p.valores.total)} com ela (menos ${brl(cheio - p.valores.total)}).` : "O valor em reais não é calculado neste caso; o percentual vale do mesmo jeito."),
+    const A = p.aliquotas, cheio = A && r2(p.base.bc*A.ibsUf.cheia/100) + r2(p.base.bc*A.ibsMun.cheia/100) + (A.cbs ? r2(p.base.bc*A.cbs.cheia/100) : 0);
+    return box(igual ? `Redução de ${pctR(R.ibsUf)} no IBS` + (hib ? " (a CBS fica no DAS)" : " e na CBS") : `Redução de ${pctR(R.cbs)} na CBS, ${pctR(R.ibsUf)} no IBS estadual e ${pctR(R.ibsMun)} no IBS municipal`, motivo,
+      el("span",{}, A ? `${hib ? "IBS" : "IBS/CBS"} previsto: ${brl(cheio)} sem a redução, ${brl(p.valores.total)} com ela (menos ${brl(cheio - p.valores.total)}).` : "O valor em reais não é calculado neste caso; o percentual vale do mesmo jeito."),
       dica((c.admitidaPeloNbs===true ? "Conferido: este cClassTrib é aceito para o NBS da nota. " : c.admitidaPeloNbs===false ? "Atenção: este cClassTrib não é aceito para o NBS da nota. " : "Não deu para conferir o cClassTrib com o NBS da nota. ") + "O EmiteJá não verifica se a empresa cumpre os requisitos da lei; quem confirma é o contador."));
   }
-  // Mostra a nota desenhada como vai sair, antes de enviar. O servidor só monta e devolve a folha: nada é enviado nem numerado.
-  async function visualizarNota(tipo, bt, onde, dados, substituir){
+  // A nota desenhada como vai sair, com avisos e redução. O servidor só monta e devolve a folha: nada é enviado nem numerado.
+  async function previaDaNota(tipo, dados, substituir){
+    const r = await api(`/api/${tipo}/visualizar`, { empresa: estado.ativa, tpAmb, dados, substituir });
+    const folha = el("iframe",{class:"folha", title:"Prévia da nota", sandbox:"allow-scripts allow-modals"}); folha.srcdoc = r.html;
+    return { barrada: r.situacao==="bloquear", nos: [
+      r.situacao==="bloquear" ? el("div",{class:"result err"}, "Assim esta nota não sai: " + r.mensagens.join(" ")) : r.situacao==="confirmar" ? el("div",{class:"result wait"}, "Na emissão será pedida uma confirmação: " + r.mensagens.join(" ")) : null,
+      r.previa ? blocoReducao(r.previa) : null,
+      r.avisos.length ? el("ul",{class:"hint"}, ...r.avisos.map(a => el("li",{}, a))) : null,
+      el("span",{class:"hint"}, tipo==="nfse" ? "Nada foi enviado. Campo com traço está vazio na nota ou é o governo que define (número da NFS-e, chave, município de incidência). Os valores de IBS/CBS e de ISS retido são previsão do EmiteJá." : "Nada foi enviado. A chave de acesso e o protocolo só existem depois da emissão. O número é o próximo livre agora."),
+      folha].filter(Boolean) };
+  }
+  // Prévia dentro do quadro "Revisar e emitir". O botão de emitir só libera com a prévia pronta, a nota não barrada e,
+  // em produção, a caixa "Conferi os dados" marcada.
+  function previaNaRevisao(tipo, dados, substituir, go, chk){
+    const box = el("div",{style:"display:grid;gap:10px","data-previa-nota":""}, el("span",{class:"hint"}, "Montando a prévia da nota…"));
+    let pronta = false;
+    const prod = tpAmb===1, liberar = () => { go.disabled = !pronta || (prod && !chk.checked); };
+    chk.onchange = liberar; liberar();
+    previaDaNota(tipo, dados, substituir).then(p => { box.replaceChildren(...p.nos); pronta = !p.barrada; liberar(); })
+      .catch(e => box.replaceChildren(el("div",{class:"result err"}, e.message)));
+    return box;
+  }
+  async function visualizarNota(tipo, bt, onde, dados){
     bt.disabled = true;
     try {
-      const prod = tpAmb===1, r = await api(`/api/${tipo}/visualizar`, { empresa: estado.ativa, tpAmb, dados, substituir });
+      const prod = tpAmb===1, p = await previaDaNota(tipo, dados);
       onde.replaceChildren();
-      const folha = el("iframe",{title:"Prévia da nota", sandbox:"allow-scripts allow-modals"}); folha.srcdoc = r.html;
       const fechar = el("button",{type:"button",class:"btn primary",onclick:()=>dlg.close()},"Fechar");
       const dlg = el("dialog",{class:"aviso nota"+(prod?" isprod":""),"data-visualizar":""}, el("div",{class:"corpo"},
-        el("h3",{}, "Como a nota vai sair · " + (prod ? "PRODUÇÃO (nota real)" : "teste (sem valor fiscal)")),
-        el("span",{class:"hint"}, tipo==="nfse" ? "Nada foi enviado. Campo com traço está vazio na nota ou é o governo que define (número da NFS-e, chave, município de incidência). Os valores de IBS/CBS e de ISS retido são previsão do EmiteJá." : "Nada foi enviado. A chave de acesso e o protocolo só existem depois da emissão. O número é o próximo livre agora."),
-        r.situacao==="bloquear" ? el("div",{class:"result err"}, "Assim esta nota não sai: " + r.mensagens.join(" ")) : r.situacao==="confirmar" ? el("div",{class:"result wait"}, "Na emissão será pedida uma confirmação: " + r.mensagens.join(" ")) : null,
-        r.previa ? blocoReducao(r.previa) : null,
-        r.avisos.length ? el("ul",{class:"hint"}, ...r.avisos.map(a => el("li",{}, a))) : null, folha), el("div",{class:"pe"}, fechar));
+        el("h3",{}, "Como a nota vai sair · " + (prod ? "PRODUÇÃO (nota real)" : "teste (sem valor fiscal)")), ...p.nos), el("div",{class:"pe"}, fechar));
       dlg.addEventListener("close", () => dlg.remove());
       document.body.append(dlg); dlg.showModal(); fechar.focus();
     } catch(e){ onde.replaceChildren(el("div",{class:"result err"}, e.message)); }
     finally { bt.disabled = false; }
   }
-  $("s-ver").onclick = (ev) => visualizarNota("nfse", ev.currentTarget, $("s-result"), dadosNfse(), substituindo ? { chave: substituindo.chave, cMotivo: $("s-subst-mot").value, xMotivo: $("s-subst-txt").value } : undefined);
   $("s-go").onclick = () => {
     const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
     let substituir;
@@ -1528,10 +1544,9 @@ a{color:var(--accent)}
       substituir = { chave: substituindo.chave, cMotivo: cm, xMotivo: xm || undefined };
     }
     const dl = el("dl",{});
-    [...(copiandoDe && !substituir ? [["Cópia da", `NFS-e nº ${copiandoDe.numero} (nota nova, número próprio)`]] : []),["Emitente", nomeEmpresa()],["Cliente", d.toma.nome || "Não identificado"],["Documento", d.toma.doc || "—"],["Serviço", d.descricao || "—"],["Valor", brl(d.valor)],["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))],["ISS", d.retencao===2 ? "Retido pelo cliente" : "Não retido"],["Próxima DPS", estado ? estado.nfse.proximo[tpAmb] : "—"]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
+    [...(copiandoDe && !substituir ? [["Cópia da", `NFS-e nº ${copiandoDe.numero} (nota nova, número próprio)`]] : []),["Imposto previsto", (r => r ? `${brl(r.total)} (${fmtP(r.pct)})` + (r.reducao ? ` · redução de ${r.reducao.pct}% no IBS/CBS (${r.reducao.art} da LC 214)` : "") : "—")(mostrarPrev("s"))]].forEach(([k,v]) => dl.append(el("dt",{},k), el("dd",{},v)));
     const chk = el("input",{type:"checkbox"});
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
-    if(prod){ go.disabled = true; chk.onchange = () => go.disabled = !chk.checked; }
     const enviar = async (extra = {}) => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
       try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}), ...extra }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
@@ -1548,12 +1563,11 @@ a{color:var(--accent)}
       }
     };
     go.onclick = () => enviar();
-    const reducao = el("div",{});
-    api("/api/nfse/previa-ibscbs", { empresa: estado.ativa, tpAmb, dados: d }).then(p => reducao.replaceChildren(blocoReducao(p))).catch(e => reducao.replaceChildren(el("span",{class:"hint"}, "Não consegui mostrar a redução de IBS/CBS: " + e.message)));
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
-      el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), el("span",{class:"hint"}, prod ? "Vai para: sefin.nfse.gov.br/v2 · versão 1.02" : "Vai para: Produção Restrita (sefin.producaorestrita.nfse.gov.br) · versão 1.02"), dl, reducao,
+      el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), el("span",{class:"hint"}, prod ? "Vai para: sefin.nfse.gov.br/v2 · versão 1.02" : "Vai para: Produção Restrita (sefin.producaorestrita.nfse.gov.br) · versão 1.02"), dl, previaNaRevisao("nfse", d, substituir, go, chk),
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
-      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:(ev)=>visualizarNota("nfse", ev.currentTarget, $("s-result"), d, substituir)},"Visualizar a nota"), el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+    box.scrollIntoView({ block:"start" });
   };
   $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); agendarPreviaRtc(); };
 

@@ -27,12 +27,14 @@ export function visualizarHtml(dpsXml, { emp, dados, previa }) {
     ibs = `<IBSCBS><valores>${tag("vBC", r2(previa.base.bc))}` +
       `<uf>${tag("pIBSUF", a.ibsUf.cheia)}${tag("pRedAliqUF", a.ibsUf.reducao)}${tag("pAliqEfetUF", a.ibsUf.efetiva)}</uf>` +
       `<mun>${tag("pIBSMun", a.ibsMun.cheia)}${tag("pRedAliqMun", a.ibsMun.reducao)}${tag("pAliqEfetMun", a.ibsMun.efetiva)}</mun>` +
-      `<fed>${tag("pCBS", a.cbs.cheia)}${tag("pRedAliqCBS", a.cbs.reducao)}${tag("pAliqEfetCBS", a.cbs.efetiva)}</fed></valores>` +
-      `<totCIBS>${tot}<gIBS>${tag("vIBSTot", r2(v.ibs))}<gIBSUFTot>${tag("vIBSUF", r2(v.ibsUf))}</gIBSUFTot><gIBSMunTot>${tag("vIBSMun", r2(v.ibsMun))}</gIBSMunTot></gIBS><gCBS>${tag("vCBS", r2(v.cbs))}</gCBS></totCIBS></IBSCBS>`;
+      `<fed>${a.cbs ? tag("pCBS", a.cbs.cheia) + tag("pRedAliqCBS", a.cbs.reducao) + tag("pAliqEfetCBS", a.cbs.efetiva) : ""}</fed></valores>` +
+      `<totCIBS>${tot}<gIBS>${tag("vIBSTot", r2(v.ibs))}<gIBSUFTot>${tag("vIBSUF", r2(v.ibsUf))}</gIBSUFTot><gIBSMunTot>${tag("vIBSMun", r2(v.ibsMun))}</gIBSMunTot></gIBS><gCBS>${a.cbs ? tag("vCBS", r2(v.cbs)) : ""}</gCBS></totCIBS></IBSCBS>`;
   }
+  // IBS/CBS dentro do DAS: sem alíquota, redução nem valor do regime regular; o total é o líquido (regra E1555, NT 009).
+  else if (/<IBSCBS>/.test(dpsXml) && previa.noDas) ibs = `<IBSCBS><totCIBS>${tag("vTotNF", liq)}</totCIBS></IBSCBS>`;
   // Sem valores (ex.: jan e fev/2027) o percentual de redução ainda aparece: vem da tabela do cClassTrib, não da alíquota.
   else if (/<IBSCBS>/.test(dpsXml) && red && (red.ibsUf || red.ibsMun || red.cbs))
-    ibs = `<IBSCBS><valores><uf>${tag("pRedAliqUF", red.ibsUf)}</uf><mun>${tag("pRedAliqMun", red.ibsMun)}</mun><fed>${tag("pRedAliqCBS", red.cbs)}</fed></valores></IBSCBS>`;
+    ibs = `<IBSCBS><valores><uf>${tag("pRedAliqUF", red.ibsUf)}</uf><mun>${tag("pRedAliqMun", red.ibsMun)}</mun><fed>${tag("pRedAliqCBS", previa.regime === 2 ? "" : red.cbs)}</fed></valores></IBSCBS>`;
   const xml = `<NFSe><infNFSe>${tag("xLocEmi", nomeMun(lido(dpsXml, "cLocEmi")))}${tag("xLocPrestacao", nomeMun(lido(dpsXml, "cLocPrestacao")))}` +
     `${tag("xTribNac", ANEXO_B.codigos[lido(dpsXml, "cTribNac")])}${emit}` +
     `<valores>${iss ? tag("vBC", r2(valor)) + tag("pAliqAplic", aliq) + tag("vISSQN", iss) + tag("vTotalRet", iss) : ""}${tag("vLiq", liq)}</valores>${ibs}${dpsXml}</infNFSe></NFSe>`;

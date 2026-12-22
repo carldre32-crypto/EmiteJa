@@ -10,7 +10,7 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSeca
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
 const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cNBS: "113022100", fone: "9132428603",
-  logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };
+  logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", regIbsCbs: "3" };  // Simples que optou pelo regime regular: é quem tem a conta
 const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-01",
   toma: { doc: "11222333000181", nome: "TOMADOR FICTICIO DE TESTE LTDA", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "100", bairro: "CENTRO" } };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
@@ -78,7 +78,6 @@ test("Tela de emissão: caixa da prévia com valores, origem da classificação 
   t = (await box.innerText()).replace(/\s+/g, " ");
   assert.match(t, /Com pendências/);
   assert.match(t, /Incerto ?CBS de 2028 provisória/);
-  assert.match(t, /Incerto ?Simples puro: a partir de 2027/);
   if (PRINTS) await box.screenshot({ path: path.join(PRINTS, "etapa6-previa-2027.png") });
   // sem valor: nada calculado, falta marcada
   await pg.fill("#s-valor", "");
@@ -86,6 +85,19 @@ test("Tela de emissão: caixa da prévia com valores, origem da classificação 
   assert.equal(await box.locator("[data-rtc]").count(), 0);
   assert.match((await box.innerText()).replace(/\s+/g, " "), /Falta ?Valor do serviço não informado/);
   assert.deepEqual(erros, []);
+});
+
+test("Simples puro: a caixa e o imposto previsto não mostram redução nem IBS/CBS do regime regular", pular, async () => {
+  const e = await api("/api/empresa", { empresa: { ...EMPRESA, regIbsCbs: "1" } }); assert.ok(e.ok, e.erro);
+  const pg = await nav.newPage();
+  await pg.goto(`${URLBASE}/?t=${TOKEN}`); await pg.click('nav.menu button[data-p="p-nfse"]');
+  await pg.fill("#s-valor", "1.621,00"); await pg.fill("#s-comp-data", "2026-12-01"); await abrirSecao(pg, 4);
+  await pg.locator('#s-rtc [data-situacao="no-das"]').waitFor();
+  assert.equal(await pg.locator("#s-rtc [data-rtc]").count(), 0);
+  assert.match(await pg.locator("#s-rtc").innerText(), /apurado no PGDAS.*a redução do cClassTrib não se aplica/);
+  assert.doesNotMatch(await pg.locator("#s-prev").innerText(), /Redução de|CBS 0,|IBS 0,/);
+  await pg.close();
+  await api("/api/empresa", { empresa: EMPRESA });
 });
 
 test("Empresa sem classificação: prévia diz o que falta e não inventa CST/cClassTrib", pular, async () => {
