@@ -39,9 +39,23 @@ export const versaoPadrao = () => "1.02";
 export const MOTIVOS_SUBST = { "01": "Desenquadramento de NFS-e do Simples Nacional", "02": "Enquadramento de NFS-e no Simples Nacional",
   "03": "Inclusão retroativa de imunidade/isenção", "04": "Exclusão retroativa de imunidade/isenção",
   "05": "Rejeição da NFS-e pelo tomador ou intermediário responsável pelo recolhimento", "99": "Outros" };
+// Campos do Simples da Release 4 da NT 009 (Anexo VI v1.04.02): regApIBSCBSSN e cAtvSN, obrigatórios para ME/EPP.
+// shortcut: desligado porque o XSD oficial com os dois campos ainda não saiu (o de 08/12/2026 recusa ambos); ligar só depois de
+// validar a DPS no XSD novo e de conferir nele a posição dos campos e o formato do cAtvSN (aqui 2 dígitos, como na tabela do Anexo VI).
+export const RELEASE_4 = false;
+const ATIVIDADES_SN = ["07", "08", "09", "10", "11", "12", "13", "14", "90"];
+/** cAtvSN da nota (ou da empresa), conferido com as regras do Anexo VI. Nunca é presumido: vazio ou incompatível para a emissão. */
+function atividadeSn(emp, d, cTribNac) {
+  const c = dig(d.cAtvSN || emp.cAtvSN).padStart(2, "0");
+  if (c === "00") throw erro("Falta a atividade do Simples Nacional (cAtvSN) desta empresa ou deste serviço. Confirme com o contador; o EmiteJá não escolhe sozinho.");
+  if (!ATIVIDADES_SN.includes(c)) throw erro(`Atividade do Simples Nacional (cAtvSN) "${c}" não existe na tabela da NFS-e (7 a 14 ou 90).`);
+  const certas = cTribNac.startsWith("1601") ? ["10"] : cTribNac === "990401" ? ["11"] : /^070[25]/.test(cTribNac) ? ["12", "13"] : null;
+  if (certas ? !certas.includes(c) : ["10", "11", "12", "13"].includes(c)) throw erro(`A atividade do Simples Nacional (cAtvSN) ${Number(c)} não combina com o código de tributação nacional ${cTribNac}${certas ? ` (aceita: ${certas.map(Number).join(" ou ")})` : ""}.`);
+  return c;
+}
 export const MARGEM_DHEMI_MS = 5 * 60e3;
 
-export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb) }) {
+export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb), release4 = RELEASE_4 }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -69,11 +83,12 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || ({ 1: 3, 2: 3, 4: 2, 3: 1 })[Number(emp.crt || 1)]);
 
-  // ME/EPP que optou pelo regime regular do IBS/CBS (desde o mês escolhido, inclusive 2026 para teste): regApIBSCBSSN da NT 009. No Simples puro o campo fica de fora.
+  // regApIBSCBSSN (NT 009): com a Release 4 ligada vai sempre (ME/EPP), inclusive 1 no Simples puro. Desligada, o Simples puro
+  // sai sem o campo e o regime regular ou híbrido fica bloqueado em produção (no teste o campo segue indo, como antes).
   const regIbs = opSimpNac === 3 ? regimeIbsCbs(emp, d.competencia || t.data) : null;
-  // shortcut: o XSD 1.02 oficial (08/12/2026) não tem regApIBSCBSSN; em produção bloqueia até a Release 4 (24/12/2026) trazer o campo.
-  if (regIbs > 1 && Number(tpAmb) === 1) throw erro("Empresa do Simples no regime regular (ou híbrido) do IBS/CBS: o leiaute 1.02 de produção ainda não tem o campo regApIBSCBSSN. O governo prevê o campo na Release 4 (24/12/2026); até lá, emita pelo portal do Emissor Nacional.");
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  if (!release4 && regIbs > 1 && Number(tpAmb) === 1) throw erro("Empresa do Simples no regime regular (ou híbrido) do IBS/CBS: o leiaute 1.02 de produção ainda não tem o campo regApIBSCBSSN. O governo prevê o campo na Release 4 (24/12/2026); até lá, emita pelo portal do Emissor Nacional.");
+  if (release4 && opSimpNac === 3 && ![1, 2, 3].includes(Number(emp.regIbsCbs))) throw erro("Falta o regime do IBS/CBS desta empresa (Simples puro, híbrido ou regular), em Configuração.");
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 || (release4 && regIbs) ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
@@ -89,7 +104,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   const cTribMun = semCTribMun ? "" : dig(d.cTribMun || emp.cTribMun);
   const cNBS = dig(d.cNBS || emp.cNBS);
   const serv = `<serv><locPrest><cLocPrestacao>${dig(d.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest>` +
-    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}${tag("cNBS", cNBS)}<xDescServ>${txt(d.descricao, 2000)}</xDescServ></cServ>` +
+    `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}${tag("cNBS", cNBS)}${release4 && opSimpNac === 3 ? `<cAtvSN>${atividadeSn(emp, d, cTribNac)}</cAtvSN>` : ""}<xDescServ>${txt(d.descricao, 2000)}</xDescServ></cServ>` +
     (d.observacoes ? `<infoCompl><xInfComp>${txt(d.observacoes, 2000)}</xInfComp></infoCompl>` : "") + `</serv>`;
 
   const aliq = d.aliquota ?? emp.aliqIss;

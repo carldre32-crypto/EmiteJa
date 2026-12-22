@@ -87382,8 +87382,18 @@ var MOTIVOS_SUBST = {
   "05": "Rejei\xE7\xE3o da NFS-e pelo tomador ou intermedi\xE1rio respons\xE1vel pelo recolhimento",
   "99": "Outros"
 };
+var RELEASE_4 = false;
+var ATIVIDADES_SN = ["07", "08", "09", "10", "11", "12", "13", "14", "90"];
+function atividadeSn(emp, d2, cTribNac) {
+  const c2 = dig2(d2.cAtvSN || emp.cAtvSN).padStart(2, "0");
+  if (c2 === "00") throw erro2("Falta a atividade do Simples Nacional (cAtvSN) desta empresa ou deste servi\xE7o. Confirme com o contador; o EmiteJ\xE1 n\xE3o escolhe sozinho.");
+  if (!ATIVIDADES_SN.includes(c2)) throw erro2(`Atividade do Simples Nacional (cAtvSN) "${c2}" n\xE3o existe na tabela da NFS-e (7 a 14 ou 90).`);
+  const certas = cTribNac.startsWith("1601") ? ["10"] : cTribNac === "990401" ? ["11"] : /^070[25]/.test(cTribNac) ? ["12", "13"] : null;
+  if (certas ? !certas.includes(c2) : ["10", "11", "12", "13"].includes(c2)) throw erro2(`A atividade do Simples Nacional (cAtvSN) ${Number(c2)} n\xE3o combina com o c\xF3digo de tributa\xE7\xE3o nacional ${cTribNac}${certas ? ` (aceita: ${certas.map(Number).join(" ou ")})` : ""}.`);
+  return c2;
+}
 var MARGEM_DHEMI_MS = 5 * 6e4;
-function montarDps(emp, d2, { tpAmb, serie, nDPS, agora = /* @__PURE__ */ new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb) }) {
+function montarDps(emp, d2, { tpAmb, serie, nDPS, agora = /* @__PURE__ */ new Date(), leiaute = leiautePadrao(tpAmb), semIm = emp.imNaDps === false, semCTribMun = false, semPisCofins = false, subst = null, versao = versaoPadrao(tpAmb), release4 = RELEASE_4 }) {
   const novo = leiaute !== "20261020";
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
@@ -87408,8 +87418,9 @@ function montarDps(emp, d2, { tpAmb, serie, nDPS, agora = /* @__PURE__ */ new Da
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
   const opSimpNac = Number(emp.opSimpNac || { 1: 3, 2: 3, 4: 2, 3: 1 }[Number(emp.crt || 1)]);
   const regIbs = opSimpNac === 3 ? regimeIbsCbs(emp, d2.competencia || t2.data) : null;
-  if (regIbs > 1 && Number(tpAmb) === 1) throw erro2("Empresa do Simples no regime regular (ou h\xEDbrido) do IBS/CBS: o leiaute 1.02 de produ\xE7\xE3o ainda n\xE3o tem o campo regApIBSCBSSN. O governo prev\xEA o campo na Release 4 (24/12/2026); at\xE9 l\xE1, emita pelo portal do Emissor Nacional.");
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1 ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  if (!release4 && regIbs > 1 && Number(tpAmb) === 1) throw erro2("Empresa do Simples no regime regular (ou h\xEDbrido) do IBS/CBS: o leiaute 1.02 de produ\xE7\xE3o ainda n\xE3o tem o campo regApIBSCBSSN. O governo prev\xEA o campo na Release 4 (24/12/2026); at\xE9 l\xE1, emita pelo portal do Emissor Nacional.");
+  if (release4 && opSimpNac === 3 && ![1, 2, 3].includes(Number(emp.regIbsCbs))) throw erro2("Falta o regime do IBS/CBS desta empresa (Simples puro, h\xEDbrido ou regular), em Configura\xE7\xE3o.");
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${Number(emp.regApTribSN || 1)}</regApTribSN>` : ""}${regIbs > 1 || release4 && regIbs ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || opSimpNac === 3 && Number(emp.regApTribSN || 1) === 1 ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag2("IM", dig2(emp.im))}${tag2("fone", dig2(emp.fone))}${tag2("email", txt2(emp.email, 80))}${regTrib}</prest>`;
   let toma = "";
   if (doc) {
@@ -87420,7 +87431,7 @@ function montarDps(emp, d2, { tpAmb, serie, nDPS, agora = /* @__PURE__ */ new Da
   const cTribNac = dig2(d2.cTribNac || emp.cTribNac);
   const cTribMun = semCTribMun ? "" : dig2(d2.cTribMun || emp.cTribMun);
   const cNBS = dig2(d2.cNBS || emp.cNBS);
-  const serv = `<serv><locPrest><cLocPrestacao>${dig2(d2.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest><cServ><cTribNac>${cTribNac}</cTribNac>${tag2("cTribMun", cTribMun)}${tag2("cNBS", cNBS)}<xDescServ>${txt2(d2.descricao, 2e3)}</xDescServ></cServ>` + (d2.observacoes ? `<infoCompl><xInfComp>${txt2(d2.observacoes, 2e3)}</xInfComp></infoCompl>` : "") + `</serv>`;
+  const serv = `<serv><locPrest><cLocPrestacao>${dig2(d2.cLocPrestacao || cLocEmi)}</cLocPrestacao></locPrest><cServ><cTribNac>${cTribNac}</cTribNac>${tag2("cTribMun", cTribMun)}${tag2("cNBS", cNBS)}${release4 && opSimpNac === 3 ? `<cAtvSN>${atividadeSn(emp, d2, cTribNac)}</cAtvSN>` : ""}<xDescServ>${txt2(d2.descricao, 2e3)}</xDescServ></cServ>` + (d2.observacoes ? `<infoCompl><xInfComp>${txt2(d2.observacoes, 2e3)}</xInfComp></infoCompl>` : "") + `</serv>`;
   const aliq = d2.aliquota ?? emp.aliqIss;
   const retido = Number(d2.retencao || 1) !== 1;
   const informaAliq = opSimpNac === 3 && (retido || Number(emp.regApTribSN || 1) !== 1);

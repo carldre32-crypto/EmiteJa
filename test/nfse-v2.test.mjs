@@ -63,3 +63,27 @@ test("Cancelamento: 5xx ou página HTML é resultado indeterminado (sem 'recusad
   const s = await sefin(() => [400, { erro: { codigo: "E0840", descricao: "recusado" } }]);
   try { assert.equal((await nfse.cancelar(2, dados, c)).cancelada, false); } finally { s.fechar(); }
 });
+
+test("Release 4 (regApIBSCBSSN e cAtvSN): desligada até sair o XSD oficial; ligada, vai conforme o cadastro e nada é presumido", () => {
+  const emp = { cnpj: "11343899000161", crt: 1, cTribNac: "171901", cNBS: "113022100", regIbsCbs: "1", cAtvSN: "7" };
+  const d = { descricao: "SERVICO", valor: 100, competencia: "2027-03-01" };
+  const xml = (e, tpAmb, release4, n = {}) => nfse.montarDps({ ...emp, ...e }, { ...d, ...n }, { tpAmb, serie: 1, nDPS: 1, ...(release4 ? { release4 } : {}) }).xml;
+  assert.equal(nfse.RELEASE_4, false);
+  for (const amb of [1, 2]) {
+    assert.doesNotMatch(xml({}, amb), /regApIBSCBSSN|cAtvSN/);
+    assert.match(xml({}, amb, true), /<regApTribSN>1<\/regApTribSN><regApIBSCBSSN>1<\/regApIBSCBSSN><regEspTrib>/);
+    assert.match(xml({}, amb, true), /<cNBS>113022100<\/cNBS><cAtvSN>07<\/cAtvSN><xDescServ>/);
+    for (const r of ["2", "3"]) assert.match(xml({ regIbsCbs: r }, amb, true), new RegExp(`<regApIBSCBSSN>${r}<`));
+    for (const crt of [3, 4]) assert.doesNotMatch(xml({ crt, cAtvSN: "" }, amb, true), /regApIBSCBSSN|cAtvSN/);
+  }
+  assert.match(xml({}, 2, true, { cAtvSN: "9" }), /<cAtvSN>09</); // a do serviço manda
+  assert.throws(() => xml({ cAtvSN: "" }, 2, true), /Falta a atividade/);
+  assert.throws(() => xml({ regIbsCbs: "" }, 2, true), /Falta o regime/);
+  assert.throws(() => xml({ cAtvSN: "15" }, 2, true), /não existe/);
+  // Pares obrigatórios do Anexo VI: 16.01 = 10; 99.04.01 = 11; 7.02 e 7.05 = 12 ou 13.
+  for (const [cod, ok] of [["160101", [10]], ["990401", [11]], ["070201", [12, 13]], ["070501", [12, 13]], ["171901", [7, 8, 9, 14, 90]]])
+    for (const a of [7, 8, 9, 10, 11, 12, 13, 14, 90]) {
+      const f = () => xml({ cTribNac: cod, cAtvSN: a }, 2, true);
+      if (ok.includes(a)) assert.ok(f(), `${cod} ${a}`); else assert.throws(f, /não combina/, `${cod} ${a}`);
+    }
+});
