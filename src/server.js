@@ -771,12 +771,24 @@ function visualizarNfse(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
   const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config(), emp = cfg.empresa, dados = b.dados || {};
   const { subst } = substituicaoPedida(b, tpAmb);
-  const serie = cfg.nfse.serie[tpAmb], nDPS = Math.max(Number(cfg.nfse.proximo[tpAmb]) || 1, store.minimoLivre("nfse", tpAmb, serie));
-  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS, subst });
+  const { serie, numero } = proximoNumero("nfse", tpAmb, cfg);
+  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
   const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
   const ib = decidirIbsCbs(emp, dados, tpAmb);
   return { html: visualizarHtml(dps.xml, { emp, dados, previa }), situacao: ib.situacao, mensagens: ib.situacao === "ok" ? [] : ib.mensagens,
     avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
+}
+
+function visualizarNfe(b) {
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+  const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config();
+  const nfe = montarNFe(cfg.empresa, b.dados || {}, { tpAmb, ...proximoNumero("nfe", tpAmb, cfg) });
+  return { html: danfeHtml(nfe.xml, { previa: true }), situacao: "ok", mensagens: [], avisos: tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente."] : [] };
+}
+// O número que a próxima nota deve levar (só para mostrar; quem reserva é store.reservar).
+function proximoNumero(tipo, tpAmb, cfg) {
+  const serie = cfg[tipo].serie[tpAmb];
+  return { serie, numero: Math.max(Number(cfg[tipo].proximo[tpAmb]) || 1, store.minimoLivre(tipo, tpAmb, serie)) };
 }
 
 function copiarNfse(b) {
@@ -1315,6 +1327,7 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, store.tomadores());
         }
         case "/api/nfse/copiar": return json(res, 200, { grupos: copia.GRUPOS_COPIA, itens: copiarNfse(b) });
+        case "/api/nfe/visualizar": return json(res, 200, visualizarNfe(b));
         case "/api/nfse/visualizar": return json(res, 200, visualizarNfse(b));
         case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
         case "/api/nfse/regra-ibscbs": { // lote: a situação de IBS/CBS de cada nota antes de emitir (só lê; a emissão confere de novo)

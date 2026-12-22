@@ -7,7 +7,7 @@ import LOGO from "../assets/nfse-logo.png";
 import MUNICIPIOS from "../assets/municipios-ibge.csv";
 
 // ---------- leitura do XML ----------
-const desfazXml = (s) => String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+export const desfazXml = (s) => String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, "&");
 /** Conteúdo bruto (com subtags) do primeiro <nome> dentro de xml; "" se não houver. */
 const grupo = (xml, nome) => {

@@ -103,3 +103,50 @@ test("Lote do mês: cada NFS-e tem o botão e mostra a folha da cópia, com a co
   assert.equal(gov.recebidos.length, enviados);
   await pg.close();
 });
+
+test("NF-e de produto: folha marcada como prévia nos dois ambientes, sem chave, sem gravar", async () => {
+  const e = await api("/api/empresa", { empresa: { ...EMPRESA, ie: "151234567", csosn: "102", municipio: "Belem", uf: "PA" } }); assert.ok(e.ok, e.erro);
+  const dados = { dest: { doc: "11222333000181", nome: "CLIENTE & CIA", logradouro: "RUA A", numero: "1", bairro: "CENTRO", municipio: "Belem", uf: "PA", cMun: "1501402", cep: "66000000" },
+    itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9 };
+  const antes = await api("/api/estado");
+  for (const amb of [1, 2]) {
+    const r = await api("/api/nfe/visualizar", { empresa: ativa, tpAmb: amb, dados }); assert.ok(r.ok, r.erro);
+    const t = texto(r.html);
+    assert.match(t, /PRÉVIA\|NOTA AINDA NÃO ENVIADA/);
+    assert.match(t, /Chave de acesso\|Gerada na emissão/);
+    assert.ok(!/\d{4} \d{4} \d{4} \d{4}/.test(t) && !r.html.includes("<svg"), "sem chave nem código de barras");
+    assert.match(t, /Total da nota\|31,50/);
+    assert.match(t, amb === 1 ? /CLIENTE &amp; CIA/ : /AMBIENTE DE HOMOLOGACAO/);
+  }
+  const falta = await api("/api/nfe/visualizar", { empresa: ativa, tpAmb: 1, dados: {} });
+  assert.equal(falta.ok, false); assert.match(falta.erro, /Falta preencher/);
+  const depois = await api("/api/estado");
+  assert.deepEqual([depois.nfe, depois.notas], [antes.nfe, antes.notas]);
+});
+
+test("Tela da NF-e: o botão abre a folha, também no quadro de confirmação", pular, async () => {
+  const pg = await nav.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
+  const erros = []; pg.on("pageerror", (e) => erros.push(e.message)); pg.on("dialog", (d) => d.accept());
+  await pg.goto(`${URLBASE}/?t=${TOKEN}`);
+  await pg.click('nav.menu button[data-p="p-nfe"]');
+  await pg.click("#env-p");
+  await pg.click("#n-ver");
+  await pg.locator("#n-result .err").waitFor();
+  for (const [id, v] of Object.entries({ "n-doc": "11222333000181", "n-nome": "CLIENTE DE TESTE LTDA", "n-log": "RUA A", "n-num": "1", "n-bairro": "CENTRO", "n-mun": "Belem", "n-uf": "PA", "n-cmun": "1501402" })) await pg.fill("#" + id, v);
+  const inp = pg.locator("#n-items input");
+  const rotulos = await inp.evaluateAll((xs) => xs.map((x) => x.closest("label")?.innerText || ""));
+  for (const [re, v] of [[/Descri|Produto/i, "CADERNO"], [/NCM/i, "48202000"], [/Qtd|Quant/i, "3"], [/unit/i, "10,50"]]) {
+    const k = rotulos.findIndex((r) => re.test(r)); assert.ok(k >= 0, `${re} em ${rotulos}`); await inp.nth(k).fill(v);
+  }
+  await pg.click("#n-ver");
+  const dlg = pg.locator("dialog[data-visualizar]");
+  await dlg.waitFor();
+  await pg.frameLocator("dialog[data-visualizar] iframe").getByText("CLIENTE DE TESTE LTDA").waitFor();
+  if (PRINTS) await pg.screenshot({ path: path.join(PRINTS, "visualizar-nfe-producao.png") });
+  await dlg.getByRole("button", { name: "Fechar" }).click(); await dlg.waitFor({ state: "detached" });
+  await pg.click("#n-go");
+  await pg.locator("#n-confirm").getByRole("button", { name: "Visualizar a nota" }).click();
+  await dlg.waitFor();
+  assert.deepEqual(erros, []);
+  await pg.close();
+});
