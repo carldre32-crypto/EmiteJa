@@ -28,7 +28,7 @@ before(async () => {
   ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv, { env: { EMITEJA_HOJE: "2027-12-31" } }));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", aliqIss: "2", fone: "9132428603",
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", aliqIss: "2", fone: "9132428603",
     email: "BELEM@BLOISEOLIVEIRA.COM.BR", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" } });
   assert.ok(e.ok, e.erro); ativa = e.ativa;
   gov.modo = "normal"; gov.emit = null; gov.recebidos = [];
@@ -170,12 +170,15 @@ test("Tomador cadastrado com campo vazio: a cópia deixa vazio e avisa; retenç�
   assert.ok(c.avisos.some((a) => /ISS retido/.test(a)));
   // emite (confirmando nova cópia): DPS sem retenção, códigos e alíquota da empresa, classificação atual, número novo
   const antes = notas(), regOrig = antes.find((n) => n.chave === original.chave), arqOrig = digitais(regOrig);
+  // Sem o grupo do ISS a retenção não é presumida: a emissão pede que a pessoa diga.
+  const semRet = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...c.dados, cNBS: "113022100" } });
+  assert.equal(semRet.ok, false); assert.match(semRet.erro, /se o ISS é retido ou não/);
   // Sem os códigos copiados a nota ficaria com IBS/CBS e sem NBS (o governo recusaria, E0322): a cópia avisa e a emissão para.
   assert.ok(c.avisos.some((a) => /NBS .*obrigatório.*E0322/.test(a)), c.avisos.join(" | "));
   const enviadasAntes = gov.recebidos.length;
   const barrada = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: c.dados });
   assert.equal(barrada.ok, false); assert.match(barrada.erro, /Nenhuma nota foi enviada.*E0322/); assert.equal(gov.recebidos.length, enviadasAntes);
-  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...c.dados, cNBS: "113022100" } });
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...c.dados, cNBS: "113022100", retencao: 1 } });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   const dps = gov.recebidos.at(-1).xml;
   assert.match(dps, /<tpRetISSQN>1<\/tpRetISSQN>/); assert.match(dps, /<cNBS>113022100<\/cNBS>/); assert.match(dps, /<cTribNac>171901<\/cTribNac>/);

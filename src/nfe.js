@@ -1,5 +1,6 @@
 // Monta o XML da NF-e (modelo 55, layout 4.00) a partir dos dados do formulário.
 import { regimeDaEmpresa } from "./regime.js";
+import { faltasNfe, pct } from "./faltas.js";
 
 export const NOME_HOMOLOGACAO = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL";
 const UF_CODIGO = { RO:11,AC:12,AM:13,RR:14,PA:15,AP:16,TO:17,MA:21,PI:22,CE:23,RN:24,PB:25,PE:26,AL:27,SE:28,BA:29,MG:31,ES:32,RJ:33,SP:35,PR:41,SC:42,RS:43,MS:50,MT:51,GO:52,DF:53 };
@@ -57,9 +58,7 @@ function erro(msg) { const e = new Error(msg); e.usuario = true; return e; }
 function validar(emp, d) {
   const faltas = [];
   if (!cnpjValido(emp.cnpj)) faltas.push("CNPJ da empresa");
-  if (!dig(emp.ie)) faltas.push("inscrição estadual da empresa");
-  if (!emp.razao) faltas.push("razão social da empresa");
-  for (const k of ["logradouro", "numero", "bairro", "cep"]) if (!emp[k]) faltas.push(`${k} da empresa`);
+  faltas.push(...faltasNfe(emp).map((f) => `${f.nome}, em Configuração`));
   if (!docValido(d.dest?.doc)) faltas.push("CPF ou CNPJ do cliente");
   if (!d.dest?.nome) faltas.push("nome do cliente");
   for (const k of ["logradouro", "numero", "bairro", "municipio", "uf"]) if (!d.dest?.[k]) faltas.push(`${k} do cliente`);
@@ -67,22 +66,28 @@ function validar(emp, d) {
   if (!Array.isArray(d.itens) || !d.itens.length) faltas.push("ao menos um produto");
   (d.itens || []).forEach((it, i) => {
     if (!it.descricao) faltas.push(`descrição do produto ${i + 1}`);
+    if (!/^[0-8]$/.test(String(it.origem ?? ""))) faltas.push(`origem do produto ${i + 1} (nacional ou estrangeira)`);
+    if (!String(it.unidade || "").trim()) faltas.push(`unidade do produto ${i + 1}`);
     if (dig(it.ncm).length !== 8) faltas.push(`NCM do produto ${i + 1} (8 dígitos)`);
     if (!(Number(it.qtd) > 0) || !(Number(it.vu) > 0)) faltas.push(`quantidade e valor do produto ${i + 1}`);
   });
-  if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
+  if (![0, 1].includes(d.consumidorFinal)) faltas.push("se o cliente é consumidor final");
+  if (!/^[1-59]$/.test(String(d.presenca ?? ""))) faltas.push("tipo de venda (presencial, internet...)");
+  if (!/^\d{2}$/.test(String(d.pagamento ?? ""))) faltas.push("forma de pagamento");
+  if (!/^[0-49]$/.test(String(d.frete ?? ""))) faltas.push("frete");
+  if (faltas.length) throw erro("Falta preencher: " + faltas.join("; ") + ".");
 }
 
 function icmsXml(emp, it, crt) {
-  const orig = it.origem ?? 0;
+  const orig = it.origem;
   if (crt === 1 || crt === 2 || crt === 4) {
-    const csosn = String(it.csosn || emp.csosn || "102");
+    const csosn = String(it.csosn || emp.csosn);
     if (!["102", "103", "300", "400"].includes(csosn)) throw erro(`CSOSN ${csosn} ainda não é suportado. Use 102, 103, 300 ou 400.`);
     return { xml: `<ICMS><ICMSSN102><orig>${orig}</orig><CSOSN>${csosn}</CSOSN></ICMSSN102></ICMS>`, vBC: 0, vICMS: 0 };
   }
-  const cst = String(it.cstIcms || emp.cstIcms || "00");
+  const cst = String(it.cstIcms || emp.cstIcms);
   if (cst === "00") {
-    const p = Number(it.aliqIcms ?? emp.aliqIcms);
+    const p = pct(it.aliqIcms ?? emp.aliqIcms);
     if (!(p >= 0)) throw erro("Informe a alíquota de ICMS.");
     const vBC = r2(it.vProd), vICMS = r2(vBC * p / 100);
     return { xml: `<ICMS><ICMS00><orig>${orig}</orig><CST>00</CST><modBC>3</modBC><vBC>${n2(vBC)}</vBC><pICMS>${n4(p)}</pICMS><vICMS>${n2(vICMS)}</vICMS></ICMS00></ICMS>`, vBC, vICMS };
@@ -93,10 +98,10 @@ function icmsXml(emp, it, crt) {
 
 function pisCofinsXml(grupo, cst, aliq, vProd) {
   const G = grupo; // "PIS" ou "COFINS"
-  cst = String(cst || "07").padStart(2, "0");
+  cst = String(cst);
   if (["01", "02"].includes(cst)) {
-    const v = r2(vProd * Number(aliq || 0) / 100);
-    return { xml: `<${G}><${G}Aliq><CST>${cst}</CST><vBC>${n2(vProd)}</vBC><p${G}>${n4(aliq || 0)}</p${G}><v${G}>${n2(v)}</v${G}></${G}Aliq></${G}>`, v };
+    const v = r2(vProd * aliq / 100);
+    return { xml: `<${G}><${G}Aliq><CST>${cst}</CST><vBC>${n2(vProd)}</vBC><p${G}>${n4(aliq)}</p${G}><v${G}>${n2(v)}</v${G}></${G}Aliq></${G}>`, v };
   }
   if (["04", "05", "06", "07", "08", "09"].includes(cst)) return { xml: `<${G}><${G}NT><CST>${cst}</CST></${G}NT></${G}>`, v: 0 };
   return { xml: `<${G}><${G}Outr><CST>${cst}</CST><vBC>0.00</vBC><p${G}>0.0000</p${G}><v${G}>0.00</v${G}></${G}Outr></${G}>`, v: 0 };
@@ -107,11 +112,13 @@ function pisCofinsXml(grupo, cst, aliq, vProd) {
  * Retorna { xml, chave, total } — XML ainda sem assinatura.
  */
 export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) {
+  const reg = regimeDaEmpresa(emp, agoraBelem(agora).data);
+  if (!reg.opSimpNac) throw erro(reg.pendencia); // sem CRT nada é montado, nem em teste
   validar(emp, d);
   const t = agoraBelem(agora);
-  const cUF = codigoUF(emp.uf || "PA");
+  const cUF = codigoUF(emp.uf);
   const cnpj = docId(emp.cnpj);
-  const crt = Number(emp.crt || 1);
+  const crt = reg.crt;
   const cNF = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
   const ser = String(serie).padStart(3, "0");
   const nNF = String(numero).padStart(9, "0");
@@ -120,24 +127,24 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
   const chave = chave43 + cDV;
 
   const ufDest = String(d.dest.uf).toUpperCase();
-  const fora = ufDest !== String(emp.uf || "PA").toUpperCase();
+  const fora = ufDest !== emp.uf;
   const doc = docId(d.dest.doc);
   const ieDest = dig(d.dest.ie);
   const indIEDest = ieDest ? 1 : 9;
-  const indFinal = d.consumidorFinal ?? (ieDest ? 0 : 1);
-  const indPres = Number(d.presenca || 1);
+  const indFinal = d.consumidorFinal;
+  const indPres = Number(d.presenca);
 
   let vProdTot = 0, vBCTot = 0, vICMSTot = 0, vPISTot = 0, vCOFINSTot = 0;
   const det = d.itens.map((it, i) => {
     const q = Number(it.qtd), vu = Number(it.vu);
     const vProd = r2(q * vu);
-    let cfop = dig(it.cfop || emp.cfop || "5102");
+    let cfop = dig(it.cfop || emp.cfop);
     if (fora && cfop[0] === "5") cfop = "6" + cfop.slice(1);
     if (!fora && cfop[0] === "6") cfop = "5" + cfop.slice(1);
-    const un = txt(it.unidade || "UN", 6);
+    const un = txt(it.unidade, 6);
     const icms = icmsXml(emp, { ...it, vProd }, crt);
-    const pis = pisCofinsXml("PIS", it.cstPis || emp.cstPis, emp.aliqPis, vProd);
-    const cof = pisCofinsXml("COFINS", it.cstCofins || emp.cstCofins, emp.aliqCofins, vProd);
+    const pis = pisCofinsXml("PIS", it.cstPis || emp.cstPis, pct(emp.aliqPis), vProd);
+    const cof = pisCofinsXml("COFINS", it.cstCofins || emp.cstCofins, pct(emp.aliqCofins), vProd);
     vProdTot += vProd; vBCTot += icms.vBC; vICMSTot += icms.vICMS; vPISTot += pis.v; vCOFINSTot += cof.v;
     const xProd = txt(it.descricao, 120);
     return `<det nItem="${i + 1}"><prod>` +
@@ -150,14 +157,14 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
   vProdTot = r2(vProdTot);
   const vNF = r2(vProdTot);
 
-  const tPag = String(d.pagamento || "17").padStart(2, "0");
+  const tPag = String(d.pagamento);
   const vPag = tPag === "90" ? 0 : vNF;
   const card = ["03", "04"].includes(tPag) ? "<card><tpIntegra>2</tpIntegra></card>" : "";
   const xPag = tPag === "99" ? tag("xPag", txt(d.descricaoPagamento || "Outros", 60)) : "";
 
   const enderEmit = `<enderEmit>${tag("xLgr", txt(emp.logradouro))}${tag("nro", txt(emp.numero, 60))}${tag("xCpl", txt(emp.complemento))}` +
-    `${tag("xBairro", txt(emp.bairro))}<cMun>${dig(emp.cMun || "1501402")}</cMun><xMun>${txt(emp.municipio || "Belem")}</xMun>` +
-    `<UF>${esc((emp.uf || "PA").toUpperCase())}</UF><CEP>${dig(emp.cep)}</CEP><cPais>1058</cPais><xPais>BRASIL</xPais>${tag("fone", dig(emp.fone))}</enderEmit>`;
+    `${tag("xBairro", txt(emp.bairro))}<cMun>${dig(emp.cMun)}</cMun><xMun>${txt(emp.municipio)}</xMun>` +
+    `<UF>${esc(emp.uf)}</UF><CEP>${dig(emp.cep)}</CEP><cPais>1058</cPais><xPais>BRASIL</xPais>${tag("fone", dig(emp.fone))}</enderEmit>`;
 
   const nomeDest = tpAmb === 2 ? NOME_HOMOLOGACAO : txt(d.dest.nome, 60);
   const enderDest = `<enderDest>${tag("xLgr", txt(d.dest.logradouro))}${tag("nro", txt(d.dest.numero, 60))}${tag("xCpl", txt(d.dest.complemento))}` +
@@ -169,13 +176,13 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
 
   const xml =
     `<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00" Id="NFe${chave}">` +
-    `<ide><cUF>${cUF}</cUF><cNF>${cNF}</cNF><natOp>${txt(emp.natOp || "Venda de mercadoria")}</natOp><mod>55</mod>` +
+    `<ide><cUF>${cUF}</cUF><cNF>${cNF}</cNF><natOp>${txt(emp.natOp)}</natOp><mod>55</mod>` +
     `<serie>${Number(serie)}</serie><nNF>${Number(numero)}</nNF><dhEmi>${t.iso}</dhEmi><tpNF>1</tpNF>` +
-    `<idDest>${fora ? 2 : 1}</idDest><cMunFG>${dig(emp.cMun || "1501402")}</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis>` +
+    `<idDest>${fora ? 2 : 1}</idDest><cMunFG>${dig(emp.cMun)}</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis>` +
     `<cDV>${cDV}</cDV><tpAmb>${tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>${indFinal}</indFinal><indPres>${indPres}</indPres>` +
     `${indIntermed}<procEmi>0</procEmi><verProc>EmiteJa 1.0</verProc></ide>` +
     `<emit><CNPJ>${cnpj}</CNPJ><xNome>${txt(emp.razao)}</xNome>${tag("xFant", txt(emp.fantasia))}${enderEmit}` +
-    `<IE>${dig(emp.ie)}</IE><CRT>${crt}</CRT>${regimeDaEmpresa(emp, t.iso).regAp === 3 ? "<tpRegimeIBSCBS>1</tpRegimeIBSCBS>" : ""}</emit>` +
+    `<IE>${dig(emp.ie)}</IE><CRT>${crt}</CRT>${reg.regAp === 3 ? "<tpRegimeIBSCBS>1</tpRegimeIBSCBS>" : ""}</emit>` +
     `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${nomeDest}</xNome>${enderDest}` +
     `<indIEDest>${indIEDest}</indIEDest>${ieDest ? `<IE>${ieDest}</IE>` : ""}${tag("email", txt(d.dest.email, 60))}</dest>` +
     det.join("") +
@@ -183,7 +190,7 @@ export function montarNFe(emp, d, { tpAmb, serie, numero, agora = new Date() }) 
     `<vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${n2(vProdTot)}</vProd>` +
     `<vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol>` +
     `<vPIS>${n2(vPISTot)}</vPIS><vCOFINS>${n2(vCOFINSTot)}</vCOFINS><vOutro>0.00</vOutro><vNF>${n2(vNF)}</vNF></ICMSTot></total>` +
-    `<transp><modFrete>${Number(d.frete ?? 9)}</modFrete></transp>` +
+    `<transp><modFrete>${Number(d.frete)}</modFrete></transp>` +
     `<pag><detPag><tPag>${tPag}</tPag>${xPag}<vPag>${n2(vPag)}</vPag>${card}</detPag></pag>` +
     infAdic +
     `</infNFe></NFe>`;

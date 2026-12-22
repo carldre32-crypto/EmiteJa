@@ -74,7 +74,7 @@ export function lerDanfse(itens) {
     valor: brl(valor("VALOR DA OPERAÇÃO / SERVIÇO")) ?? brl(valor("VALOR TOTAL DA NFS-e")),
     cTribNac: ctn && ctn.length === 6 ? ctn : "", cTribMun: ctm || "", cNBS: nbs.length === 9 ? nbs : "",
     aliquota: vazio(aliq) ? undefined : Number(aliq.replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")) || undefined,
-    retencao: /^RETIDO/.test(ret) ? 2 : 1,
+    retencao: /^RETIDO/.test(ret) ? 2 : /N[AÃ]O RETIDO/.test(ret) ? 1 : undefined,
     competencia: dataIso(valor("COMPETÊNCIA DA NFS-e")),
     observacoes: obs,
     ...(cst && cClassTrib ? { ibsCbs: { cst, cClassTrib, cIndOp: cIndOp.length === 6 ? cIndOp : "" } } : {}),
@@ -82,7 +82,7 @@ export function lerDanfse(itens) {
   if (!dados.descricao) revisar.push("descrição");
   if (!(dados.valor > 0)) revisar.push("valor");
   if (!dados.cTribNac) revisar.push("código de tributação");
-  if (ret && !/RETIDO/.test(ret)) revisar.push("retenção do ISS");
+  if (!/RETIDO/.test(ret)) revisar.push("retenção do ISS");
   const local = sem(valor("Local da Prestação / Sigla UF / País")), cidade = sem(valor("Município / Sigla UF", ySecPre));
   if (local && cidade && !local.startsWith(cidade)) revisar.push("local da prestação (o PDF mostra " + valor("Local da Prestação / Sigla UF / País") + ")");
 

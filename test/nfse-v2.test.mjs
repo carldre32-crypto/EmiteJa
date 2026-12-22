@@ -45,8 +45,8 @@ test("DPS: consulta com o Id só em números (o /v2 recusa o prefixo DPS com E24
 test("Produção: endereço /v2 e versão 1.02; Simples no regime regular do IBS/CBS bloqueado nos dois ambientes a partir de 2027", () => {
   assert.equal(nfse.SEFIN[1], "https://sefin.nfse.gov.br/v2");
   assert.equal(nfse.versaoPadrao(1), "1.02"); assert.equal(nfse.leiautePadrao(1), "20261124");
-  const emp = { cnpj: "11343899000161", crt: 1, opSimpNac: 3, cTribNac: "171901", regIbsCbs: 3, regIbsCbsDesde: "2026-01" };
-  const d = { descricao: "SERVICO", valor: 100, competencia: "2026-12-01" };
+  const emp = { cnpj: "11343899000161", crt: 1, cMun: "1501402", pTotTribSN: "0", opSimpNac: 3, cTribNac: "171901", regIbsCbs: 3, regIbsCbsDesde: "2026-01" };
+  const d = { descricao: "SERVICO", retencao: 1, valor: 100, competencia: "2026-12-01" };
   for (const tpAmb of [1, 2]) {
     assert.doesNotMatch(nfse.montarDps(emp, d, { tpAmb, serie: 1, nDPS: 1 }).xml, /regApIBSCBSSN/);   // em 2026 a opção não tem efeito
     assert.throws(() => nfse.montarDps(emp, { ...d, competencia: "2027-01-01" }, { tpAmb, serie: 1, nDPS: 1 }), /regApIBSCBSSN.*Release 4/);
@@ -67,8 +67,8 @@ test("Cancelamento: 5xx ou página HTML é resultado indeterminado (sem 'recusad
 });
 
 test("Release 4 (regApIBSCBSSN e cAtvSN): desligada até sair o XSD oficial; ligada, vai conforme o cadastro e nada é presumido", () => {
-  const emp = { cnpj: "11343899000161", crt: 1, cTribNac: "171901", cNBS: "113022100", regIbsCbs: "1", cAtvSN: "7" };
-  const d = { descricao: "SERVICO", valor: 100, competencia: "2027-03-01" };
+  const emp = { cnpj: "11343899000161", crt: 1, cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", regIbsCbs: "1", cAtvSN: "7", regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0" };
+  const d = { descricao: "SERVICO", retencao: 1, valor: 100, competencia: "2027-03-01" };
   const xml = (e, tpAmb, release4, n = {}) => nfse.montarDps({ ...emp, ...e }, { ...d, ...n }, { tpAmb, serie: 1, nDPS: 1, ...(release4 ? { release4 } : {}) }).xml;
   assert.equal(nfse.RELEASE_4, false);
   for (const amb of [1, 2]) {
@@ -80,7 +80,7 @@ test("Release 4 (regApIBSCBSSN e cAtvSN): desligada até sair o XSD oficial; lig
   }
   assert.match(xml({}, 2, true, { cAtvSN: "9" }), /<cAtvSN>09</); // a do serviço manda
   assert.throws(() => xml({ cAtvSN: "" }, 2, true), /Falta a atividade/);
-  assert.throws(() => xml({ regIbsCbs: "" }, 2, true), /Falta o regime/);
+  assert.throws(() => xml({ regIbsCbs: "" }, 2, true), /não presume o Simples puro/);
   assert.throws(() => xml({ cAtvSN: "15" }, 2, true), /não existe/);
   // Pares obrigatórios do Anexo VI: 16.01 = 10; 99.04.01 = 11; 7.02 e 7.05 = 12 ou 13.
   for (const [cod, ok] of [["160101", [10]], ["990401", [11]], ["070201", [12, 13]], ["070501", [12, 13]], ["171901", [7, 8, 9, 14, 90]]])

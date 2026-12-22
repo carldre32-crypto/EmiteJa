@@ -20,12 +20,12 @@ before(async () => {
   R = require(out);
 });
 
-const SIMPLES = { cnpj: "11343899000161", crt: 1, cTribNac: "171901", cNBS: "113022100" };   // ME/EPP, serviço contábil
-const NORMAL = { ...SIMPLES, crt: 3 };
+const SIMPLES = { cnpj: "11343899000161", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100" };   // ME/EPP, serviço contábil
+const NORMAL = { ...SIMPLES, crt: 3, regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0" };
 const MEI = { ...SIMPLES, crt: 4 };
 const GRUPO = { cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };
 const TOMA = { doc: "44641193000135", nome: "X", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO", cMun: "1501402" }; // 100301 exige endereço (E0239)
-const nota = (comp, extra = {}) => ({ competencia: comp, valor: 1621, descricao: "SERVICOS CONTABEIS", toma: TOMA, ...extra });
+const nota = (comp, extra = {}) => ({ competencia: comp, retencao: 1, valor: 1621, descricao: "SERVICOS CONTABEIS", toma: TOMA, ...extra });
 const DECLARADO = { beneficios: [{ cClassTrib: "200052", responsavel: "Contador", inicio: "2026-01-01", fim: "2027-12-31" }] };
 const sit = (emp, d) => R.decidirIbsCbs(emp, d).situacao;
 
@@ -126,10 +126,10 @@ test("Nada é alterado: Configuração e dados da nota saem iguais", () => {
 });
 
 test("Avisos de Configuração: só o que se aplica; IBS/CBS vira bloqueio quando a data chega", () => {
-  const semCodigo = R.avisosConfiguracao({ cnpj: "11343899000161", crt: 1 }, "2027-06-01");
+  const semCodigo = R.avisosConfiguracao({ cnpj: "11343899000161", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0" }, "2027-06-01");
   assert.deepEqual(semCodigo.filter((x) => x.nivel === "bloqueio"), []);   // sem código não decide sozinho; decide em cada nota
   assert.match(semCodigo.find((x) => x.campo === "ibsCbs").texto, /decidida em cada nota.*sem código válido não sai/);
-  const vazia = { cnpj: "11343899000161", crt: 1, cTribNac: "171901" };
+  const vazia = { cnpj: "11343899000161", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901" };
   const a = R.avisosConfiguracao(vazia, "2026-12-16");
   assert.deepEqual(a.map((x) => `${x.nivel}:${x.campo}`), ["aviso:fone", "aviso:email", "aviso:cTribMun", "aviso:ibsCbs"]);
   assert.match(a.at(-1).texto, /até 01\/01\/2027 a nota pode sair sem o grupo, com confirmação/);
@@ -227,7 +227,7 @@ test("Confirmação vale só para aquela nota, com aqueles dados", () => {
   assert.equal(R.chaveConfirmacao(SIMPLES, JSON.parse(JSON.stringify(d)), 2), k);                       // mesmos dados
   assert.equal(R.chaveConfirmacao(SIMPLES, Object.fromEntries(Object.entries(d).reverse()), 2), k);     // ordem não importa
   const mudou = [
-    R.chaveConfirmacao(SIMPLES, { ...d, valor: 1622 }, 2),
+    R.chaveConfirmacao(SIMPLES, { ...d, retencao: 1, valor: 1622 }, 2),
     R.chaveConfirmacao(SIMPLES, { ...d, competencia: "2026-12-03" }, 2),
     R.chaveConfirmacao(SIMPLES, { ...d, toma: { ...d.toma, nome: "B" } }, 2),
     R.chaveConfirmacao(SIMPLES, { ...d, cTribNac: "010501" }, 2),

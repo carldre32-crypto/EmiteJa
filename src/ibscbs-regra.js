@@ -11,6 +11,7 @@ import { classTribDoNbs, nbsNoAnexoB, FONTE_ANEXO_VIII } from "./nbs-correlacao.
 import { CRONOGRAMA } from "./ibscbs-cronograma.js";
 import { agoraBelem, docId } from "./nfe.js";
 import { regimeDaEmpresa } from "./regime.js";
+import { faltasNfse } from "./faltas.js";
 import { direitoReducao, temReducao } from "./beneficio.js";
 
 // Tabelas oficiais usadas nas conferências (src/lc214-dados.json): scripts/gerar-lc214.mjs (pacote @sinete/ibs-cbs-dados
@@ -28,7 +29,7 @@ export const TABELAS = {
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
 const dataBr = (iso) => iso.split("-").reverse().join("/");
 
-/** Categoria do contribuinte para o cronograma: "mei", "simples" (ME/EPP) ou "normal". */
+/** Categoria do contribuinte para o cronograma: "mei", "simples" (ME/EPP) ou "normal"; undefined sem CRT informado. */
 export function categoriaDaEmpresa(emp = {}) {
   return { 1: "normal", 2: "mei", 3: "simples" }[regimeDaEmpresa(emp, "").opSimpNac];
 }
@@ -44,6 +45,7 @@ export const subitemLc116 = (cTribNac) => { const c = dig(cTribNac); return c.le
  * Devolve { desde: "AAAA-MM-DD" | null, regra, fonte, indeterminado?: texto }.
  */
 export function inicioObrigatoriedade({ categoria, cTribNac, plataformaDigital = false }) {
+  if (!categoria) return { desde: null, regra: "", fonte: CRONOGRAMA.fonte, indeterminado: "Não dá para saber se o IBS/CBS é obrigatório: falta o regime tributário (CRT) da empresa em Configuração." };
   const c = dig(cTribNac);
   const item = Number(c.slice(0, 2));
   const formato = /^\d{6}$/.test(String(cTribNac ?? "").trim());
@@ -226,7 +228,7 @@ export function conferirIndOp(cIndOp, tpAmb) {
  */
 export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
   const categoria = categoriaDaEmpresa(emp);
-  const comp = String(d.competencia || agoraBelem().data).slice(0, 10); // sem competência, a DPS usa a data de hoje (montarDps)
+  const comp = String(d.competencia || agoraBelem().data).slice(0, 10); // sem competência a nota não sai (montarDps); aqui só para avisar
   const { desde, regra, fonte, indeterminado } = inicioObrigatoriedade({ categoria, cTribNac: d.cTribNac || emp.cTribNac, plataformaDigital: emp.plataformaDigital === true });
   const { origem, campos, sujos } = origemDaClassificacao(emp, d);
   const daEmpresa = origemDaClassificacao(emp, {}).campos;
@@ -276,7 +278,7 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
 export function chaveConfirmacao(emp = {}, d = {}, tpAmb) {
   const ordenar = (v) => (Array.isArray(v) ? v.map(ordenar) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenar(v[k])])) : v);
   const emp1 = { cnpj: dig(emp.cnpj), crt: emp.crt, opSimpNac: emp.opSimpNac, cTribNac: emp.cTribNac, cNBS: emp.cNBS, cstIbsCbs: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp, plataformaDigital: emp.plataformaDigital === true,
-    regIbsCbs: emp.regIbsCbs, regIbsCbsDesde: emp.regIbsCbsDesde, sublimiteDesde: emp.sublimiteDesde, beneficios: emp.beneficios };
+    regIbsCbs: emp.regIbsCbs, regIbsCbsDesde: emp.regIbsCbsDesde, aConfirmar: emp.aConfirmar, sublimiteDesde: emp.sublimiteDesde, beneficios: emp.beneficios };
   return crypto.createHash("sha256").update(JSON.stringify(ordenar({ emp: emp1, d, tpAmb: Number(tpAmb) }))).digest("hex").slice(0, 32);
 }
 
@@ -294,6 +296,7 @@ export function avisosConfiguracao(emp = {}, hoje = agoraBelem().data) {
   if (!dig(emp.cTribMun)) av("cTribMun", "Sem código municipal: a nota mostra o nome nacional do serviço, e não o usado pela prefeitura (se a nota copiada não trouxer o código).");
   const categoria = categoriaDaEmpresa(emp), regime = regimeDaEmpresa(emp, hoje);
   if (regime.pendencia) a.push({ campo: "crt", nivel: "bloqueio", texto: regime.pendencia });
+  for (const f of faltasNfse(emp, hoje)) a.push({ campo: f.campo, nivel: "bloqueio", texto: `Falta preencher: ${f.nome}.` });
   const { desde, regra, indeterminado } = inicioObrigatoriedade({ categoria, cTribNac: emp.cTribNac, plataformaDigital: emp.plataformaDigital === true });
   if (preenchidoPelaMetade(emp, {})) a.push({ campo: "ibsCbs", nivel: "bloqueio", texto: "IBS/CBS preenchido pela metade: CST (3 dígitos) e cClassTrib (6 dígitos) vão juntos. Enquanto estiver assim, nenhuma NFS-e sai." });
   else {

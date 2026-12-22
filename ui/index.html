@@ -431,6 +431,7 @@ a{color:var(--accent)}
 
   <!-- NF-e -->
   <section class="panel" id="p-nfe" hidden>
+    <div class="hint aviso" id="n-cad-hint"></div>
     <fieldset>
       <legend>Cliente (destinatário)</legend>
       <div class="grid">
@@ -457,11 +458,13 @@ a{color:var(--accent)}
       <legend>Pagamento e entrega</legend>
       <div class="grid">
         <label><b>Forma de pagamento</b>
-          <select id="n-pag"><option value="17">PIX</option><option value="01">Dinheiro</option><option value="03">Cartão de crédito</option><option value="04">Cartão de débito</option><option value="15">Boleto</option><option value="90">Sem pagamento</option><option value="99">Outros</option></select></label>
+          <select id="n-pag"><option value="">Escolha…</option><option value="17">PIX</option><option value="01">Dinheiro</option><option value="03">Cartão de crédito</option><option value="04">Cartão de débito</option><option value="15">Boleto</option><option value="90">Sem pagamento</option><option value="99">Outros</option></select></label>
         <label><b>Venda</b>
-          <select id="n-pres"><option value="1">Presencial</option><option value="2">Pela internet</option><option value="3">Por telefone</option><option value="9">Outros</option></select></label>
+          <select id="n-pres"><option value="">Escolha…</option><option value="1">Presencial</option><option value="2">Pela internet</option><option value="3">Por telefone</option><option value="9">Outros</option></select></label>
         <label><b>Frete</b>
-          <select id="n-frete"><option value="9">Sem frete</option><option value="0">Por conta do emitente</option><option value="1">Por conta do destinatário</option></select></label>
+          <select id="n-frete"><option value="">Escolha…</option><option value="9">Sem frete</option><option value="0">Por conta do emitente</option><option value="1">Por conta do destinatário</option></select></label>
+        <label><b>Consumidor final</b>
+          <select id="n-final"><option value="">Escolha…</option><option value="1">Sim</option><option value="0">Não (revenda ou insumo)</option></select></label>
         <label><b>Total da nota</b><span class="total" id="n-total">R$ 0,00</span></label>
         <label class="wide"><b>Observações na nota</b><textarea id="n-obs" placeholder="opcional"></textarea></label>
       </div>
@@ -554,12 +557,13 @@ a{color:var(--accent)}
         <label><b>Nome fantasia</b><input id="e-fantasia"></label>
         <label><b>CNPJ</b><input id="e-cnpj" class="num"><span class="hint">Digite e saia do campo: o que estiver vazio é preenchido pela consulta pública.</span></label>
         <label><b>Inscrição estadual</b><input id="e-ie" class="num"></label>
-        <label><b>Regime (CRT)</b><select id="e-crt"><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>
+        <label><b>Regime (CRT)</b><select id="e-crt"><option value="">Escolha…</option><option value="1">Simples Nacional</option><option value="4">MEI</option><option value="2">Simples, excesso de sublimite</option><option value="3">Regime normal (Presumido/Real)</option></select></label>
         <label><b>CEP</b><input id="e-cep" class="num"></label>
         <label class="wide"><b>Logradouro</b><input id="e-logradouro"></label>
         <label><b>Número</b><input id="e-numero"></label>
         <label><b>Complemento</b><input id="e-complemento"></label>
         <label><b>Bairro</b><input id="e-bairro"></label>
+        <label><b>Município (código IBGE)</b><input id="e-cMun" class="num" placeholder="7 dígitos; vem do CEP se estiver vazio"><span class="hint" id="e-mun-nome"></span></label>
         <label><b>Telefone</b><input id="e-fone" class="num"></label>
       </div>
     </fieldset>
@@ -567,6 +571,7 @@ a{color:var(--accent)}
       <legend>Reforma tributária: como a empresa paga o IBS e a CBS</legend>
       <div class="grid" id="e-rtc-sn">
         <label class="wide"><b>Regime do IBS/CBS (ME/EPP do Simples)</b><select id="e-regIbsCbs">
+          <option value="">Escolha…</option>
           <option value="1">Simples puro: IBS e CBS dentro do DAS, só destacados na nota</option>
           <option value="3">Regime regular: IBS e CBS fora do DAS, crédito integral para o cliente</option>
           <option value="2">Híbrido: CBS dentro do DAS e IBS no regime regular</option></select></label>
@@ -585,7 +590,11 @@ a{color:var(--accent)}
         <label><b>Cód. tributação municipal</b><input id="e-cTribMun" class="num" placeholder="opcional"><span class="hint">O da lista da prefeitura (aparece depois do código nacional na nota emitida no portal ou em outro emissor). É ele que faz a nota mostrar a descrição do serviço usada pelo município. No ambiente de teste, se o governo recusar (E0314), a nota de teste sai sem ele.</span></label>
         <label><b>Código NBS</b><input id="e-cNBS" class="num" placeholder="opcional"></label>
         <label><b>Alíquota ISS (%)</b><input id="e-aliqIss" class="num"><span class="hint">Do anexo do Simples. Obrigatória se o ISS for retido.</span></label>
-        <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num" placeholder="opcional"></label>
+        <label><b>% total de tributos (Simples)</b><input id="e-pTotTribSN" class="num"><span class="hint">Obrigatório para ME/EPP: vai em toda NFS-e (Lei 12.741). Se for zero, digite 0.</span></label>
+        <label data-crt="3"><b>% tributos federais</b><input id="e-pTotTribFed" class="num"><span class="hint">Lei 12.741. Se for zero, digite 0.</span></label>
+        <label data-crt="3"><b>% tributos estaduais</b><input id="e-pTotTribEst" class="num"></label>
+        <label data-crt="3"><b>% tributos municipais</b><input id="e-pTotTribMun" class="num"></label>
+        <label data-crt="2 3"><b>Regime especial do ISS</b><select id="e-regEspTrib"><option value="">Escolha…</option><option value="0">0 - Nenhum</option><option value="1">1 - Ato cooperado (cooperativa)</option><option value="2">2 - Estimativa</option><option value="3">3 - Microempresa municipal</option><option value="4">4 - Notário ou registrador</option><option value="5">5 - Profissional autônomo</option><option value="6">6 - Sociedade de profissionais</option><option value="9">9 - Outros</option></select><span class="hint">Só vai na nota quando o ISS é pago fora do DAS.</span></label>
         <label><b>E-mail da empresa</b><input id="e-email" type="email"><span class="hint">Sai no quadro do prestador da NFS-e, junto com o telefone. Vazio: sai em branco.</span></label>
         <label><b>CST do IBS/CBS</b><input id="e-cstIbsCbs" class="num" placeholder="opcional, ex.: 200"><span class="hint">Reforma tributária. Vazio: até a data do cronograma oficial a nota sai sem o grupo IBS/CBS, com confirmação a cada emissão; depois dela, a emissão é bloqueada (Simples Nacional, serviço contábil: 01/01/2027).</span></label>
         <label><b>cClassTrib</b><input id="e-cClassTrib" class="num" placeholder="opcional, ex.: 200052"></label>
@@ -602,8 +611,8 @@ a{color:var(--accent)}
       <div class="grid">
         <label><b>Natureza da operação</b><input id="e-natOp"></label>
         <label><b>CFOP dentro do PA</b><input id="e-cfop" class="num"><span class="hint">Fora do PA troca o 5 por 6</span></label>
-        <label><b>CSOSN (Simples)</b><select id="e-csosn"><option>102</option><option>103</option><option>300</option><option>400</option></select></label>
-        <label><b>CST ICMS (regime normal)</b><select id="e-cstIcms"><option>00</option><option>40</option><option>41</option><option>50</option></select></label>
+        <label><b>CSOSN (Simples)</b><select id="e-csosn"><option value="">Escolha…</option><option>102</option><option>103</option><option>300</option><option>400</option></select></label>
+        <label><b>CST ICMS (regime normal)</b><select id="e-cstIcms"><option value="">Escolha…</option><option>00</option><option>40</option><option>41</option><option>50</option></select></label>
         <label><b>Alíquota ICMS (%)</b><input id="e-aliqIcms" class="num"></label>
         <label><b>CST PIS</b><input id="e-cstPis" class="num"></label>
         <label><b>Alíquota PIS (%)</b><input id="e-aliqPis" class="num"></label>
@@ -672,7 +681,7 @@ a{color:var(--accent)}
   const TOKEN = new URLSearchParams(location.search).get("t") || "";
   const $ = (id) => document.getElementById(id);
   let tpAmb = 2, estado = null, lote = [], loteRodando = false;
-  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","email","cstIbsCbs","cClassTrib","cIndOp","regIbsCbs","regIbsCbsDesde","sublimiteDesde","cAtvSN","pDasIbsCbs"];
+  const CAMPOS = ["razao","fantasia","cnpj","ie","crt","cep","logradouro","numero","complemento","bairro","fone","natOp","cfop","csosn","cstIcms","aliqIcms","cstPis","aliqPis","cstCofins","aliqCofins","im","cTribNac","cTribMun","cNBS","aliqIss","pTotTribSN","pTotTribFed","pTotTribEst","pTotTribMun","regEspTrib","cMun","email","cstIbsCbs","cClassTrib","cIndOp","regIbsCbs","regIbsCbsDesde","sublimiteDesde","cAtvSN","pDasIbsCbs"];
   /*REGIME_DA_EMPRESA*/ // o servidor põe aqui a função única do regime (src/regime.js)
 
   // ---------- util ----------
@@ -725,6 +734,15 @@ a{color:var(--accent)}
     resumoRtc = ""; // a prévia é refeita com a empresa nova; as seções abertas/fechadas são preferência do computador e não mudam
     $("s-ctn").value = ""; $("s-aliq").value = ""; $("c-msg").textContent = ""; $("e-msg").textContent = "";
   }
+  // Valor antigo que o programa pode ter preenchido sozinho: o campo aparece vazio, com o valor guardado ao lado, até alguém
+  // confirmar ou escolher outro. Salvar sem mexer não perde nem confirma o valor.
+  function mostrarAConfirmar(emp){
+    document.querySelectorAll("[data-confirmar]").forEach(x => x.remove());
+    (emp.aConfirmar||[]).forEach(k => { const c = $("e-"+k); if(!c) return;
+      const texto = k==="cMun" && estado.municipio ? `${emp[k]} (${estado.municipio.join("/")})` : (c.options && [...c.options].find(o => o.value===String(emp[k])) || {}).textContent || emp[k];
+      const aviso = el("span",{class:"hint aviso","data-confirmar":k}, `Valor antigo, a confirmar: ${texto}. `, el("button",{type:"button",class:"btn small",onclick:() => { c.value = String(emp[k]); c.dispatchEvent(new Event("change")); aviso.remove(); }}, "Está certo"));
+      c.value = ""; c.after(aviso); });
+  }
   async function trocarEmpresa(rota, body){
     $("emp-sel").disabled = true; $("emp-nova").disabled = true;
     try { await api(rota, body); limparTelas(); await carregar();
@@ -749,7 +767,8 @@ a{color:var(--accent)}
     mostrarCadastro(estado.cadastro || {}); $("e-cnpj-dif").hidden = true;
     $("e-todoMes").checked = emp.emiteTodoMes === true;
     $("e-plataformaDigital").checked = emp.plataformaDigital === true;
-    if(!["1","2","3"].includes(String(emp.regIbsCbs||""))) $("e-regIbsCbs").value = "1";
+    mostrarAConfirmar(emp); $("e-mun-nome").textContent = estado.municipio && dig($("e-cMun").value) ? estado.municipio.join("/") : "Define o município da nota. O nome aparece depois de salvar.";
+    $("n-cad-hint").replaceChildren(...(estado.avisosNfe||[]).map(t => el("div",{}, "Impede a NF-e: " + t)));
     rtcVer(); beneficioVer();
     $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
     carregarTomadores();
@@ -841,7 +860,7 @@ a{color:var(--accent)}
   };
   // ---------- cadastro do prestador: origem e data por campo, sugestões do Cadastro Nacional ----------
   const CAD = ["razao","fantasia","ie","im","cep","logradouro","numero","complemento","bairro","fone","email"];
-  const NOME_CAD = {razao:"Razão social",fantasia:"Nome fantasia",ie:"Inscrição estadual",im:"Inscrição municipal",cep:"CEP",logradouro:"Logradouro",numero:"Número",complemento:"Complemento",bairro:"Bairro",fone:"Telefone",email:"E-mail"};
+  const NOME_CAD = {razao:"Razão social",fantasia:"Nome fantasia",ie:"Inscrição estadual",im:"Inscrição municipal",cep:"CEP",logradouro:"Logradouro",numero:"Número",complemento:"Complemento",bairro:"Bairro",fone:"Telefone",email:"E-mail",cMun:"Município (código IBGE)"};
   let cadCarregado = {}, origensTela = {};
   const dataBr = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "";
   function textoOrigem(o){
@@ -905,7 +924,7 @@ a{color:var(--accent)}
     CAMPOS.forEach(k => empresa[k] = $("e-"+k).value.trim());
     empresa.emiteTodoMes = $("e-todoMes").checked;
     empresa.plataformaDigital = $("e-plataformaDigital").checked;
-    empresa.crt = Number(empresa.crt); empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
+    empresa.crt = Number(empresa.crt) || ""; empresa.cnpj = udoc(empresa.cnpj); empresa.ie = dig(empresa.ie); empresa.cep = dig(empresa.cep);
     try {
       await api("/api/empresa", { empresa, carregado: cadCarregado, origensTela, nfe: { serie: {1: $("x-s1").value, 2: $("x-s2").value}, proximo: {1: $("x-p1").value, 2: $("x-p2").value} },
         nfse: { serie: {1: $("y-s1").value, 2: $("y-s2").value}, proximo: {1: $("y-p1").value, 2: $("y-p2").value} } });
@@ -914,7 +933,7 @@ a{color:var(--accent)}
   };
   // CEP da empresa: consulta sempre que o CEP mudar; preenche só o vazio e mostra o que difere (antes, com logradouro preenchido, nem conferia).
   $("e-cep").onblur = async () => { if(dig($("e-cep").value).length!==8 || dig($("e-cep").value)===dig(cadCarregado.cep)) return; try { const r = await api("/api/cep/"+dig($("e-cep").value));
-    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro }, input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta do CEP", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos" }); } catch {} };
+    aplicarConsulta({ vindo: { logradouro:r.logradouro, bairro:r.bairro, cMun:r.cMun }, input: k => $("e-"+k), nomes: NOME_CAD, fonte: "consulta do CEP", origens: origensTela, caixa: "e-cnpj-dif", titulo: "A consulta do CEP trouxe valores diferentes dos preenchidos" }); } catch {} };
 
   // ---------- CEP do cliente ----------
   $("n-cep").onblur = async () => {
@@ -926,13 +945,16 @@ a{color:var(--accent)}
   };
 
   // ---------- itens ----------
+  // Origem da mercadoria (tabela da NF-e): escolhida em cada produto, nunca presumida.
+  const ORIGENS = { 0:"0 - Nacional", 1:"1 - Estrangeira, importação direta", 2:"2 - Estrangeira, comprada no Brasil", 3:"3 - Nacional, importado acima de 40%", 4:"4 - Nacional, processo produtivo básico", 5:"5 - Nacional, importado até 40%", 6:"6 - Importação direta, sem similar", 7:"7 - Estrangeira sem similar, comprada no Brasil", 8:"8 - Nacional, importado acima de 70%" };
+  function selOrigem(){ return el("select",{"data-f":"origem"}, el("option",{value:""},"Escolha…"), ...Object.entries(ORIGENS).map(([k,v]) => el("option",{value:k}, v))); }
   function addItem(){
     const box = el("div",{class:"item"});
     const inp = (key, label, cls, extra) => { const i = el("input", Object.assign({class:cls||"", "data-f":key}, extra||{})); i.oninput = calcTotal; return el("label",{}, el("b",{},label), i); };
     box.append(el("div",{class:"grid"},
       Object.assign(inp("descricao","Descrição"), {className:"wide"}),
       inp("codigo","Código","num"), inp("ncm","NCM","num",{inputmode:"numeric",placeholder:"8 dígitos"}),
-      inp("unidade","Unidade","",{value:"UN"}), inp("qtd","Quantidade","num",{inputmode:"decimal",value:"1"}),
+      inp("unidade","Unidade","",{value:"UN"}), el("label",{}, el("b",{},"Origem"), selOrigem()), inp("qtd","Quantidade","num",{inputmode:"decimal",value:"1"}),
       inp("vu","Valor unitário (R$)","num",{inputmode:"decimal",placeholder:"0,00"})),
       el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",onclick:()=>{ box.remove(); calcTotal(); }},"Remover produto")));
     $("n-items").append(box); calcTotal();
@@ -963,10 +985,12 @@ a{color:var(--accent)}
   api("/api/lc214/trechos").then(t => { TRECHOS = t || {}; rtcVer(); }).catch(() => {});
   const linkTrecho = (k, texto) => TRECHOS[k] ? el("a",{href:TRECHOS[k].url, target:"_blank", rel:"noopener", title:"Abre a lei com o trecho grifado"}, texto || TRECHOS[k].rotulo) : el("span",{}, texto || k);
   function rtcVer(){
-    const crt = Number($("e-crt").value||1), sn = crt===1 || crt===2;
+    const crt = Number($("e-crt").value), sn = crt===1 || crt===2;
+    document.querySelectorAll("[data-crt]").forEach(x => x.hidden = !x.dataset.crt.split(" ").includes(String(crt)));
     $("e-rtc-sn").hidden = !sn; $("e-sub-box").hidden = crt!==2;
     const h = $("e-rtc-hint");
-    if(crt===4) h.replaceChildren("MEI fica sempre no Simples: não destaca IBS/CBS e, na prática, o cliente não tem crédito.");
+    if(!crt) h.replaceChildren("Escolha primeiro o regime (CRT) da empresa.");
+    else if(crt===4) h.replaceChildren("MEI fica sempre no Simples: não destaca IBS/CBS e, na prática, o cliente não tem crédito.");
     else if(crt===3) h.replaceChildren("Regime normal: IBS e CBS sempre no regime regular, por fora do preço, com crédito integral para o cliente. ", linkTrecho("regime-regular", "LC 214/2025, art. 41"));
     else h.replaceChildren("A escolha vale por semestre (janeiro e julho), é feita em setembro e em março e não pode ser desfeita dentro do semestre: ", linkTrecho("opcao-semestral", "LC 123/2006, art. 13, §§ 9º e 10"),
       ". No Simples puro o cliente só aproveita como crédito o IBS/CBS destacado, que é a parte do DAS: ", linkTrecho("credito-simples", "LC 214/2025, art. 47, § 3º"), ". A opção só vale a partir de 2027. Enquanto o governo não publicar o esquema da Release 4, a NFS-e do híbrido e do regime regular fica bloqueada no EmiteJá."
@@ -985,16 +1009,19 @@ a{color:var(--accent)}
     const mandar = async (extra) => { try { estado = await api("/api/empresa/beneficio", { empresa: estado.ativa, cClassTrib: b.cClassTrib, ...extra }); await carregar(); } catch(e){ msg.textContent = e.message; } };
     const form = el("details",{}, el("summary",{}, b.atual ? "Renovar ou corrigir a declaração" : "Declarar que a empresa cumpre os requisitos"),
       el("div",{style:"display:grid;gap:10px;margin-top:10px"}, ...b.itens.map(caixa), b.alternativa ? el("b",{},"Ou, no lugar de todos os itens acima:") : null, b.alternativa ? caixa(b.alternativa) : null,
-        el("div",{class:"grid"}, campo("Contador responsável","ben-resp"), campo("CRC","ben-crc",{placeholder:"opcional"}), campo("Vale de","ben-de",{type:"date"}), campo("Até","ben-ate",{type:"date"})),
+        el("div",{class:"grid"}, campo("Contador responsável (nome completo)","ben-resp"), campo("CRC","ben-crc",{placeholder:"CRC-PA 012345/O-7"}), campo("Vale de","ben-de",{type:"date"}), campo("Até","ben-ate",{type:"date"})),
         el("div",{class:"row"}, el("button",{type:"button",class:"btn primary",id:"ben-salvar",onclick:() => mandar({
           requisitos: Object.fromEntries([...form.querySelectorAll("[data-requisito]")].map(x => [x.dataset.requisito, x.checked])), responsavel: $("ben-resp").value, registro: $("ben-crc").value, inicio: $("ben-de").value, fim: $("ben-ate").value })}, "Gravar declaração"))));
-    form.open = b.exige && !b.atual;
+    form.open = b.exige && !b.atual; form.hidden = b.naoMapeado;
+    const linhas = (b.historico||[]).map(l => el("li",{}, `${l.n}. ${new Date(l.em).toLocaleString("pt-BR")}, por ${l.por}: ` + (l.declaracao ? `declarado por ${l.declaracao.responsavel} (${l.declaracao.registro}), de ${dataPt(l.declaracao.inicio)} a ${dataPt(l.declaracao.fim)}` : "declaração retirada")));
     corpo.replaceChildren(...[
       el("span",{class:"hint"}, `O cClassTrib ${b.cClassTrib} dá redução de alíquota (${b.fundamento}). O CNAE, o NBS e o cClassTrib não provam o direito: quem confirma é o contador.`
         + (b.exige ? " Sem declaração válida, a nota com redução não sai." : " Hoje esta empresa não usa redução (o IBS e a CBS seguem o DAS), então a declaração não é exigida.")),
       b.atual ? el("div",{class:"result ok","data-declaracao":""}, `Declarado por ${b.atual.responsavel}${b.atual.registro ? " (" + b.atual.registro + ")" : ""}, válido de ${dataPt(b.atual.inicio)} a ${dataPt(b.atual.fim)}. Gravado por ${b.atual.por}.`,
         el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",id:"ben-retirar",onclick:() => mandar({ remover: true })},"Retirar declaração"))) : null,
-      form, msg].filter(Boolean));
+      b.erro ? el("div",{class:"result err"}, b.erro) : null,
+      b.naoMapeado ? el("div",{class:"result err"}, "O EmiteJá ainda não tem os requisitos legais desta redução, então ela não pode ser declarada nem usada fora do DAS.") : null,
+      form, linhas.length ? el("details",{"data-historico":""}, el("summary",{}, `Histórico das declarações (${linhas.length})`), el("ul",{class:"hint"}, ...linhas)) : null, msg].filter(Boolean));
   }
 
   // ---------- imposto previsto ----------
@@ -1016,19 +1043,20 @@ a{color:var(--accent)}
       mostrarPrev("s"); if(!$("p-preco").hidden) calcPreco();
     }).catch(() => {});
   }
-  const fmtP = (p) => p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
+  const fmtP = (p) => !isFinite(p) ? "—" : p.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
   const pnum = (v) => money(v);
   const r2 = (x) => Math.round(x*100)/100;
   function previsao(tipo, valor){
     if(!(valor>0)) return null;
-    const emp = (estado && estado.empresa) || {}; const crt = Number(emp.crt||1);
+    const emp = (estado && estado.empresa) || {};
     const L = [], notas = []; let total = 0;
     const add = (rot, v, obs, conta) => { L.push({rot, v, obs}); if(conta !== false && isFinite(v)) total += v; };
     const ret = tipo==="s" && Number($("s-ret").value)===2;
     const comp = (tipo==="s" && $("s-comp-data").value) || new Date(Date.now()-3*3600e3).toISOString();
     const ano = Number(comp.slice(0,4));
-    const R = regimeDaEmpresa(emp, comp), reg = R.regAp;
+    const R = regimeDaEmpresa(emp, comp), reg = R.regAp, crt = R.crt;
     if(R.pendencia) notas.push(R.pendencia);
+    if(!R.opSimpNac) return { L, notas, total: NaN, pct: NaN, reducao: null };
     const parteDas = Math.min(100, Math.max(0, pnum(emp.pDasIbsCbs) || 0));
     if(crt===4) notas.push("MEI paga o DAS-MEI fixo por mês: esta nota não aumenta o imposto.");
     else if(crt===1 || crt===2){
@@ -1040,10 +1068,10 @@ a{color:var(--accent)}
       if(reg && reg!==1 && !(parteDas>0)) notas.push("Informe em Configuração a “Parte do DAS que é CBS/IBS” para tirar essa parte do DAS na previsão.");
       if(!(p>0)) notas.push("Para prever o DAS, informe o “% total de tributos (Simples)” (alíquota efetiva) em Configuração.");
       if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido: o cliente desconta do pagamento e essa parte sai do DAS." : R.regApTribSN>1 ? "Fora do DAS: pago pela guia do município." : "Já está dentro do DAS.", R.regApTribSN>1 || !(p>0)); }
-      else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"102"}).`, false);
+      else add("ICMS", NaN, `Dentro do DAS (CSOSN ${emp.csosn||"não informado"}).`, false);
     } else {
       if(tipo==="s"){ const a = pnum($("s-aliq").value); if(a>0) add(`ISS ${fmtP(a)}`, r2(valor*a/100), ret ? "Retido pelo cliente." : ""); }
-      else if(String(emp.cstIcms||"00")==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }
+      else if(String(emp.cstIcms)==="00"){ const a = pnum(emp.aliqIcms); if(a>0) add(`ICMS ${fmtP(a)}`, r2(valor*a/100)); }
       if(ano<=2026) for(const [k,n] of [["Pis","PIS"],["Cofins","COFINS"]]){ const c = String(emp["cst"+k]||"").padStart(2,"0"), a = pnum(emp["aliq"+k]); if(["01","02"].includes(c) && a>0) add(`${n} ${fmtP(a)}`, r2(valor*a/100)); }
       notas.push("IRPJ e CSLL não entram nesta previsão.");
     }
@@ -1147,7 +1175,7 @@ a{color:var(--accent)}
   let resumoRtc = "";
   function atualizarSecoes(){
     if(!$("s-res-1")) return;
-    const emp = (estado && estado.empresa) || {}, crt = Number(emp.crt||1);
+    const emp = (estado && estado.empresa) || {}, comp0 = $("s-comp-data").value, crt = regimeDaEmpresa(emp, comp0).crt;
     const v = money($("s-valor").value), comp = $("s-comp-data").value, desc = $("s-desc").value.trim();
     $("s-res-1").textContent = [comp ? comp.slice(5,7) + "/" + comp.slice(0,4) : "sem competência", v > 0 ? brl(v) : "sem valor", desc ? (desc.length > 40 ? desc.slice(0,40) + "…" : desc) : "sem descrição"].join(" · ");
     const nome = $("s-nome").value.trim(), doc = $("s-doc").value.trim();
@@ -1159,12 +1187,12 @@ a{color:var(--accent)}
     const origem = (k, ek) => ex[k] ? `${ex[k]} (da nota copiada${emp[ek || k] && dig(emp[ek || k]) !== dig(ex[k]) ? `; diferente da Configuração, que tem ${emp[ek || k]}` : ""})` : emp[ek || k] ? `${emp[ek || k]} (da Configuração)` : "não informado";
     $("s-ver-ctm").textContent = origem("cTribMun"); $("s-ver-nbs").textContent = origem("cNBS");
     // Local da prestação: só mostra como confirmado o que vem da nota copiada ou do município cadastrado na Configuração.
-    // Sem cadastro, diz "Não informado" (a DPS continua como sempre foi; nada é trocado aqui).
-    const cMunEmp = dig(emp.cMun), local = dig(ex.cLocPrestacao) || cMunEmp;
-    $("s-ver-local").textContent = !local ? "Não informado. O município da empresa não está cadastrado na Configuração. Sem ele, a DPS segue usando o padrão antigo do programa (1501402); cadastre o município para confirmar o local."
+    // Sem cadastro confirmado, diz "Não informado", e a NFS-e não sai.
+    const cMunEmp = (emp.aConfirmar||[]).includes("cMun") ? "" : dig(emp.cMun), local = dig(ex.cLocPrestacao) || cMunEmp;
+    $("s-ver-local").textContent = !local ? "Não informado. O município da empresa não está confirmado na Configuração, e sem ele a NFS-e não sai."
       : local + (ex.cLocPrestacao ? " (da nota copiada)" : " (município do prestador, da Configuração)");
     $("s-res-5").textContent = "destinatário: o tomador · local " + (local || "não informado");
-    $("s-ver-piscofins").textContent = crt === 3 ? "Nada informado na nota (empresa fora do Simples)." : "0 - PIS/COFINS/CSLL Não Retidos (padrão para optante do Simples, aceito pelo governo).";
+    $("s-ver-piscofins").textContent = !crt ? "Depende do regime (CRT), ainda não informado." : crt === 3 ? "Nada informado na nota (empresa fora do Simples)." : "0 - PIS/COFINS/CSLL Não Retidos (padrão para optante do Simples, aceito pelo governo).";
     $("s-ver-ret").textContent = ret ? "ISS retido pelo cliente (valor apurado pelo Sistema Nacional); nenhuma retenção federal informada." : "Nenhuma retenção informada.";
   }
   $("p-nfse").addEventListener("input", atualizarSecoes); $("p-nfse").addEventListener("change", atualizarSecoes);
@@ -1214,8 +1242,8 @@ a{color:var(--accent)}
       api("/api/lc214/pesquisa?q=").then(r => $("pc-cct-lista").replaceChildren(...r.itens.filter(f => f.temReducao).map(f => el("option",{value:f.cClassTrib}, `${f.reducao}: ${f.descricao}`.slice(0,120))))).catch(() => {});
     }
     // Sempre recomeça com os dados da empresa selecionada no topo.
-    const crt = Number(emp.crt||1), r = regimeDaEmpresa(emp, $("pc-ano").value + "-01").regAp;
-    $("pc-reg").value = crt===4 ? "mei" : crt===3 ? "normal" : "sn" + (r || Number(emp.regIbsCbs||1));
+    const R = regimeDaEmpresa(emp, $("pc-ano").value + "-01"), crt = R.crt, r = R.regAp;
+    if(crt===4 || crt===3 || r) $("pc-reg").value = crt===4 ? "mei" : crt===3 ? "normal" : "sn" + r; // sem regime informado, fica o que a pessoa escolher no simulador
     $("pc-cct").value = emp.cClassTrib || "";
     $("pc-das").value = emp.pTotTribSN || ""; $("pc-dasp").value = emp.pDasIbsCbs || "";
     $("pc-pc").value = String((pnum(emp.aliqPis)||0) + (pnum(emp.aliqCofins)||0) || 9.25).replace(".",",");
@@ -1336,7 +1364,7 @@ a{color:var(--accent)}
         cep: dig($("n-cep").value), logradouro: $("n-log").value.trim(), numero: $("n-num").value.trim(), complemento: $("n-comp").value.trim(),
         bairro: $("n-bairro").value.trim(), municipio: $("n-mun").value.trim(), uf: $("n-uf").value.trim().toUpperCase(), cMun: dig($("n-cmun").value) },
       itens: itens().map(i => ({ ...i, ncm: dig(i.ncm), qtd: money(i.qtd), vu: money(i.vu) })),
-      pagamento: $("n-pag").value, presenca: Number($("n-pres").value), frete: Number($("n-frete").value), observacoes: $("n-obs").value.trim()
+      pagamento: $("n-pag").value, presenca: $("n-pres").value, frete: $("n-frete").value, consumidorFinal: $("n-final").value==="" ? undefined : Number($("n-final").value), observacoes: $("n-obs").value.trim()
     };
   }
   $("n-go").onclick = () => {
@@ -1417,7 +1445,7 @@ a{color:var(--accent)}
       el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Entendi as consequências e quero emitir sem o código municipal."),
       el("div",{class:"row"}, ir, parar), msg);
   }
-  $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
+  $("n-clear").onclick = () => { ["n-doc","n-nome","n-ie","n-email","n-cep","n-log","n-num","n-comp","n-bairro","n-mun","n-uf","n-cmun","n-obs","n-pag","n-pres","n-frete","n-final"].forEach(i=>$(i).value=""); $("n-items").replaceChildren(); addItem(); $("n-confirm").replaceChildren(); $("n-result").replaceChildren(); };
 
   // ---------- tema ----------
   const TEMAS = ["auto","light","dark"], NOMES = {auto:"automático", light:"claro", dark:"escuro"};
@@ -2188,7 +2216,7 @@ a{color:var(--accent)}
       }
       const g = el("div",{class:"grid"});
       if(o.tipo==="nfse"){
-        const ret = el("select",{}, el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || 1);
+        const ret = el("select",{}, el("option",{value:""},"Escolha…"), el("option",{value:"1"},"Não retido"), el("option",{value:"2"},"Retido pelo cliente")); ret.value = String(i.d.retencao || "");
         ret.onchange = () => { i.d.retencao = Number(ret.value); };
         g.append(campo("Descrição do serviço", i.d.descricao, v => i.d.descricao = v, { area:true, wide:true, maiusculas:true }),
           campo("Valor (R$)", i.d.valor, v => i.d.valor = v, { num:true, dec:2 }),
@@ -2232,7 +2260,7 @@ a{color:var(--accent)}
   function dadosLote(i){
     const d = JSON.parse(JSON.stringify(i.d));
     const limpa = (c) => c && Object.assign(c, { doc: udoc(c.doc), cep: dig(c.cep), cMun: dig(c.cMun), fone: dig(c.fone), ...(c.ie !== undefined ? { ie: dig(c.ie) } : {}), ...(c.uf ? { uf: String(c.uf).trim().toUpperCase() } : {}) });
-    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = $("l-comp").value; delete d.ibsCbs; d.retencao = Number(d.retencao || 1); limpa(d.toma);
+    if(i.o.tipo==="nfse"){ d.valor = money(d.valor); d.competencia = $("l-comp").value; delete d.ibsCbs; d.retencao = Number(d.retencao); limpa(d.toma);
       d.cTribNac = dig(d.cTribNac); d.cTribMun = dig(d.cTribMun); d.cNBS = dig(d.cNBS); d.aliquota = isFinite(money(d.aliquota)) ? money(d.aliquota) : undefined; }
     else { d.itens = d.itens.map(p => ({ ...p, ncm: dig(p.ncm), qtd: money(p.qtd), vu: money(p.vu) })); limpa(d.dest); }
     return d;

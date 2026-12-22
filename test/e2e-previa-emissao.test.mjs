@@ -7,11 +7,11 @@ import path from "node:path";
 import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, declararReducao } from "./e2e-comum.mjs";
 
 const PRINTS = process.env.EMITEJA_PRINTS || "";
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
+const EMPRESA = { natOp: "Venda de mercadoria", cfop: "5102", csosn: "102", cstPis: "07", cstCofins: "07", regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0", cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
   cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", aliqIss: "2", ie: "151234567", csosn: "102", municipio: "Belem", uf: "PA" };
 const DADOS = { toma: { doc: "11222333000181", nome: "CLIENTE DE TESTE", cMun: "1501402", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" }, descricao: "ASSESSORIA CONTABIL", valor: 1000, retencao: 1, competencia: "2026-12-01" };
 const NFE = { dest: { doc: "11222333000181", nome: "CLIENTE & CIA", logradouro: "RUA A", numero: "1", bairro: "CENTRO", municipio: "Belem", uf: "PA", cMun: "1501402", cep: "66000000" },
-  itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9 };
+  itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", origem: "0", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9, presenca: 1, consumidorFinal: 1 };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
 const cfg = () => JSON.parse(fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "config.json"), "utf8")).empresa;
 const salvar = async (mais = {}) => { const e = await api("/api/empresa", { empresa: { ...EMPRESA, ...mais } }); assert.ok(e.ok, e.erro); ativa = e.ativa; };
@@ -35,7 +35,7 @@ test("Emissão só com a prévia destes dados e o serviço confirmado; a DPS env
   assert.equal((await emitir({})).codigo, "previa-ausente");
   const v = await ver(); assert.ok(v.ok, v.erro);
   assert.match(v.chave, /^[0-9a-f]{64}$/);
-  assert.match(v.servico.texto, /^171901 Contabilidade.* · NBS 113022100 · cClassTrib 200052 · cIndOp 100301$/);
+  assert.match(v.servico.texto, /^171901 Contabilidade.* · NBS 113022100 · cClassTrib 200052 · cIndOp 100301 · prestado em Belém\/PA · ISS não retido$/);
   assert.equal((await ver()).chave, v.chave);                                   // mesmos dados, mesma chave
   const semServico = await emitir({ previa: v.chave });
   assert.equal(semServico.codigo, "confirmar-servico"); assert.match(semServico.erro, /Confirme que o serviço prestado é este: 171901/);
@@ -46,7 +46,7 @@ test("Emissão só com a prévia destes dados e o serviço confirmado; a DPS env
   // a Configuração também
   await salvar({ pTotTribSN: "6" });
   assert.equal((await emitir({ previa: v.chave, confirmarServico: true })).codigo, "previa-mudou");
-  await salvar({ pTotTribSN: "" });
+  await salvar({ pTotTribSN: "0" });
   // a prévia do outro ambiente não serve
   assert.equal((await emitir({ previa: (await ver(1)).chave, confirmarServico: true })).codigo, "previa-mudou");
   assert.equal(gov.recebidos.length, 0);
@@ -66,14 +66,14 @@ test("Declaração: só pelo endereço próprio, com histórico; regime regular 
   assert.match((await emitir({ previa: "x", confirmarServico: true })).erro, /não há declaração/);
   // vinda do formulário da empresa, a declaração é ignorada
   await salvar({ crt: 3, beneficios: [{ cClassTrib: "200052", inicio: "2020-01-01", fim: "2030-12-31" }] });
-  assert.equal(cfg().beneficios, undefined);
+  assert.equal(cfg().beneficios, undefined); assert.equal((await api("/api/estado")).empresa.beneficios.length, 0);
   const falta = await declararReducao(api, ativa, { requisitos: { sociosHabilitados: true } });
   assert.equal(falta.ok, false); assert.match(falta.erro, /falta confirmar 4 requisito/);
   assert.equal((await declararReducao(api, "outra")).ok, false);
   const ok = await declararReducao(api, ativa); assert.ok(ok.ok, ok.erro);
   assert.equal(ok.beneficio.atual.responsavel, "Contador de Teste"); assert.ok(!ok.avisosConfig.some((a) => a.campo === "beneficio"));
   await salvar({ crt: 3 });
-  assert.equal(cfg().beneficios.length, 1);                                      // salvar a empresa não apaga a declaração
+  assert.equal(cfg().beneficiosMarca.n, 1);                                      // salvar a empresa não apaga a declaração
   const v = await ver(); assert.equal(v.situacao, "ok", v.mensagens.join(" ")); assert.equal(v.servico.reducao, true);
   const r = await emitir({ previa: v.chave, confirmarServico: true });
   assert.equal(r.status, "autorizada", r.erro || r.motivo); assert.equal(gov.recebidos.length, antes + 1);
@@ -83,13 +83,13 @@ test("Declaração: só pelo endereço próprio, com histórico; regime regular 
   assert.ok((await declararReducao(api, ativa, { fim: "2027-06-30" })).ok);
   assert.equal((await emitir({ previa: v.chave, confirmarServico: true })).codigo, "previa-mudou");
   assert.ok((await api("/api/empresa/beneficio", { empresa: ativa, cClassTrib: "200052", remover: true })).ok);
-  assert.deepEqual([cfg().beneficios.length, cfg().beneficiosHistorico.length], [0, 2]);
+  assert.deepEqual((await api("/api/estado")).beneficio.historico.map((l) => l.acao), ["declarar", "declarar", "retirar"]);
   assert.match((await ver()).mensagens.join(" "), /não há declaração/);
   await salvar();
 });
 
 test("Lote: cada NFS-e traz a chave e o serviço; a que não pode sair vem com o motivo", async () => {
-  const { itens } = await api("/api/nfse/regra-ibscbs", { empresa: ativa, tpAmb: 2, itens: [DADOS, { ...DADOS, toma: { doc: DADOS.toma.doc, nome: "X" } }, { ...DADOS, valor: 0 }, { ...DADOS, competencia: "2099-01-01" }] });
+  const { itens } = await api("/api/nfse/regra-ibscbs", { empresa: ativa, tpAmb: 2, itens: [DADOS, { ...DADOS, toma: { doc: DADOS.toma.doc, nome: "X" } }, { ...DADOS, retencao: 1, valor: 0 }, { ...DADOS, competencia: "2099-01-01" }] });
   assert.equal(itens[0].previa, (await ver()).chave); assert.match(itens[0].servico.texto, /^171901/);
   assert.deepEqual(itens.map((i) => i.situacao), ["ok", "bloquear", "bloquear", "bloquear"]);
   assert.match(itens[1].mensagens.join(" "), /E0239/); assert.match(itens[2].mensagens.join(" "), /valor do serviço/); assert.match(itens[3].mensagens.join(" "), /futura/);
@@ -122,14 +122,14 @@ test("Tela: declaração em Configuração, regime do servidor na página e impo
   await pg.click('nav.menu button[data-p="p-cfg"]');
   const b = pg.locator("#e-ben"); await b.locator("#ben-salvar").waitFor();
   assert.equal(await b.locator("[data-requisito]").count(), 6);
-  await pg.fill("#ben-resp", "Contadora Fulana"); await pg.fill("#ben-crc", "CRC-PA 123"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", "2027-12-31");
+  await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", "2027-12-31");
   await pg.click("#ben-salvar");
   await b.getByText("falta confirmar 5 requisito").waitFor();
   for (const id of ["sociosHabilitados", "semSocioPj", "naoSociaDePj", "semOutraAtividade", "prestadoPelosSocios"]) await b.locator(`[data-requisito="${id}"]`).check();
   if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await b.screenshot({ path: path.join(PRINTS, "declaracao.png") }); }
   await pg.click("#ben-salvar");
   await b.locator("[data-declaracao]").waitFor();
-  assert.match(await b.innerText(), /Declarado por Contadora Fulana \(CRC-PA 123\), válido de 01\/01\/2026 a 31\/12\/2027/);
+  assert.match(await b.innerText(), /Declarado por Contadora Fulana de Tal \(CRC-PA 012345\/O-7\), válido de 01\/01\/2026 a 31\/12\/2027/);
   t = await previsto();
   assert.match(t, /Redução de 30%/); assert.match(t, /CBS 7,28%/);
   // campos do sublimite: só para o CRT 2

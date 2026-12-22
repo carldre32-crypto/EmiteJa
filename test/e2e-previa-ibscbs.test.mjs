@@ -9,9 +9,9 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSeca
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 3, cTribNac: "171901", cNBS: "113022100", fone: "9132428603",
+const EMPRESA = { regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0", regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 3, cTribNac: "171901", cNBS: "113022100", fone: "9132428603",
   logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };  // regime normal, com o direito à redução declarado: é quem tem a conta
-const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-01",
+const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, competencia: "2026-12-01",
   toma: { doc: "11222333000181", nome: "TOMADOR FICTICIO DE TESTE LTDA", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "100", bairro: "CENTRO" } };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
 const configTexto = () => fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "config.json"), "utf8");

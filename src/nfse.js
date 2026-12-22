@@ -7,6 +7,7 @@ import http from "node:http";
 import zlib from "node:zlib";
 import { esc, agoraBelem, docId, cnpjValido, docValido } from "./nfe.js";
 import { regimeDaEmpresa } from "./regime.js";
+import { faltasNfse, pct } from "./faltas.js";
 import { assinar, caList } from "./sefaz.js";
 
 export const SEFIN = {
@@ -66,38 +67,44 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
   if (doc && !d.toma?.nome) faltas.push("nome do cliente");
   if (!d.descricao || String(d.descricao).trim().length < 3) faltas.push("descrição do serviço");
   if (!(Number(d.valor) > 0)) faltas.push("valor do serviço");
-  if (Number(d.retencao) === 2 && !(Number(d.aliquota ?? emp.aliqIss) > 0)) faltas.push("alíquota do ISS (obrigatória quando o ISS é retido)");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.competencia || ""))) faltas.push("competência");
+  if (![1, 2, 3].includes(Number(d.retencao))) faltas.push("se o ISS é retido ou não");
+  const comEndereco = dig(d.toma?.cMun).length === 7 && d.toma.logradouro;
+  if (doc && comEndereco && !String(d.toma.numero || "").trim()) faltas.push("número do endereço do cliente (se não houver, digite S/N)");
+  const aliq = pct(d.aliquota ?? emp.aliqIss);
+  if (Number(d.retencao) === 2 && !(aliq > 0)) faltas.push("alíquota do ISS (obrigatória quando o ISS é retido)");
   if (subst) {
     if (!/^[0-9A-Z]{50}$/.test(String(subst.chave || ""))) faltas.push("chave de acesso da NFS-e substituída");
     if (!MOTIVOS_SUBST[subst.cMotivo]) faltas.push("motivo da substituição");
     const xm = String(subst.xMotivo || "").trim();
     if (xm && (xm.length < 15 || xm.length > 255)) faltas.push("descrição do motivo da substituição (15 a 255 caracteres)");
   }
-  if (faltas.length) throw erro("Falta preencher: " + faltas.join(", ") + ".");
-  if (Number(d.retencao) === 2 && Number(d.aliquota ?? emp.aliqIss) < 1.8) throw erro("Com ISS retido, a alíquota mínima é 1,8% (regra E0621 do Emissor Nacional).");
+  const cad = faltasNfse(emp, d.competencia);
+  if (cad.length) faltas.push(...cad.map((f) => `${f.nome}, em Configuração`));
+  if (faltas.length) throw erro("Falta preencher: " + faltas.join("; ") + ".");
+  if (Number(d.retencao) === 2 && aliq < 1.8) throw erro("Com ISS retido, a alíquota mínima é 1,8% (regra E0621 do Emissor Nacional).");
 
   // E0008: o Sistema Nacional recusa dhEmi depois do seu dhProc; um relógio do PC poucos minutos adiantado bastaria.
   // Vai 5 minutos antes, sem voltar para o dia anterior (a competência não pode ser posterior ao dhEmi).
   const t0 = agoraBelem(agora), t5 = agoraBelem(new Date(agora.getTime() - MARGEM_DHEMI_MS));
   const t = t5.data === t0.data ? t5 : { ...t0, iso: `${t0.data}T00:00:00-03:00` };
-  const cLocEmi = dig(emp.cMun || "1501402");
+  const cLocEmi = dig(emp.cMun);
   const id = idDps({ cLocEmi, cnpj: emp.cnpj, serie, nDPS });
-  const reg = regimeDaEmpresa(emp, d.competencia || t.data), { opSimpNac, regApTribSN } = reg;
+  const reg = regimeDaEmpresa(emp, d.competencia), { opSimpNac, regApTribSN } = reg;
   if (reg.pendencia) throw erro(reg.pendencia);
 
   // regApIBSCBSSN (NT 009): com a Release 4 ligada vai sempre (ME/EPP), inclusive 1 no Simples puro. Desligada, o Simples puro
   // sai sem o campo e o regime regular ou híbrido fica bloqueado nos dois ambientes (o XSD oficial recusa o campo).
   const regIbs = reg.regAp;
   if (!release4 && regIbs > 1) throw erro((reg.excesso && regIbs === 2 ? "Empresa do Simples com excesso de sublimite (IBS fora do DAS)" : "Empresa do Simples no regime regular (ou híbrido) do IBS/CBS") + ": o leiaute 1.02 ainda não tem o campo regApIBSCBSSN. O governo prevê o campo na Release 4 (24/12/2026); até lá, emita pelo portal do Emissor Nacional.");
-  if (release4 && opSimpNac === 3 && ![1, 2, 3].includes(Number(emp.regIbsCbs))) throw erro("Falta o regime do IBS/CBS desta empresa (Simples puro, híbrido ou regular), em Configuração.");
-  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${regApTribSN}</regApTribSN>` : ""}${regIbs > 1 || (release4 && regIbs) ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && regApTribSN === 1) ? 0 : Number(emp.regEspTrib || 0)}</regEspTrib></regTrib>`;
+  const regTrib = `<regTrib><opSimpNac>${opSimpNac}</opSimpNac>${opSimpNac === 3 ? `<regApTribSN>${regApTribSN}</regApTribSN>` : ""}${regIbs > 1 || (release4 && regIbs) ? `<regApIBSCBSSN>${regIbs}</regApIBSCBSSN>` : ""}<regEspTrib>${opSimpNac === 2 || (opSimpNac === 3 && regApTribSN === 1) ? 0 : Number(emp.regEspTrib)}</regEspTrib></regTrib>`;
   const prest = `<prest><CNPJ>${docId(emp.cnpj)}</CNPJ>${semIm ? "" : tag("IM", dig(emp.im))}${tag("fone", dig(emp.fone))}${tag("email", txt(emp.email, 80))}${regTrib}</prest>`;
 
   let toma = "";
   if (doc) {
     const e = d.toma;
-    const end = dig(e.cMun).length === 7 && e.logradouro
-      ? `<end><endNac><cMun>${dig(e.cMun)}</cMun><CEP>${dig(e.cep)}</CEP></endNac>${tag("xLgr", txt(e.logradouro, 255))}${tag("nro", txt(e.numero || "S/N", 60))}${tag("xCpl", txt(e.complemento, 156))}${tag("xBairro", txt(e.bairro, 60))}</end>`
+    const end = comEndereco
+      ? `<end><endNac><cMun>${dig(e.cMun)}</cMun><CEP>${dig(e.cep)}</CEP></endNac>${tag("xLgr", txt(e.logradouro, 255))}${tag("nro", txt(e.numero, 60))}${tag("xCpl", txt(e.complemento, 156))}${tag("xBairro", txt(e.bairro, 60))}</end>`
       : "";
     toma = `<toma>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${txt(e.nome, 300)}</xNome>${end}${tag("fone", dig(e.fone))}${tag("email", txt(e.email, 80))}</toma>`;
   }
@@ -109,19 +116,18 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
     `<cServ><cTribNac>${cTribNac}</cTribNac>${tag("cTribMun", cTribMun)}${tag("cNBS", cNBS)}${release4 && opSimpNac === 3 ? `<cAtvSN>${atividadeSn(emp, d, cTribNac)}</cAtvSN>` : ""}<xDescServ>${txt(d.descricao, 2000)}</xDescServ></cServ>` +
     (d.observacoes ? `<infoCompl><xInfComp>${txt(d.observacoes, 2000)}</xInfComp></infoCompl>` : "") + `</serv>`;
 
-  const aliq = d.aliquota ?? emp.aliqIss;
   // Alíquota do ISS na DPS (regras E0625 e afins): não optante usa a do município (não informa); MEI não informa;
   // ME/EPP com ISS apurado pelo Simples (regApTribSN=1) só informa quando o cliente retém o ISS.
-  const retido = Number(d.retencao || 1) !== 1;
+  const retido = Number(d.retencao) !== 1;
   const informaAliq = opSimpNac === 3 && (retido || regApTribSN !== 1);
-  const pAliq = informaAliq && Number(aliq) > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
-  const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao || 1)}</tpRetISSQN>${pAliq}</tribMun>`;
+  const pAliq = informaAliq && aliq > 0 ? `<pAliq>${n2(aliq)}</pAliq>` : "";
+  const tribMun = `<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>${Number(d.retencao)}</tpRetISSQN>${pAliq}</tribMun>`;
   let totTrib;
   // Tributos aproximados (Lei 12.741), regras E0710/E0712/E0713: ME/EPP usa pTotTribSN (indTotTrib proibido);
   // MEI usa indTotTrib (pTotTribSN proibido); não optante usa percentuais (indTotTrib e pTotTribSN proibidos).
-  if (opSimpNac === 3) totTrib = `<totTrib><pTotTribSN>${n2(Number(emp.pTotTribSN) > 0 ? emp.pTotTribSN : 0)}</pTotTribSN></totTrib>`;
+  if (opSimpNac === 3) totTrib = `<totTrib><pTotTribSN>${n2(pct(emp.pTotTribSN))}</pTotTribSN></totTrib>`;
   else if (opSimpNac === 2) totTrib = `<totTrib><indTotTrib>0</indTotTrib></totTrib>`;
-  else totTrib = `<totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib>`;
+  else totTrib = `<totTrib><pTotTrib>${["Fed", "Est", "Mun"].map((k) => `<pTotTrib${k}>${n2(pct(emp["pTotTrib" + k]))}</pTotTrib${k}>`).join("")}</pTotTrib></totTrib>`;
   // PIS/COFINS/CSLL: optante do Simples (ME/EPP/MEI) não sofre retenção (IN SRF 459/2004) e não tem
   // débito próprio a destacar. Vai explícito "0 - PIS/COFINS/CSLL Não Retidos" com CST 00 (Nenhum), como faz o Emitê.
   // Se o Emissor Nacional recusar o grupo, o servidor reenvia sem ele (semPisCofins).
@@ -136,7 +142,7 @@ export function montarDps(emp, d, { tpAmb, serie, nDPS, agora = new Date(), leia
 
   const substXml = subst ? `<subst><chSubstda>${subst.chave}</chSubstda><cMotivo>${subst.cMotivo}</cMotivo>${tag("xMotivo", txt(subst.xMotivo, 255))}</subst>` : "";
   const xml = `<DPS xmlns="${NS}" versao="${VERSOES.includes(versao) ? versao : versaoPadrao(tpAmb)}"><infDPS Id="${id}"><tpAmb>${tpAmb}</tpAmb><dhEmi>${t.iso}</dhEmi>` +
-    `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia || t.data}</dCompet>` +
+    `<verAplic>EmiteJa1.0</verAplic><serie>${Number(serie)}</serie><nDPS>${Number(nDPS)}</nDPS><dCompet>${d.competencia}</dCompet>` +
     `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>${substXml}${prest}${toma}${novo ? "<indDest>0</indDest>" : ""}${serv}${valores}${ibsCbs}</infDPS></DPS>`;
   return { xml, id, total: Math.round(Number(d.valor) * 100) / 100, dhEmi: t.iso, leiaute, semIm, versao };
 }

@@ -58,7 +58,7 @@ export function conferirNfse(nfseXml, competencia, regime = "normal") {
   const lidas = { cbs: num(tag(grupo(val, "fed"), "pCBS")), ibsUf: num(tag(grupo(val, "uf"), "pIBSUF")), ibsMun: num(tag(grupo(val, "mun"), "pIBSMun")) };
   // Em 2027+ no Simples puro (e na CBS do híbrido) o tributo vai no DAS: a NFS-e pode trazer outra conta; não confere.
   const ano = Number(String(competencia).slice(0, 4));
-  const confere = { cbs: ano <= 2026 || regime === "normal" || regime === 3, ibs: ano <= 2026 || (regime !== 1 && regime !== "mei") };
+  const confere = { cbs: ano <= 2026 || regime === "normal" || regime === 3, ibs: ano <= 2026 || (regime != null && regime !== 1 && regime !== "mei") };
   const nomes = { cbs: "CBS", ibsUf: "IBS estadual", ibsMun: "IBS municipal" };
   const divergencias = [];
   for (const k of ["cbs", "ibsUf", "ibsMun"]) {

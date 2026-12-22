@@ -12,9 +12,9 @@ import { montarNFe, agoraBelem, codigoUF, esc, docId } from "./nfe.js";
 import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
-import { danfseHtml } from "./danfse.js";
+import { danfseHtml, municipio } from "./danfse.js";
 import { visualizarHtml, servicoDaDps } from "./nfse-visualizar.js";
-import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
+import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem, confirmarCampos } from "./store.js";
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
 import { criarZip } from "./zip.js";
@@ -32,6 +32,7 @@ import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
 import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
 import { regimeDaEmpresa, faltaIbsCbsNaNfe } from "./regime.js";
+import { faltasNfe, textoFaltas } from "./faltas.js";
 import { declaracaoDe, direitoReducao, montarDeclaracao, requisitosDe } from "./beneficio.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
@@ -141,6 +142,8 @@ function estado() {
     empresa: cfg.empresa,
     cadastro: cadastro.cadastroParaTela(cfg.empresa),
     avisosConfig: avisosConfiguracao(cfg.empresa),
+    avisosNfe: avisosNfe(cfg.empresa),
+    municipio: municipio(dig(cfg.empresa.cMun)),
     transicao: TRANSICAO,
     beneficio: beneficioParaTela(cfg.empresa),
     copia: { grupos: copia.GRUPOS_COPIA.map(({ id, nome }) => ({ id, nome })), nunca: copia.NUNCA_COPIADOS },
@@ -152,10 +155,17 @@ function estado() {
   };
 }
 
+// O que falta para a NF-e, só para a tela da NF-e (não para a NFS-e nem o resto do programa).
+function avisosNfe(emp) {
+  const hoje = agoraBelem().data, reg = regimeDaEmpresa(emp, hoje), falta = faltasNfe(emp);
+  return [...new Set([reg.pendencia, falta.length ? `Falta preencher para a NF-e: ${textoFaltas(falta)}.` : "", faltaIbsCbsNaNfe(emp, hoje)])].filter(Boolean);
+}
+
 // Direito à redução do cClassTrib da Configuração, para a tela: o que o contador precisa declarar e a declaração atual.
 function beneficioParaTela(emp) {
   const c = dig(emp.cClassTrib), req = requisitosDe(c), hoje = agoraBelem().data;
-  return req && { cClassTrib: c, ...req, exige: direitoReducao(emp, c, hoje, regimeDaEmpresa(emp, hoje)).exige, atual: declaracaoDe(emp, c) };
+  return req && { cClassTrib: c, ...req, exige: direitoReducao(emp, c, hoje, regimeDaEmpresa(emp, hoje)).exige, atual: declaracaoDe(emp, c), erro: emp.beneficiosErro,
+    historico: store.historicoBeneficios().filter((l) => l.cClassTrib === c).map(({ n, acao, por, em, declaracao }) => ({ n, acao, por, em, declaracao })) };
 }
 
 // Reserva o número sob a trava da empresa. Se outra nota da mesma empresa está sendo enviada agora
@@ -333,7 +343,7 @@ async function cancelarNFe(b) {
   if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
   const cfg = store.config();
   const r = await sefaz.cancelar(reg.tpAmb, { chave: reg.chave, nProt: reg.nProt, cnpj: docId(cfg.empresa.cnpj), justificativa: esc(just),
-    dhEvento: agoraBelem().iso, cOrgao: codigoUF(cfg.empresa.uf || "PA") }, cert);
+    dhEvento: agoraBelem().iso, cOrgao: Number(reg.chave.slice(0, 2)) /* a UF da própria nota */ }, cert);
   if (!r.cancelada) throw usuario(`A SEFAZ recusou o cancelamento: ${r.cStat} ${r.xMotivo}`);
   const ret = (r.resposta.match(/<(?:\w+:)?retEvento[\s\S]*?<\/(?:\w+:)?retEvento>/) || [""])[0].replace(/<(\/?)\w+:/g, "<$1");
   store.salvarXml(reg, "cancelamento", `<?xml version="1.0" encoding="UTF-8"?><procEventoNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">${r.eventoXml}${ret}</procEventoNFe>`);
@@ -1313,11 +1323,17 @@ const server = http.createServer(async (req, res) => {
           // Sob a trava, relendo a configuração: outro computador pode ter avançado a numeração depois que esta tela abriu.
           // O próximo número nunca volta para um número já usado ou em uso.
           // Origem e data por campo do prestador; origens e sugestões só mudam por aqui e pelo botão da sugestão, nunca vindo da tela.
-          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, beneficios: _b, beneficiosHistorico: _h, ...enviada } = b.empresa || {};
+          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, beneficios: _b, beneficiosErro: _e, beneficiosMarca: _m, aConfirmar: _a, confirmados: _c, uf: _u, municipio: _n, ...enviada } = b.empresa || {};
+          if (enviada.cMun) {
+            const m = municipio(enviada.cMun = dig(enviada.cMun));
+            if (!m) throw usuario(`O código IBGE de município "${enviada.cMun}" não existe na tabela oficial. Confira em Configuração.`);
+            [enviada.municipio, enviada.uf] = m;
+          }
           store.atualizarConfig((cfg) => {
+            const conf = confirmarCampos(cfg.empresa, enviada, `${quem().usuario} em ${quem().computador}`);
             const ed = cadastro.aplicarEdicao(cfg.empresa, enviada, { carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
               origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por: `${quem().usuario} em ${quem().computador}` });
-            cfg.empresa = { ...cfg.empresa, ...enviada, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas,
+            cfg.empresa = { ...cfg.empresa, ...enviada, ...conf, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas,
               conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
             const ajusta = (tipo, grupo, novo, sMin, sMax) => {
               if (!novo) return;
@@ -1336,17 +1352,12 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, estado());
         }
         case "/api/empresa/beneficio": {
-          // Declaração do direito à redução: grava a nova e guarda a anterior no histórico (nunca apaga).
+          // Declaração do direito à redução: só acrescenta ao histórico da empresa (a anterior nunca é apagada nem trocada).
           if (b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
           const por = `${quem().usuario} em ${quem().computador}`, c = dig(b.cClassTrib);
           const nova = b.remover === true ? null : montarDeclaracao({ ...b, cClassTrib: c }, por);
-          store.atualizarConfig((cfg) => {
-            const e = cfg.empresa, antes = declaracaoDe(e, c);
-            if (!nova && !antes) throw usuario("Não há declaração para retirar.");
-            e.beneficios = [...(e.beneficios || []).filter((d) => d !== antes), ...(nova ? [nova] : [])];
-            if (antes) e.beneficiosHistorico = [...(e.beneficiosHistorico || []), { ...antes, encerradaPor: por, encerradaEm: new Date().toISOString() }];
-          });
-          registro.operacao(nova ? "declarar direito à redução" : "retirar declaração de redução", { empresa: store.ativa, cClassTrib: c, ...(nova ? { responsavel: nova.responsavel, inicio: nova.inicio, fim: nova.fim } : {}) });
+          store.declararBeneficio(c, nova, por);
+          registro.operacao(nova ? "declarar direito à redução" : "retirar declaração de redução", { empresa: store.ativa, cClassTrib: c, ...(nova ? { responsavel: nova.responsavel, registro: nova.registro, inicio: nova.inicio, fim: nova.fim } : {}) });
           return json(res, 200, estado());
         }
         case "/api/empresa/sugestao": {
@@ -1365,7 +1376,7 @@ const server = http.createServer(async (req, res) => {
         case "/api/sefaz/status": {
           exigirCert();
           const t = tpAmbDe(b.tpAmb);
-          return json(res, 200, await sefaz.status(t, codigoUF(store.config().empresa.uf || "PA"), cert));
+          return json(res, 200, await sefaz.status(t, codigoUF("PA") /* a única SEFAZ que o EmiteJá usa */, cert));
         }
         case "/api/nfe/emitir": return json(res, 200, await comTrava(() => emitirNFe(b)));
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));

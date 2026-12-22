@@ -4,6 +4,7 @@
 import ANEXO_B from "./anexo-b.json";
 import { esc, docId } from "./nfe.js";
 import { danfseHtml, municipio } from "./danfse.js";
+import { pct } from "./faltas.js";
 
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
 const r2 = (x) => (Math.round((x + Number.EPSILON) * 100) / 100).toFixed(2);
@@ -14,14 +15,17 @@ const lido = (xml, n) => (xml.match(new RegExp(`<${n}>([^<]*)</${n}>`)) || [])[1
 export function servicoDaDps(xml) {
   const c = lido(xml, "cTribNac"), partes = [`${c} ${ANEXO_B.codigos[c] || "(fora da lista nacional)"}`.replace(/\.+$/, "")];
   for (const [n, t] of [["cNBS", "NBS"], ["cClassTrib", "cClassTrib"], ["cIndOp", "cIndOp"]]) if (lido(xml, n)) partes.push(`${t} ${lido(xml, n)}`);
+  // Local e retenção têm valor inicial na tela: entram aqui para a pessoa confirmar o que vai na nota.
+  const [nome, uf] = municipio(lido(xml, "cLocPrestacao")) || [lido(xml, "cLocPrestacao"), ""];
+  partes.push(`prestado em ${nome}${uf ? "/" + uf : ""}`, lido(xml, "tpRetISSQN") === "1" ? "ISS não retido" : "ISS retido");
   return partes.join(" · ");
 }
 
 /** dpsXml: o de montarDps; previa: o de previaIbsCbs para os mesmos dados. Devolve o HTML da folha, marcada como prévia. */
 export function visualizarHtml(dpsXml, { emp, dados, previa }) {
   const nomeMun = (cod) => municipio(cod)?.[0] || "";
-  const valor = Number(dados.valor), retido = Number(dados.retencao || 1) !== 1;
-  const aliq = Number(dados.aliquota ?? emp.aliqIss);
+  const valor = Number(dados.valor), retido = Number(dados.retencao) !== 1;
+  const aliq = pct(dados.aliquota ?? emp.aliqIss);
   const iss = retido && aliq > 0 ? r2(valor * aliq / 100) : "";
   const liq = r2(valor - Number(iss || 0));
   const cMun = dig(emp.cMun);

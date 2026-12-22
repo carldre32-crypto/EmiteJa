@@ -13,9 +13,9 @@ import { montarDps } from "../src/nfse.js";
 import { criarStore } from "../src/store.js";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const EMP = { cnpj: "11343899000161", crt: 1, opSimpNac: 3, regApTribSN: 1, im: "123456", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
+const EMP = { cnpj: "11343899000161", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", opSimpNac: 3, regApTribSN: 1, im: "123456", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
   cTribNac: "171901", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };
-const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, cTribMun: "001", cNBS: "113022100", competencia: "2026-12-08",
+const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, cTribMun: "001", cNBS: "113022100", competencia: "2026-12-08",
   toma: { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" } };
 const OPC = (tpAmb) => ({ versao: tpAmb === 2 ? "1.02" : "1.01", leiaute: "20261124", semIm: false });
 const E0314 = "E0314 · Código de tributação municipal não cadastrado para o município";
@@ -132,10 +132,10 @@ test("Pedido guarda todos os parâmetros da tentativa recusada", () => {
 test("Impressão digital ignora só número, série e data de emissão", () => {
   const base = envio.hashDps(xmlRecusado());
   assert.equal(envio.hashDps(xmlRecusado(EMP, DADOS, OPC_PROD, { nDPS: 99, serie: 7, agora: new Date("2027-01-02T10:00:00Z") })), base);
-  // competência vazia na nota: vale a que foi mandada na DPS recusada, guardada no pedido
+  // competência fora dos dados: vale a que foi mandada na DPS recusada, guardada no pedido
   const semComp = { ...DADOS, competencia: undefined };
-  const p = envio.pedirConfirmacao({ xmlRecusado: xmlRecusado(EMP, semComp), opc: OPC_PROD, tpAmb: 1, cTribMun: "001", codigo: "E0314", mensagem: E0314 });
-  assert.equal(p.params.dCompet, "2026-12-09");
+  const p = envio.pedirConfirmacao({ xmlRecusado: xmlRecusado(), opc: OPC_PROD, tpAmb: 1, cTribMun: "001", codigo: "E0314", mensagem: E0314 });
+  assert.equal(p.params.dCompet, "2026-12-08");
   assert.equal(hashAgora(p, EMP, semComp), p.hash);
 });
 
@@ -146,11 +146,11 @@ const MUDANCAS = {
   "inscrição municipal (deixar de mandar)": (p) => [EMP, DADOS, { ...p.params, semIm: true }],
   "prestador: telefone": (p) => [{ ...EMP, fone: "9100000000" }, DADOS, p.params],
   "prestador: e-mail": (p) => [{ ...EMP, email: "outro@x.com" }, DADOS, p.params],
-  "prestador: regime": (p) => [{ ...EMP, regApTribSN: 2 }, DADOS, p.params],
+  "prestador: regime": (p) => [{ ...EMP, regApTribSN: 2, regEspTrib: "0" }, DADOS, p.params],
   "tomador: nome": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, nome: "OUTRO" } }, p.params],
   "tomador: documento": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, doc: "11222333000181" } }, p.params],
   "tomador: endereço": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, numero: "1" } }, p.params],
-  "serviço: valor": (p) => [EMP, { ...DADOS, valor: 1622 }, p.params],
+  "serviço: valor": (p) => [EMP, { ...DADOS, retencao: 1, valor: 1622 }, p.params],
   "serviço: descrição": (p) => [EMP, { ...DADOS, descricao: "OUTRO SERVICO" }, p.params],
   "serviço: código municipal": (p) => [EMP, { ...DADOS, cTribMun: "002" }, p.params],
   "serviço: código nacional": (p) => [EMP, { ...DADOS, cTribNac: "171902" }, p.params],

@@ -30,7 +30,7 @@ function lerNfse(xml) {
     } : {},
     descricao: v(cServ, "xDescServ"), valor: num(v(bloco(inf, "vServPrest"), "vServ")),
     cTribNac: v(cServ, "cTribNac"), cTribMun: v(cServ, "cTribMun"), cNBS: v(cServ, "cNBS"),
-    aliquota: num(v(tribMun, "pAliq")), retencao: Number(v(tribMun, "tpRetISSQN") || 1),
+    aliquota: num(v(tribMun, "pAliq")), retencao: num(v(tribMun, "tpRetISSQN")),
     cLocPrestacao: v(bloco(serv, "locPrest"), "cLocPrestacao") || undefined,
     competencia: v(inf, "dCompet") || undefined, observacoes: v(bloco(serv, "infoCompl"), "xInfComp"),
   };
@@ -51,15 +51,15 @@ function lerNfe(xml) {
   const end = bloco(dest, "enderDest");
   const itens = blocos(inf, "det").map((d, i) => {
     const p = bloco(d, "prod");
-    return { codigo: v(p, "cProd") || String(i + 1), descricao: v(p, "xProd"), ncm: v(p, "NCM"), unidade: v(p, "uCom") || "UN",
+    return { codigo: v(p, "cProd") || String(i + 1), descricao: v(p, "xProd"), ncm: v(p, "NCM"), unidade: v(p, "uCom"), origem: v(d, "orig"),
       qtd: Number(v(p, "qCom")), vu: Number(v(p, "vUnCom")) };
   });
   const dados = {
     dest: { doc: v(dest, "CNPJ") || v(dest, "CPF"), nome: v(dest, "xNome"), ie: v(dest, "IE"), email: v(dest, "email"),
       cep: v(end, "CEP"), logradouro: v(end, "xLgr"), numero: v(end, "nro"), complemento: v(end, "xCpl"),
       bairro: v(end, "xBairro"), municipio: v(end, "xMun"), uf: v(end, "UF"), cMun: v(end, "cMun"), fone: v(end, "fone") },
-    itens, pagamento: v(bloco(inf, "detPag"), "tPag") || "17", presenca: Number(v(ide, "indPres") || 1),
-    frete: Number(v(bloco(inf, "transp"), "modFrete") || 9), consumidorFinal: num(v(ide, "indFinal")),
+    itens, pagamento: v(bloco(inf, "detPag"), "tPag"), presenca: num(v(ide, "indPres")),
+    frete: num(v(bloco(inf, "transp"), "modFrete")), consumidorFinal: num(v(ide, "indFinal")),
     observacoes: v(bloco(inf, "infAdic"), "infCpl"),
   };
   const homolog = /SEM VALOR FISCAL/i.test(dados.dest.nome);

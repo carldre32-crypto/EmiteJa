@@ -16,18 +16,18 @@ let R, TMP;
 before(async () => {
   TMP = fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-regras-"));
   const out = path.join(TMP, "r.cjs");
-  await build({ stdin: { contents: 'export * from "./src/regime.js"; export * from "./src/beneficio.js"; export { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao } from "./src/ibscbs-regra.js"; export { previaIbsCbs, classificacaoDaNota } from "./src/ibscbs-previa.js"; export { conferirNfse } from "./src/ibscbs.js"; export { montarDps } from "./src/nfse.js";', resolveDir: RAIZ, loader: "js" },
+  await build({ stdin: { contents: 'export * from "./src/regime.js"; export * from "./src/beneficio.js"; export { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao } from "./src/ibscbs-regra.js"; export { previaIbsCbs, classificacaoDaNota } from "./src/ibscbs-previa.js"; export { conferirNfse } from "./src/ibscbs.js"; export { montarDps } from "./src/nfse.js"; export { montarNFe } from "./src/nfe.js"; export { faltasNfse, faltasNfe, pct } from "./src/faltas.js";', resolveDir: RAIZ, loader: "js" },
     bundle: true, platform: "node", format: "cjs", outfile: out, loader: { ".pem": "text" }, logLevel: "error" });
   R = require(out);
 });
 
-const BASE = { cnpj: "11343899000161", cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", aliqIss: 5, pTotTribSN: 6 };
-const PURO = { ...BASE, crt: 1 }, HIBRIDO = { ...PURO, regIbsCbs: "2", regIbsCbsDesde: "2027-01" }, REGULAR_SN = { ...PURO, regIbsCbs: "3", regIbsCbsDesde: "2027-01" };
-const NORMAL = { ...BASE, crt: 3 }, MEI = { ...BASE, crt: 4 }, SUBLIMITE = { ...BASE, crt: 2, sublimiteDesde: "2026-07" };
+const BASE = { cnpj: "11343899000161", cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", aliqIss: 5, pTotTribSN: 6, cMun: "1501402", regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0" };
+const PURO = { ...BASE, crt: 1, regIbsCbs: "1" }, HIBRIDO = { ...PURO, regIbsCbs: "2", regIbsCbsDesde: "2027-01" }, REGULAR_SN = { ...PURO, regIbsCbs: "3", regIbsCbsDesde: "2027-01" };
+const NORMAL = { ...BASE, crt: 3 }, MEI = { ...BASE, crt: 4 }, SUBLIMITE = { ...BASE, crt: 2, regIbsCbs: "1", sublimiteDesde: "2026-07" };
 const TOMA = { doc: "44641193000135", nome: "TOMADOR", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO", cMun: "1501402" };
-const nota = (competencia, mais = {}) => ({ competencia, valor: 1000, descricao: "SERVICOS CONTABEIS", toma: TOMA, ...mais });
+const nota = (competencia, mais = {}) => ({ competencia, valor: 1000, descricao: "SERVICOS CONTABEIS", retencao: 1, toma: TOMA, ...mais });
 const REQ = { sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true };
-const declarar = (mais = {}) => R.montarDeclaracao({ cClassTrib: "200052", requisitos: REQ, responsavel: "Contador X", registro: "CRC-PA 1", inicio: "2026-01-01", fim: "2027-12-31", ...mais }, "u em pc");
+const declarar = (mais = {}) => R.montarDeclaracao({ cClassTrib: "200052", requisitos: REQ, responsavel: "Contador Xavier", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: "2027-12-31", ...mais }, "u em pc");
 const comDireito = (emp, mais) => ({ ...emp, beneficios: [declarar(mais)] });
 const dps = (emp, d, extra = {}) => R.montarDps(emp, d, { tpAmb: 2, serie: 1, nDPS: 1, ...extra }).xml;
 const previa = (emp, d) => { const reg = R.regimeDaEmpresa(emp, d.competencia), classificacao = R.classificacaoDaNota(emp, d);
@@ -82,8 +82,8 @@ test("3 e 5. Regime regular com o direito declarado: redução de 30% na conta e
   assert.equal(R.decidirIbsCbs(emp, nota("2027-03-01"), 1).situacao, "ok");
   assert.deepEqual([p.aliquotas.cbs.cheia, p.aliquotas.cbs.reducao, p.aliquotas.cbs.efetiva, p.valores.cbs], [10.4, 30, 7.28, 72.8]);
   assert.match(dps(emp, nota("2027-03-01")), /<opSimpNac>1<\/opSimpNac><regEspTrib>/);
-  assert.equal(p.direito.declaracao.responsavel, "Contador X");
-  assert.deepEqual(p.direito.declaracao.requisitos, Object.keys(REQ));
+  assert.equal(p.direito.declaracao.responsavel, "Contador Xavier");
+  assert.deepEqual(p.direito.declaracao.requisitos.map((r) => r.id), Object.keys(REQ));
 });
 
 test("6. Regime regular sem o direito: a redução não é calculada e a nota não sai; CNAE, NBS e cClassTrib não bastam", () => {
@@ -104,13 +104,12 @@ test("6. Regime regular sem o direito: a redução não é calculada e a nota n�
 test("Declaração: cada requisito do art. 127 é obrigatório; educação física tem regra própria (§ 3º); responsável e validade", () => {
   for (const k of Object.keys(REQ)) assert.throws(() => declarar({ requisitos: { ...REQ, [k]: false } }), /falta confirmar 1 requisito/, k);
   assert.throws(() => declarar({ requisitos: { ...REQ, semSocioPj: "sim" } }), /falta confirmar/);   // só o "true" marcado vale
-  assert.deepEqual(declarar({ requisitos: { educacaoFisica: true } }).requisitos, ["educacaoFisica"]);
+  assert.deepEqual(declarar({ requisitos: { educacaoFisica: true } }).requisitos.map((r) => r.id), ["educacaoFisica"]);
   assert.throws(() => declarar({ responsavel: " " }), /contador responsável/);
   assert.throws(() => declarar({ fim: "2026-02-30" }), /início e o fim/);
   assert.throws(() => declarar({ fim: "2025-12-31" }), /antes do início/);
   assert.throws(() => declarar({ cClassTrib: "000001" }), /não tem redução/);
-  // outra redução: exige a confirmação genérica com o artigo; a declaração de um código não vale para outro
-  assert.deepEqual(R.requisitosDe("200028").itens.map((i) => i.id), ["requisitosLegais"]);
+  // a declaração de um código não vale para outro
   assert.equal(R.direitoReducao(comDireito(NORMAL), "200028", "2026-12-01", R.regimeDaEmpresa(NORMAL, "2026-12")).ok, false);
 });
 
@@ -184,4 +183,101 @@ test("DPS de todos os regimes é válida no XSD oficial 1.02", { skip: spawnSync
     const r = spawnSync("xmllint", ["--noout", "--schema", xsd, f], { encoding: "utf8" });
     assert.equal(r.status, 0, `${nome}: ${r.stderr}`);
   }
+});
+
+// ---------- nada presumido (revisão do PR 27) ----------
+const NFE_EMP = { ...PURO, ie: "151234567", razao: "EMPRESA", logradouro: "RUA A", numero: "1", bairro: "CENTRO", cep: "66010000", municipio: "Belém", uf: "PA", natOp: "Venda", cfop: "5102", csosn: "102", cstPis: "07", cstCofins: "07" };
+const NFE = { dest: { doc: "11222333000181", nome: "CLIENTE", logradouro: "RUA A", numero: "1", bairro: "CENTRO", municipio: "Belém", uf: "PA", cMun: "1501402" },
+  itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", origem: "0", qtd: 2, vu: 10 }], pagamento: "17", frete: 9, presenca: 1, consumidorFinal: 1 };
+const nfe = (emp, d = NFE) => R.montarNFe(emp, d, { tpAmb: 2, serie: 1, numero: 1 }).xml;
+
+test("CRT ausente: pendência, nenhum regime presumido, e nem NFS-e nem NF-e são montadas", () => {
+  for (const crt of [undefined, null, "", 0]) for (const data of ["", "2026-12-01", "2027-03-01"]) {
+    const r = R.regimeDaEmpresa({ ...PURO, crt }, data);
+    assert.deepEqual([r.codigo, r.opSimpNac, r.regAp, r.apuracao, r.ibsFora, r.cbsFora], ["", null, null, null, false, false], `${crt} ${data}`);
+    assert.match(r.pendencia, /Falta informar o regime tributário \(CRT\)/);
+  }
+  const sem = { ...NFE_EMP, crt: "" };
+  for (const tpAmb of [1, 2]) {
+    assert.throws(() => dps(sem, nota("2026-12-01"), { tpAmb }), /\(CRT\)/);
+    const d = R.decidirIbsCbs(sem, nota("2026-12-01"), tpAmb); assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens[0], /\(CRT\)/);
+  }
+  assert.throws(() => nfe(sem), /\(CRT\)/); assert.match(R.faltaIbsCbsNaNfe(sem, "2026-12-01"), /\(CRT\)/);
+  assert.ok(R.avisosConfiguracao(sem, "2026-12-22").some((a) => a.campo === "crt" && a.nivel === "bloqueio"));
+  assert.equal(R.regimeDaEmpresa(undefined, "2026-12").opSimpNac, null);
+});
+
+test("Opção do IBS/CBS ausente: não vira Simples puro; a NFS-e para e a NF-e só para a partir de 2027", () => {
+  for (const crt of [1, 2]) for (const regIbsCbs of [undefined, "", 0, "7"]) {
+    const r = R.regimeDaEmpresa({ ...SUBLIMITE, crt, regIbsCbs }, "2026-12-01");
+    assert.deepEqual([r.codigo, r.opSimpNac, r.regAp, r.apuracao], ["", 3, null, null]); assert.match(r.pendencia, /não presume o Simples puro/);
+  }
+  const sem = { ...NFE_EMP, regIbsCbs: "" };
+  for (const c of ["2026-12-01", "2027-03-01"]) { assert.throws(() => dps(sem, nota(c)), /não presume o Simples puro/); assert.equal(R.decidirIbsCbs(sem, nota(c), 1).situacao, "bloquear"); }
+  assert.ok(nfe(sem)); assert.equal(R.faltaIbsCbsNaNfe(sem, "2026-12-31"), ""); assert.match(R.faltaIbsCbsNaNfe(sem, "2027-01-01"), /não presume/);
+  // normal e MEI não têm essa opção: nada é pedido
+  for (const e of [NORMAL, MEI]) assert.equal(R.regimeDaEmpresa({ ...e, regIbsCbs: "" }, "2027-03").pendencia, "");
+  // a conferência da nota autorizada não compara IBS/CBS sem saber o regime
+  const xml = `<NFSe><IBSCBS><valores><uf><pIBSUF>9</pIBSUF></uf><fed><pCBS>9</pCBS></fed></valores></IBSCBS></NFSe>`;
+  assert.equal(R.conferirNfse(xml, "2027-04-01", null).ok, true);
+});
+
+test("Valor de cadastro antigo ainda não confirmado conta como não informado", () => {
+  assert.match(R.regimeDaEmpresa({ ...PURO, aConfirmar: ["crt"] }, "2026-12").pendencia, /versão antiga.*Confirme o regime/);
+  assert.match(R.regimeDaEmpresa({ ...PURO, aConfirmar: ["regIbsCbs"] }, "2026-12").pendencia, /marcava Simples puro sozinha/);
+  assert.throws(() => dps({ ...PURO, aConfirmar: ["cMun"] }, nota("2026-12-01")), /município da empresa.*confirme o valor antigo "1501402"/);
+  assert.ok(dps({ ...PURO, aConfirmar: ["csosn", "cfop"] }, nota("2026-12-01")));     // campos só da NF-e não param a NFS-e
+  assert.throws(() => nfe({ ...NFE_EMP, aConfirmar: ["csosn"] }), /CSOSN \(confirme o valor antigo "102"\)/);
+});
+
+test("Nenhum campo fiscal obrigatório é preenchido sozinho: cada um que falta é dito pelo nome", () => {
+  const erroDps = (emp, d, re) => assert.throws(() => dps(emp, d), re);
+  const n = nota("2026-12-01");
+  erroDps({ ...PURO, cMun: "" }, n, /município da empresa/);
+  for (const v of ["", undefined, "abc"]) erroDps({ ...PURO, pTotTribSN: v }, n, /% total de tributos do Simples/);
+  assert.match(dps({ ...PURO, pTotTribSN: "0" }, n), /<pTotTribSN>0\.00</); assert.match(dps({ ...PURO, pTotTribSN: "15,5" }, n), /<pTotTribSN>15\.50</);
+  erroDps(PURO, { ...n, retencao: undefined }, /se o ISS é retido/); erroDps(PURO, { ...n, competencia: "" }, /competência/);
+  erroDps(PURO, { ...n, toma: { ...TOMA, numero: "" } }, /número do endereço do cliente/);
+  const normal = comDireito(NORMAL);
+  for (const k of ["regEspTrib", "pTotTribFed", "pTotTribEst", "pTotTribMun"]) erroDps({ ...normal, [k]: "" }, n, k === "regEspTrib" ? /regime especial do ISS/ : /% aproximado de tributos/);
+  assert.match(dps({ ...normal, pTotTribFed: "13,45" }, n), /<pTotTribFed>13\.45<\/pTotTribFed><pTotTribEst>0\.00</);
+  erroDps({ ...SUBLIMITE, regEspTrib: "" }, n, /regime especial do ISS/);
+  assert.ok(dps({ ...PURO, regEspTrib: "" }, n));                                      // ISS no DAS: o campo é sempre 0
+  // NF-e
+  assert.match(nfe(NFE_EMP), /<orig>0<\/orig><CSOSN>102</);
+  for (const [k, re] of [["csosn", /CSOSN/], ["cstPis", /CST do PIS/], ["cstCofins", /CST do COFINS/], ["cfop", /CFOP/], ["natOp", /natureza/], ["cMun", /município da empresa/], ["uf", /município da empresa/]]) assert.throws(() => nfe({ ...NFE_EMP, [k]: "" }), re, k);
+  assert.throws(() => nfe({ ...NFE_EMP, uf: "SP" }), /só atende empresas do PA/);
+  for (const [k, re] of [["pagamento", /forma de pagamento/], ["frete", /frete/], ["presenca", /tipo de venda/], ["consumidorFinal", /consumidor final/]]) assert.throws(() => nfe(NFE_EMP, { ...NFE, [k]: undefined }), re, k);
+  assert.throws(() => nfe(NFE_EMP, { ...NFE, itens: [{ ...NFE.itens[0], origem: "" }] }), /origem do produto 1/);
+  const n3 = { ...NFE_EMP, crt: 3, cstIcms: "00", aliqIcms: "19", cstPis: "01", aliqPis: "0,65", cstCofins: "01", aliqCofins: "3" };
+  assert.match(nfe(n3), /<pPIS>0\.6500</);
+  for (const [k, re] of [["cstIcms", /CST do ICMS/], ["aliqIcms", /alíquota do ICMS/], ["aliqPis", /alíquota do PIS/], ["aliqCofins", /alíquota do COFINS/]]) assert.throws(() => nfe({ ...n3, [k]: "" }), re, k);
+});
+
+test("Cada redução da NFS-e tem requisitos próprios do seu artigo; sem requisitos mapeados não há declaração", () => {
+  const nbs = require(path.join(RAIZ, "src/anexo-viii.json")).nbs, tab = require(path.join(RAIZ, "src/lc214-dados.json")).classTrib;
+  const doAnexo = [...new Set(Object.values(nbs).flatMap((v) => v.cClassTrib))].filter((c) => R.temReducao(c) && tab[c].nfse !== false);
+  assert.equal(doAnexo.length, 21);
+  const conjuntos = new Set();
+  for (const c of doAnexo) {
+    const q = R.requisitosDe(c), artigo = tab[c].lc214.match(/\d+/)[0];
+    assert.equal(q.naoMapeado, false, c); assert.ok(q.itens.length, c);
+    assert.match(q.fundamento + " " + q.itens.map((i) => i.texto).join(" "), new RegExp(`\\b${artigo}\\b`), `${c}: fundamento ${q.fundamento} x art. ${artigo}`);
+    conjuntos.add(q.itens.map((i) => i.texto).join("|"));
+    const base = { cClassTrib: c, requisitos: Object.fromEntries(q.itens.map((i) => [i.id, true])) };
+    assert.deepEqual(declarar(base).requisitos, q.itens.map(({ id, texto }) => ({ id, texto })), c);
+    for (const i of q.itens) assert.throws(() => declarar({ ...base, requisitos: { ...base.requisitos, [i.id]: false } }), /falta confirmar 1 requisito/, `${c} ${i.id}`);
+    if (c !== "200052") assert.throws(() => declarar({ cClassTrib: c }), /falta confirmar/, `${c}: os requisitos do art. 127 não servem`);
+  }
+  assert.equal(conjuntos.size, doAnexo.length);                                       // nenhum conjunto repetido
+  // redução fora do mapa: não declara e a nota não sai fora do DAS; a confirmação genérica antiga não existe mais
+  assert.throws(() => declarar({ cClassTrib: "200004", requisitos: { requisitosLegais: true } }), /ainda não tem os requisitos legais/);
+  assert.match(R.direitoReducao({ beneficios: [{ cClassTrib: "200004", inicio: "2020-01-01", fim: "2030-01-01" }] }, "200004", "2026-12-01", R.regimeDaEmpresa(NORMAL, "2026-12")).motivo, /ainda não tem os requisitos/);
+});
+
+test("Responsável pela declaração: nome completo e CRC com UF e número", () => {
+  for (const responsavel of ["Contador", "C. X", "José 123"]) assert.throws(() => declarar({ responsavel }), /nome completo/, responsavel);
+  for (const registro of ["", "123", "CRC 012345", "CRC-XX 012345", "CRC-PA 000000", "CRC-PA"]) assert.throws(() => declarar({ registro }), /Informe o CRC/, registro);
+  for (const [t, v] of [["CRC-PA 012345/O-7", "CRC-PA 012345/O-7"], ["crc pa 12345", "CRC-PA 012345"], ["1SP123456/O-8", "CRC-SP 123456/O-8"], ["PA-012.345/O", "CRC-PA 012345/O"]]) assert.equal(declarar({ registro: t }).registro, v);
+  const d = declarar(); assert.equal(d.por, "u em pc"); assert.match(d.em, /^\d{4}-/);
 });

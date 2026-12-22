@@ -7,7 +7,7 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSeca
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
+const EMPRESA = { regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0", cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
   cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", aliqIss: "2" };
 const DADOS = { toma: { doc: "11222333000181", nome: "CLIENTE <b>DE</b> TESTE & CIA", cMun: "1501402", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" }, descricao: "ASSESSORIA CONTABIL", valor: 1000, retencao: 1, competencia: "2026-12-01" };
 let srv, prog, URLBASE, TOKEN, api, ativa, nav;
@@ -149,9 +149,9 @@ test("Lote do mês: cada NFS-e tem o botão e mostra a folha da cópia, com a co
 });
 
 test("NF-e de produto: folha marcada como prévia nos dois ambientes, sem chave, sem gravar", async () => {
-  const e = await api("/api/empresa", { empresa: { ...EMPRESA, ie: "151234567", csosn: "102", municipio: "Belem", uf: "PA" } }); assert.ok(e.ok, e.erro);
+  const e = await api("/api/empresa", { empresa: { ...EMPRESA, ie: "151234567", natOp: "Venda de mercadoria", cfop: "5102", csosn: "102", cstPis: "07", cstCofins: "07" } }); assert.ok(e.ok, e.erro);
   const dados = { dest: { doc: "11222333000181", nome: "CLIENTE & CIA", logradouro: "RUA A", numero: "1", bairro: "CENTRO", municipio: "Belem", uf: "PA", cMun: "1501402", cep: "66000000" },
-    itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9 };
+    itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", origem: "0", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9, presenca: 1, consumidorFinal: 1 };
   const antes = await api("/api/estado");
   for (const amb of [1, 2]) {
     const r = await api("/api/nfe/visualizar", { empresa: ativa, tpAmb: amb, dados }); assert.ok(r.ok, r.erro);
@@ -184,6 +184,8 @@ test("NF-e: Revisar e emitir mostra a folha e só libera a emissão com a prévi
   for (const [re, v] of [[/Descri|Produto/i, "CADERNO"], [/NCM/i, "48202000"], [/Qtd|Quant/i, "3"], [/unit/i, "10,50"]]) {
     const k = rotulos.findIndex((r) => re.test(r)); assert.ok(k >= 0, `${re} em ${rotulos}`); await inp.nth(k).fill(v);
   }
+  await pg.selectOption('#n-items [data-f="origem"]', "0");
+  for (const [id, v] of [["n-pag", "17"], ["n-pres", "1"], ["n-frete", "9"], ["n-final", "1"]]) { assert.equal(await pg.locator("#" + id).inputValue(), "", id); await pg.selectOption("#" + id, v); }
   await pg.click("#n-go");
   await pg.frameLocator("#n-confirm iframe").getByText("CLIENTE DE TESTE LTDA").waitFor();
   assert.equal(await emitir.isDisabled(), true);

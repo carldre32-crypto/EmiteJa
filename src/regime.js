@@ -1,7 +1,9 @@
 // Regime tributário da empresa na data da operação: a ÚNICA regra usada pela DPS, NF-e, prévia, conferência e tela
 // (o servidor manda esta mesma função para a página; por isso ela não pode usar nada de fora dela).
 /**
- * emp: cadastro da empresa (crt, regIbsCbs, regIbsCbsDesde, sublimiteDesde, regApTribSN); data: AAAA-MM ou AAAA-MM-DD.
+ * emp: cadastro da empresa (crt, regIbsCbs, regIbsCbsDesde, sublimiteDesde, regApTribSN, aConfirmar); data: AAAA-MM ou AAAA-MM-DD.
+ * Nada é presumido: sem CRT, ou sem a opção do IBS/CBS na ME/EPP, volta pendencia e os campos que dependem dela ficam vazios.
+ * aConfirmar (src/store.js): campos de cadastro antigo que o programa pode ter preenchido sozinho; valem como não informados.
  * Devolve:
  * - codigo: "puro" | "hibrido" | "regular-sn" | "normal" | "mei"; opSimpNac: 1 não optante, 2 MEI, 3 ME/EPP (DPS);
  * - regAp: regApIBSCBSSN da ME/EPP (1 IBS e CBS no DAS; 2 CBS no DAS e IBS fora; 3 os dois fora), null nos outros;
@@ -14,25 +16,30 @@
  * (LC 214, art. 348, III, c): a opção e a saída do IBS só têm efeito a partir de 01/2027.
  */
 export function regimeDaEmpresa(emp, data) {
-  const e = emp || {}, crt = Number(e.crt || 1), mes = String(data || "").slice(0, 7), INICIO = "2027-01";
-  const r = { crt, codigo: "puro", opSimpNac: 3, regAp: 1, apuracao: 1, regApTribSN: Number(e.regApTribSN || 1), excesso: false, ibsFora: false, cbsFora: false, pendencia: "" };
-  if (![1, 2, 3, 4].includes(crt)) r.pendencia = `Regime (CRT) "${e.crt}" inválido na Configuração.`;
-  else if (crt === 3) Object.assign(r, { codigo: "normal", opSimpNac: 1, regAp: null, apuracao: "normal", ibsFora: true, cbsFora: true });
-  else if (crt === 4) Object.assign(r, { codigo: "mei", opSimpNac: 2, regAp: null, apuracao: "mei" });
+  const e = emp || {}, mes = String(data || "").slice(0, 7), INICIO = "2027-01", antigo = (k) => (e.aConfirmar || []).includes(k);
+  const crt = antigo("crt") ? 0 : Number(e.crt || 0), opcao = antigo("regIbsCbs") ? 0 : Number(e.regIbsCbs || 0);
+  const r = { crt, codigo: "", opSimpNac: null, regAp: null, apuracao: null, regApTribSN: Number(e.regApTribSN || 1), excesso: false, ibsFora: false, cbsFora: false, pendencia: "" };
+  if (antigo("crt")) r.pendencia = "O regime (CRT) desta empresa veio de uma versão antiga do EmiteJá, que o preenchia sozinha. Confirme o regime em Configuração.";
+  else if (!crt && !e.crt) r.pendencia = "Falta informar o regime tributário (CRT) desta empresa em Configuração. O EmiteJá não presume o regime.";
+  else if (![1, 2, 3, 4].includes(crt)) r.pendencia = `Regime (CRT) "${e.crt}" inválido na Configuração.`;
+  else if (crt === 3) Object.assign(r, { codigo: "normal", opSimpNac: 1, apuracao: "normal", ibsFora: true, cbsFora: true });
+  else if (crt === 4) Object.assign(r, { codigo: "mei", opSimpNac: 2, apuracao: "mei" });
   else {
-    const desde = String(e.regIbsCbsDesde || "").slice(0, 7), opcao = Number(e.regIbsCbs || 1);
-    if ((opcao === 2 || opcao === 3) && mes >= INICIO && mes >= desde) r.regAp = opcao;
+    r.opSimpNac = 3;
+    if (antigo("regIbsCbs")) r.pendencia = "O regime do IBS/CBS desta empresa veio de uma versão antiga do EmiteJá, que marcava Simples puro sozinha. Confirme a opção em Configuração (Reforma tributária).";
+    else if (![1, 2, 3].includes(opcao)) r.pendencia = "Falta informar como esta empresa do Simples paga o IBS e a CBS (Simples puro, híbrido ou regular), em Configuração (Reforma tributária). O EmiteJá não presume o Simples puro.";
+    const desde = String(e.regIbsCbsDesde || "").slice(0, 7);
+    let regAp = opcao > 1 && mes >= INICIO && mes >= desde ? opcao : 1;
     if (crt === 2) {
       const sub = String(e.sublimiteDesde || "").slice(0, 7);
-      if (!/^\d{4}-\d{2}$/.test(sub)) r.pendencia = "Empresa com excesso de sublimite do Simples: informe em Configuração o mês em que o ISS e o IBS saíram do DAS (LC 123/2006, art. 13-A). O EmiteJá não presume essa data.";
+      if (!/^\d{4}-\d{2}$/.test(sub)) r.pendencia ||= "Empresa com excesso de sublimite do Simples: informe em Configuração o mês em que o ISS e o IBS saíram do DAS (LC 123/2006, art. 13-A). O EmiteJá não presume essa data.";
       else if (mes >= sub) {
         r.excesso = true;
         if (r.regApTribSN === 1) r.regApTribSN = 2;
-        if (mes >= INICIO && r.regAp === 1) r.regAp = 2;
+        if (mes >= INICIO && regAp === 1) regAp = 2;
       }
     }
-    r.apuracao = r.regAp; r.codigo = { 1: "puro", 2: "hibrido", 3: "regular-sn" }[r.regAp];
-    r.ibsFora = r.regAp > 1; r.cbsFora = r.regAp === 3;
+    if (!r.pendencia) Object.assign(r, { regAp, apuracao: regAp, codigo: { 1: "puro", 2: "hibrido", 3: "regular-sn" }[regAp], ibsFora: regAp > 1, cbsFora: regAp === 3 });
   }
   // opSimpNac gravado à mão em cadastro antigo: só vale se concordar com o regime (CRT).
   if (!r.pendencia && e.opSimpNac && Number(e.opSimpNac) !== r.opSimpNac) r.pendencia = `O cadastro tem opSimpNac ${e.opSimpNac}, que não combina com o regime (CRT) ${crt}. Corrija o regime em Configuração.`;
@@ -42,9 +49,10 @@ export function regimeDaEmpresa(emp, data) {
 /**
  * NF-e de quem apura IBS (e CBS) fora do DAS: o EmiteJá ainda não monta o grupo IBS/CBS da NF-e. Devolve o motivo ou "".
  * Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I: obrigatório desde 03/08/2026 fora do Simples.
+ * Pendência só da opção do IBS/CBS não para a NF-e antes de 2027, porque a nota não leva esse dado (o CRT montarNFe confere sempre).
  */
 export function faltaIbsCbsNaNfe(emp, data) {
   const r = regimeDaEmpresa(emp, data);
-  if (r.pendencia && String(data).slice(0, 7) >= "2027-01") return r.pendencia;
+  if (r.pendencia && (!r.opSimpNac || String(data).slice(0, 7) >= "2027-01")) return r.pendencia;
   return r.ibsFora ? "Esta empresa apura IBS/CBS pelo regime regular, e o EmiteJá ainda não monta o grupo IBS/CBS da NF-e (obrigatório fora do Simples desde 03/08/2026: Ato Conjunto RFB/CGIBS 4/2026, art. 1º, I). Emita esta NF-e por outro sistema." : "";
 }

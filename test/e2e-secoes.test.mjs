@@ -11,7 +11,7 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSeca
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
 const print = async (alvo, nome, opts = {}) => { if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await alvo.screenshot({ path: path.join(PRINTS, nome), ...opts }); } };
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cTribMun: "001", cNBS: "113022100", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
+const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cTribMun: "001", cNBS: "113022100", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
   logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675", cMun: "1501402", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", aliqIss: "2" };
 // IBS/CBS que o Emissor falso devolve na nota, como a Produção Restrita fez na nota 9 (parâmetros de 2027)
 const IBS_NOTA_TESTE = "<IBSCBS><cLocalidadeIncid>3106200</cLocalidadeIncid><xLocalidadeIncid>Belo Horizonte</xLocalidadeIncid><valores><vBC>1621.00</vBC><uf><pIBSUF>0.05</pIBSUF><pRedAliqUF>30.00</pRedAliqUF><pAliqEfetUF>0.04</pAliqEfetUF></uf><mun><pIBSMun>0.05</pIBSMun><pRedAliqMun>30.00</pRedAliqMun><pAliqEfetMun>0.04</pAliqEfetMun></mun><fed><pCBS>11.20</pCBS><pRedAliqCBS>30.00</pRedAliqCBS><pAliqEfetCBS>7.84</pAliqEfetCBS></fed></valores><totCIBS><vTotNF>1621.00</vTotNF><gIBS><vIBSTot>1.14</vIBSTot><gIBSUFTot><vIBSUF>0.57</vIBSUF></gIBSUFTot><gIBSMunTot><vIBSMun>0.57</vIBSMun></gIBSMunTot></gIBS><gCBS><vCBS>127.09</vCBS></gCBS></totCIBS></IBSCBS>";
@@ -161,7 +161,7 @@ test("Emissão simulada pela tela, Notas com conferência IBS/CBS, DANFSe, Clien
 test("Conferência IBS/CBS de nota sem IBS/CBS calculado: diz que não há o que comparar", pular, async () => {
   gov.ibsNota = "";
   const antes = new Set(Object.values(await api("/api/notas")).map((n) => n.chave));
-  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICO", valor: 100, competencia: "2026-12-08", toma: { doc: "11222333000181", nome: "TOMADOR", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "1", bairro: "CENTRO" } } });
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICO", retencao: 1, valor: 100, competencia: "2026-12-08", toma: { doc: "11222333000181", nome: "TOMADOR", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "1", bairro: "CENTRO" } } });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   const nota = Object.values(await api("/api/notas")).find((n) => n.tipo === "nfse" && n.status === "autorizada" && !antes.has(n.chave));
   const c = await api(`/api/nfse/conferir-ibscbs?chave=${nota.chave}&e=${encodeURIComponent(ativa)}`);
@@ -170,10 +170,10 @@ test("Conferência IBS/CBS de nota sem IBS/CBS calculado: diz que não há o que
 });
 
 test("Local da prestação sem município cadastrado: 'Não informado'; trocar de empresa não mexe nas seções nem nos campos", pular, async () => {
-  // empresa B, com o município apagado na Configuração (empresa nova vem com 1501402 de fábrica) e sem classificação IBS/CBS
+  // empresa B, sem município na Configuração e sem classificação IBS/CBS
   const idA = ativa;
   await api("/api/empresas/nova", {});
-  const est = await api("/api/empresa", { empresa: { cnpj: "11222333000181", razao: "EMPRESA B SEM MUNICIPIO", crt: 1, cTribNac: "171901", cMun: "" } });
+  const est = await api("/api/empresa", { empresa: { cnpj: "11222333000181", razao: "EMPRESA B SEM MUNICIPIO", crt: 1, regIbsCbs: "1", pTotTribSN: "0", cTribNac: "171901", cMun: "" } });
   assert.ok(est.ok, est.erro);
   const idB = est.ativa;                                              // a pasta é renomeada pelo CNPJ ao salvar
   assert.notEqual(idB, idA);
@@ -191,7 +191,7 @@ test("Local da prestação sem município cadastrado: 'Não informado'; trocar d
   await pg.selectOption("#emp-sel", idB);
   await pg.locator("#s-ver-local", { hasText: "Não informado" }).waitFor();
   const local = await pg.locator("#s-ver-local").innerText();
-  assert.match(local, /^Não informado\. O município da empresa não está cadastrado/);
+  assert.match(local, /^Não informado\. O município da empresa não está confirmado/);
   assert.doesNotMatch(local, /Belém|município do prestador/);
   assert.match(await pg.locator("#s-res-5").innerText(), /local não informado/);
   assert.equal(await pg.locator("#s-ver-ctm").innerText(), "não informado");          // dados da empresa B, não da A

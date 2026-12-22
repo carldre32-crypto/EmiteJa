@@ -12,7 +12,7 @@ import { chromium, AQUI, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma } fr
 
 // ---------- programa ----------
 let srv, prog, URLBASE, TOKEN, BASE, ativa, nav, api;
-const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", cNBS: "113022100",
+const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, competencia: "2026-12-08", cNBS: "113022100",
   toma: { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" } };
 const emitir = () => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 1, confirmarProducao: true, dados: DADOS });
 const notasArq = (emp = ativa) => path.join(BASE, "dados", "empresas", emp, "notas.json");
@@ -26,7 +26,7 @@ before(async () => {
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro);
   ativa = c.ativa;
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cTribMun: "001", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" } });
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cTribMun: "001", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" } });
   assert.ok(e.ok, e.erro);
   ativa = e.ativa;
   nav = await chromium.launch();
