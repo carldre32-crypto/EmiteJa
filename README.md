@@ -29,6 +29,7 @@ node scripts/conferir-programa.mjs  # confere se programa/emiteja.cjs correspond
 - `src/danfe.js`: gera o DANFE em HTML, com código de barras Code 128C.
 - `src/nfse.js`: monta a DPS, assina com RSA-SHA256 e fala com a API do Emissor Nacional (mTLS).
 - `src/danfse.js`: DANFSe v2.0 (NT 008/2026) em HTML, só com dados do XML autorizado.
+- `src/nfse-visualizar.js`: desenha a DPS no DANFSe antes do envio (só leitura).
 - `src/envio.js`: tentativas de envio e confirmação do E0314. `src/simulado.js`: Emissor Nacional simulado (só testes, três travas).
 - `src/cadastro.js`: origem e data por campo, sugestões. `src/copia.js`: cópia personalizada.
 - `src/ibscbs.js` e `src/ibscbs-previa.js`: alíquotas por vigência, conferência e prévia IBS/CBS (informativa).

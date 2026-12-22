@@ -13,6 +13,7 @@ import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
 import { danfseHtml } from "./danfse.js";
+import { visualizarHtml } from "./nfse-visualizar.js";
 import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
@@ -439,17 +440,19 @@ async function emitirNFSeComOpcoes(b, { cert, procuracao, tpAmb, cfg, emp, confi
   finally { soltar(); }
 }
 
+function substituicaoPedida(b, tpAmb) {
+  if (!b.substituir) return { subst: null, original: null };
+  const original = store.nota(String(b.substituir.chave || ""));
+  if (!original || original.tipo !== "nfse") throw usuario("Nota a substituir não encontrada nesta empresa.");
+  if (original.status !== "autorizada" || !original.chaveNfse) throw usuario("Só dá para substituir NFS-e autorizada (consulte a situação dela antes).");
+  if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
+  return { original, subst: { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() } };
+}
+
 async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirmada, pedidoEm, soltar }) {
   await resolverPendente(tpAmb, pedidoEm);
   // Substituição: só de NFS-e autorizada desta empresa e deste ambiente, com a chave guardada.
-  let subst = null, original = null;
-  if (b.substituir) {
-    original = store.nota(String(b.substituir.chave || ""));
-    if (!original || original.tipo !== "nfse") throw usuario("Nota a substituir não encontrada nesta empresa.");
-    if (original.status !== "autorizada" || !original.chaveNfse) throw usuario("Só dá para substituir NFS-e autorizada (consulte a situação dela antes).");
-    if (original.tpAmb !== tpAmb) throw usuario("A nota substituta precisa ser do mesmo ambiente da original.");
-    subst = { chave: original.chaveNfse, cMotivo: String(b.substituir.cMotivo || ""), xMotivo: String(b.substituir.xMotivo || "").replace(/\s+/g, " ").trim() };
-  }
+  const { subst, original } = substituicaoPedida(b, tpAmb);
   // Cópia de outra nota (origem): competência obrigatória e válida; e não emite de novo, por engano, uma nota que já
   // foi copiada neste ambiente (precisa de confirmação explícita para uma segunda cópia).
   if (b.origem && !confirmada) {
@@ -760,6 +763,20 @@ function previaNfse(b) {
   const f = p.classificacao.naTabela ? lc214.fundamento(p.classificacao.cClassTrib, { nbs: d.cNBS || emp.cNBS, token: TOKEN }) : null;
   if (f) p.classificacao.url = f.url;
   return p;
+}
+
+// A nota desenhada antes do envio (teste e produção): a mesma DPS e as mesmas conferências da emissão, sem certificado.
+// Só leitura: não reserva número, não grava, não assina e não transmite.
+function visualizarNfse(b) {
+  if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+  const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config(), emp = cfg.empresa, dados = b.dados || {};
+  const { subst } = substituicaoPedida(b, tpAmb);
+  const serie = cfg.nfse.serie[tpAmb], nDPS = Math.max(Number(cfg.nfse.proximo[tpAmb]) || 1, store.minimoLivre("nfse", tpAmb, serie));
+  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS, subst });
+  const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
+  const ib = decidirIbsCbs(emp, dados, tpAmb);
+  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), situacao: ib.situacao, mensagens: ib.situacao === "ok" ? [] : ib.mensagens,
+    avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
 }
 
 function copiarNfse(b) {
@@ -1298,6 +1315,7 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, store.tomadores());
         }
         case "/api/nfse/copiar": return json(res, 200, { grupos: copia.GRUPOS_COPIA, itens: copiarNfse(b) });
+        case "/api/nfse/visualizar": return json(res, 200, visualizarNfse(b));
         case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
         case "/api/nfse/regra-ibscbs": { // lote: a situação de IBS/CBS de cada nota antes de emitir (só lê; a emissão confere de novo)
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");

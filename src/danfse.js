@@ -21,7 +21,7 @@ const tira = (xml, nome) => String(xml || "").replace(new RegExp(`<(?:\\w+:)?${n
 // ---------- tabelas de domínio (leiaute da NFS-e / NT 008) ----------
 const UF_IBGE = { 11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES", 33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF" };
 let MUN = null;
-const municipio = (cod) => {
+export const municipio = (cod) => {
   if (!MUN) { MUN = new Map(); for (const l of MUNICIPIOS.split(/\r?\n/)) { const [c, n, uf] = l.split(";"); if (c) MUN.set(c, [n, uf]); } }
   return MUN.get(String(cod || "")) || null;
 };
@@ -43,6 +43,9 @@ const comCod = (tab, cod) => (cod === "" ? "" : tab[cod] ? `${cod} - ${tab[cod]}
 
 export const TXT = {
   semValidade: "NFS-e SEM VALIDADE JURÍDICA",
+  previa: "PRÉVIA: NOTA AINDA NÃO ENVIADA, SEM VALIDADE JURÍDICA",
+  previaChave: "Gerada pelo Emissor Nacional na autorização",
+  previaQr: "Prévia para conferência. O código QR e a chave de acesso só existem depois da autorização.",
   qr: "A autenticidade desta NFS-e pode ser verificada pela leitura deste código QR ou pela consulta da chave de acesso no portal nacional da NFS-e",
   tomaNao: "TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e",
   destNao: "DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e",
@@ -219,8 +222,10 @@ function qrSvg(texto) {
   return q.createSvgTag({ cellSize: 1, margin: 0, scalable: true });
 }
 
+// opts.previa: folha montada antes do envio (nfse-visualizar.js): sem QR Code nem chave e com a marca "PRÉVIA".
 export function danfseHtml(nfseXml, opts = {}) {
-  const d = danfseDados(nfseXml, opts);
+  const d = danfseDados(nfseXml, opts), previa = !!opts.previa;
+  if (previa) { d.nfse.situacao = "Prévia, ainda não enviada"; d.ibs.exclusoes = ""; }
   // c(rótulo, valor, colunas, classes extras). Rótulo 6 pt (7 pt e caixa alta no bloco de identificação).
   const c = (rot, v, span = 1, cls = "") => `<div class="c s${span} ${cls}"><b>${esc(rot)}</b><span>${val(v)}</span></div>`;
   const t = (titulo) => `<div class="c s1 tit"><b>${esc(titulo)}</b></div>`;
@@ -233,7 +238,7 @@ export function danfseHtml(nfseXml, opts = {}) {
   const vazio = (...xs) => xs.every((x) => x === "" || x === TRACO);
   const { nfse: N, prest: P, serv: S, issqn: I, fed: F, ibs: B, tot: T } = d;
 
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFSe ${esc(N.numero)}</title>
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${previa ? "Prévia da NFS-e" : `DANFSe ${esc(N.numero)}`}</title>
 <style>
 @page{size:A4 portrait;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -285,15 +290,15 @@ section{border-bottom:.5pt solid #000;flex:none}
 <div class="pag"><div class="borda"></div><div class="corpo">
 <section class="cab">
   <img src="${LOGO}" alt="NFS-e">
-  <div class="tt"><div>DANFSe v2.0</div><div>Documento Auxiliar da NFS-e</div>${d.tpAmb === "2" ? `<div class="hom">${TXT.semValidade}</div>` : ""}</div>
+  <div class="tt"><div>DANFSe v2.0</div><div>Documento Auxiliar da NFS-e</div>${previa || d.tpAmb === "2" ? `<div class="hom">${previa ? TXT.previa : TXT.semValidade}</div>` : ""}</div>
   <div class="amb"><div class="mun">${esc(d.cab.municipio)}</div><div>Ambiente Gerador: ${val(d.cab.ambGer)}</div><div>Tipo de Ambiente: ${val(d.cab.tpAmb)}</div></div>
 </section>
 <section class="id">
-  ${linha("h77", c("CHAVE DE ACESSO DA NFS-e", d.chave, 3))}
+  ${linha("h77", c("CHAVE DE ACESSO DA NFS-e", previa ? TXT.previaChave : d.chave, 3))}
   ${linha("h67", c("NÚMERO DA NFS-e", N.numero), c("COMPETÊNCIA DA NFS-e", N.competencia), c("DATA E HORA DA EMISSÃO DA NFS-e", N.dhNfse))}
   ${linha("h67", c("NÚMERO DA DPS", N.nDps), c("SÉRIE DA DPS", N.serie), c("DATA E HORA DA EMISSÃO DA DPS", N.dhDps))}
   ${linha("h67", c("EMITENTE DA NFS-e", N.emitente, 1, "sombra"), c("SITUAÇÃO DA NFS-e", N.situacao), c("FINALIDADE", N.finalidade))}
-  <div class="qr">${qrSvg(d.qr)}</div><div class="qrt">${esc(TXT.qr)}</div>
+  ${previa ? "" : `<div class="qr">${qrSvg(d.qr)}</div>`}<div class="qrt">${esc(previa ? TXT.previaQr : TXT.qr)}</div>
 </section>
 <section>
   ${linha("h63", t("PRESTADOR / FORNECEDOR"), c("CNPJ / CPF / NIF", P.doc), c("Indicador Municipal (Inscrição)", P.im), c("Telefone", P.fone))}
@@ -334,6 +339,6 @@ ${I ? `<section>
   ${linha("h67", '<div class="c s1"><b>DATA CIENTIFICAÇÃO:</b></div><div class="c s1"><b>IDENTIFICAÇÃO E ASSINATURA</b></div>', c("N° NFS-e / CHAVE NFS-e", d.canhoto, 2))}
 </section>
 </div>
-${d.cancelada ? '<div class="marca">CANCELADA</div>' : d.substituida ? '<div class="marca">SUBSTITUÍDA</div>' : ""}
+${previa ? '<div class="marca" style="opacity:.35">PRÉVIA</div>' : d.cancelada ? '<div class="marca">CANCELADA</div>' : d.substituida ? '<div class="marca">SUBSTITUÍDA</div>' : ""}
 </div></body></html>`;
 }

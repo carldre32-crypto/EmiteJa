@@ -101,6 +101,8 @@ A aba **Serviço (NFS-e)** é dividida em cinco seções. Clique no título para
 4. **IBS/CBS:** o "Imposto previsto" e a **Prévia IBS/CBS**. A prévia é só informativa e **não vai na nota**: mostra base, redução do cClassTrib, alíquotas da competência e valores, e marca o que falta (**Falta**), o que é incerto (**Incerto**), o que depende do contador (**Contador**) e o que não combina com a tabela (**Divergente**). "Completa" só aparece quando tudo foi conferido.
 5. **Destinatário e local:** só conferência (destinatário = o próprio tomador; local da prestação; o município de incidência é o governo que define).
 
+Clique em **Visualizar a nota** para ver a folha como vai sair (DANFSe com a marca "PRÉVIA"), no ambiente de teste ou no oficial. Nada é enviado, gravado ou numerado. Número, chave e município de incidência ficam em branco porque o governo é que define; IBS/CBS e ISS retido são previsão. O mesmo botão está no quadro de confirmação e em cada NFS-e do **Lote do mês**.
+
 Clique em **Revisar e emitir NFS-e**, confira o resumo e confirme.
 
 ### Copiar uma nota (cópia personalizada)

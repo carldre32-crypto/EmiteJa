@@ -161,6 +161,7 @@ textarea{min-height:64px;resize:vertical}
 dialog.aviso{max-width:680px;width:calc(100% - 32px);border:2px solid var(--prod);border-radius:var(--r);background:var(--surface);color:var(--fg);padding:0}
 dialog.aviso::backdrop{background:rgba(8,15,35,.55)}
 dialog.aviso .corpo{padding:16px 18px;display:grid;gap:12px;max-height:78vh;overflow:auto}
+dialog.nota{max-width:900px;border-color:var(--line)} dialog.nota.isprod{border-color:var(--prod)} dialog.nota iframe{width:100%;height:62vh;border:1px solid var(--line);background:#e9edf2}
 dialog.aviso h3{margin:0;font-size:18px} dialog.aviso h4{margin:4px 0 0;font-size:14px}
 dialog.aviso ul{margin:0;padding-left:20px;display:grid;gap:6px} dialog.aviso li{line-height:1.4}
 dialog.aviso .lei{font-size:12px;margin-left:4px}
@@ -421,6 +422,7 @@ a{color:var(--accent)}
     </details>
     <div class="row">
       <button type="button" class="btn primary" id="s-go">Revisar e emitir NFS-e</button>
+      <button type="button" class="btn" id="s-ver">Visualizar a nota</button>
       <button type="button" class="btn" id="s-clear">Limpar</button>
     </div>
     <div id="s-confirm"></div>
@@ -1479,6 +1481,25 @@ a{color:var(--accent)}
       aliquota: isFinite(money($("s-aliq").value)) ? money($("s-aliq").value) : undefined, retencao: Number($("s-ret").value),
       competencia: $("s-comp-data").value || undefined, observacoes: $("s-obs").value.trim(), ...(copiandoDe ? copiaExtra : {}) };
   }
+  // Mostra a nota desenhada como vai sair, antes de enviar. O servidor só monta e devolve a folha: nada é enviado nem numerado.
+  async function visualizarNota(bt, onde, dados, substituir){
+    bt.disabled = true;
+    try {
+      const prod = tpAmb===1, r = await api("/api/nfse/visualizar", { empresa: estado.ativa, tpAmb, dados, substituir });
+      onde.replaceChildren();
+      const folha = el("iframe",{title:"Prévia da nota", sandbox:"allow-scripts allow-modals"}); folha.srcdoc = r.html;
+      const fechar = el("button",{type:"button",class:"btn primary",onclick:()=>dlg.close()},"Fechar");
+      const dlg = el("dialog",{class:"aviso nota"+(prod?" isprod":""),"data-visualizar":""}, el("div",{class:"corpo"},
+        el("h3",{}, "Como a nota vai sair · " + (prod ? "PRODUÇÃO (nota real)" : "teste (sem valor fiscal)")),
+        el("span",{class:"hint"}, "Nada foi enviado. Campo com traço está vazio na nota ou é o governo que define (número da NFS-e, chave, município de incidência). Os valores de IBS/CBS e de ISS retido são previsão do EmiteJá."),
+        r.situacao==="bloquear" ? el("div",{class:"result err"}, "Assim esta nota não sai: " + r.mensagens.join(" ")) : r.situacao==="confirmar" ? el("div",{class:"result wait"}, "Na emissão será pedida uma confirmação: " + r.mensagens.join(" ")) : null,
+        r.avisos.length ? el("ul",{class:"hint"}, ...r.avisos.map(a => el("li",{}, a))) : null, folha), el("div",{class:"pe"}, fechar));
+      dlg.addEventListener("close", () => dlg.remove());
+      document.body.append(dlg); dlg.showModal(); fechar.focus();
+    } catch(e){ onde.replaceChildren(el("div",{class:"result err"}, e.message)); }
+    finally { bt.disabled = false; }
+  }
+  $("s-ver").onclick = (ev) => visualizarNota(ev.currentTarget, $("s-result"), dadosNfse(), substituindo ? { chave: substituindo.chave, cMotivo: $("s-subst-mot").value, xMotivo: $("s-subst-txt").value } : undefined);
   $("s-go").onclick = () => {
     const d = dadosNfse(); const prod = tpAmb===1; const box = $("s-confirm"); $("s-result").replaceChildren();
     let substituir;
@@ -1512,7 +1533,7 @@ a{color:var(--accent)}
     box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
       el("strong",{}, (substituir ? `SUBSTITUIÇÃO da NFS-e nº ${substituindo.numero} · ` : "") + (prod ? "NFS-e em PRODUÇÃO" : "NFS-e em teste (sem valor fiscal)")), el("span",{class:"hint"}, prod ? "Vai para: sefin.nfse.gov.br/v2 · versão 1.02" : "Vai para: Produção Restrita (sefin.producaorestrita.nfse.gov.br) · versão 1.02"), dl,
       prod ? el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, chk, "Conferi os dados. Esta nota tem valor fiscal.") : null,
-      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
+      el("div",{class:"row"}, go, el("button",{type:"button",class:"btn",onclick:(ev)=>visualizarNota(ev.currentTarget, $("s-result"), d, substituir)},"Visualizar a nota"), el("button",{type:"button",class:"btn",onclick:()=>box.replaceChildren()},"Voltar e editar"))));
   };
   $("s-clear").onclick = () => { pararCopia(); $("s-tomador").value = ""; docDosCampos = ""; $("s-toma-dif").hidden = true; ["s-doc","s-nome","s-email","s-fone","s-cep","s-log","s-num","s-comp","s-bairro","s-cmun","s-desc","s-valor","s-obs"].forEach(i=>$(i).value=""); $("s-confirm").replaceChildren(); $("s-result").replaceChildren(); mostrarPrev("s"); agendarPreviaRtc(); };
 
@@ -2132,6 +2153,7 @@ a{color:var(--accent)}
       }
       if(!i.res) card.append(g);
       const st = el("div",{}); i.st = st;
+      if(o.tipo==="nfse" && !i.res){ const ver = el("button",{type:"button",class:"btn small",onclick:()=>visualizarNota(ver, st, dadosLote(i))},"Visualizar a nota"); ver.disabled = loteRodando; card.append(el("div",{class:"row"}, ver)); }
       if(i.res || i.ultimo) mostrarEm(st, i.res || i.ultimo); else if(i.erroEnvio) st.append(el("div",{class:"result err"}, i.erroEnvio));
       card.append(st);
       box.append(card);
