@@ -17,7 +17,7 @@
 // - NBS x cClassTrib x cIndOp: Anexo VIII v1.02 (nbs-correlacao.js); NBS fora dele, validador da Calculadora (alternativa).
 import DADOS from "./lc214-dados.json";
 import { classTribDoNbs, nbsNoAnexoB } from "./nbs-correlacao.js";
-import { aliquotasNaCompetencia } from "./ibscbs.js";
+import { aliquotasNaCompetencia, transicaoNaCompetencia } from "./ibscbs.js";
 
 const dig = (s) => String(s ?? "").replace(/\D/g, "");
 const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -93,8 +93,8 @@ export function previaIbsCbs(entrada = {}) {
   if (!/^\d{4}-\d{2}/.test(comp)) falta("competencia", "Competência não informada: as alíquotas dependem dela.");
   else {
     vig = aliquotasNaCompetencia(comp);
-    if (!vig) incerto("competencia", `Não há alíquotas conhecidas para ${comp.slice(5, 7)}/${comp.slice(0, 4)} (dependem de resoluções que ainda não existem).`);
-    else if (vig.cbsProvisoria) incerto("aliquotaCbs", "CBS de 2027/2028 provisória (11,2%) até a resolução do Senado.");
+    if (!vig) incerto("competencia", transicaoNaCompetencia(comp) || `Não há alíquotas conhecidas para ${comp.slice(5, 7)}/${comp.slice(0, 4)} (dependem de resoluções que ainda não existem).`);
+    else if (vig.cbsProvisoria) incerto("aliquotaCbs", "CBS de 2028 provisória (10,4%, com a referência de 2027) até a resolução do Senado para 2028.");
   }
   const ano = Number(comp.slice(0, 4)) || null;
 
@@ -134,7 +134,7 @@ export function previaIbsCbs(entrada = {}) {
     valores.total = r2(valores.ibs + valores.cbs);
   }
 
-  if (entrada.tpAmb === 2 && ano === 2026) avisos.push({ campo: "ambiente", tipo: "informativo", texto: "Ambiente de teste: a Produção Restrita tem calculado com parâmetros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em competência de 2026. Diferença lá não é erro do EmiteJá." });
+  if (entrada.tpAmb === 2 && (ano === 2026 || ano === 2027)) avisos.push({ campo: "ambiente", tipo: "informativo", texto: "Ambiente de teste: a Produção Restrita tem calculado com IBS 0,05% + 0,05% e CBS 11,2% (estimativa antiga de 2027) mesmo em competência de 2026. Diferença lá não é erro do EmiteJá." });
 
   // "Completa" só quando a conta foi feita E cada ponto da classificação foi conferido na tabela oficial, sem nenhuma
   // pendência (ausente, incerta ou do contador) nem divergência. Qualquer ponto não conferido rebaixa para "incompleta".

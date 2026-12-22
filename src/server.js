@@ -344,7 +344,7 @@ function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
     const comp = reg.dados?.competencia || reg.competencia;
     const regime = Number(emp?.crt || 1) === 3 ? "normal" : regimeIbsCbs(emp || {}, comp) || "normal";
     const c = conferirIbsCbs(nfseXml, comp, regime);
-    reg.avisoIbsCbs = c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
+    reg.avisoIbsCbs = c?.transicao ? c.aviso : c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
   } catch { /* conferência é só informativa */ }
 }
 

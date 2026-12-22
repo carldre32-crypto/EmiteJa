@@ -12,13 +12,13 @@ import { build } from "esbuild";
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.join(AQUI, "..");
 const require = createRequire(import.meta.url);
-let previaIbsCbs, compararComNfse, classificacaoDaNota, montarDps;
+let previaIbsCbs, compararComNfse, classificacaoDaNota, montarDps, conferirNfse;
 
 before(async () => {
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "emiteja-previa-")), "previa.cjs");
-  await build({ stdin: { contents: 'export * from "./src/ibscbs-previa.js"; export { montarDps } from "./src/nfse.js";', resolveDir: RAIZ, loader: "js" },
+  await build({ stdin: { contents: 'export * from "./src/ibscbs-previa.js"; export { montarDps } from "./src/nfse.js"; export { conferirNfse } from "./src/ibscbs.js";', resolveDir: RAIZ, loader: "js" },
     bundle: true, platform: "node", format: "cjs", outfile: out, loader: { ".pem": "text" }, logLevel: "error" });
-  ({ previaIbsCbs, compararComNfse, classificacaoDaNota, montarDps } = require(out));
+  ({ previaIbsCbs, compararComNfse, classificacaoDaNota, montarDps, conferirNfse } = require(out));
 });
 
 const CL = { cst: "200", cClassTrib: "200052", cIndOp: "100301", origem: "empresa" };
@@ -39,11 +39,20 @@ test("Válido, competência 12/2026 em produção: confere com a nota 55 (IBS 1,
   assert.deepEqual(p.pendencias, []);
 });
 
-test("Válido, 2027 com parâmetros provisórios: confere com a nota 9 (0,57 + 0,57; CBS 127,09) e avisa que a CBS é provisória", () => {
-  const p = previaIbsCbs(base({ competencia: "2027-01", regime: 3 }));
-  assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.ibs, p.valores.cbs], [0.57, 0.57, 1.14, 127.09]);
-  assert.equal(p.situacao, "incompleta");
-  assert.deepEqual(tipos(p), ["incerto:aliquotaCbs", "informativo:cIndOp"]);
+test("2027: jan e fev em transição (sem conta, com aviso); de 03/2027 CBS 10,4% (Res. Senado 61/2026 e LC 214, art. 347); 2028 provisória", () => {
+  for (const c of ["2027-01", "2027-02-15"]) {
+    const t = previaIbsCbs(base({ competencia: c, regime: 3 }));
+    assert.equal(t.situacao, "sem-calculo"); assert.equal(t.valores, null);
+    assert.ok(t.pendencias.some((x) => x.campo === "competencia" && /período de transição.*01\/03\/2027.*Atos Conjuntos RFB\/CGIBS 4\/2026 e 7\/2026/.test(x.texto)), c);
+  }
+  // 1.621,00 com 30% de redução (200052): IBS 0,05% x 0,7 = 0,57 cada; CBS 10,4% x 0,7 = 7,28% = 118,01
+  const p = previaIbsCbs(base({ competencia: "2027-03", regime: 3 }));
+  assert.deepEqual([p.valores.ibsUf, p.valores.ibsMun, p.valores.ibs, p.valores.cbs], [0.57, 0.57, 1.14, 118.01]);
+  assert.equal(p.aliquotas.cbs.cheia, 10.4); assert.equal(p.aliquotas.provisoria, false);
+  assert.match(p.aliquotas.fonte, /Resolução do Senado nº 61\/2026/);
+  assert.equal(p.situacao, "completa");
+  const q = previaIbsCbs(base({ competencia: "2028-01", regime: 3 }));
+  assert.equal(q.situacao, "incompleta"); assert.deepEqual(tipos(q), ["incerto:aliquotaCbs", "informativo:cIndOp"]);
 });
 
 test("Critério de \"Completa\": só com classificação e NBS conferidos e sem ressalva; os valores não mudam", () => {
@@ -58,7 +67,7 @@ test("Critério de \"Completa\": só com classificação e NBS conferidos e sem 
     "NBS com dígitos a menos": base({ nbs: "11302210" }),
     "cClassTrib não listado para o NBS": base({ classificacao: { ...CL, cClassTrib: "200028" } }),
     "sem cIndOp": base({ classificacao: { ...CL, cIndOp: "" } }),
-    "CBS provisória (2027)": base({ competencia: "2027-01", regime: 3 }),
+    "CBS provisória (2028)": base({ competencia: "2028-01", regime: 3 }),
     "empresa fora do Simples (base sem ISS)": base({ regime: "normal", simples: false }),
   };
   for (const [nome, e] of Object.entries(casos)) {
@@ -79,8 +88,9 @@ test("Comparação com a NFS-e autorizada: nota 9 (teste) difere da prévia de 1
   assert.equal(c.causaProvavel, "ambiente");
   assert.deepEqual(c.diferencas.map((d) => d.campo).sort(), ["pCBS", "pIBSMun", "pIBSUF", "vCBS", "vIBSMun", "vIBSUF"]);
   assert.ok(p.avisos.some((a) => a.campo === "ambiente" && /não é erro do EmiteJá/.test(a.texto)));
-  // com os parâmetros que a Produção Restrita usou (2027), tudo bate
-  assert.deepEqual(compararComNfse(previaIbsCbs(base({ competencia: "2027-01", regime: 3 })), xml, { tpAmb: 2 }), { ok: true, diferencas: [], causaProvavel: null });
+  // a Produção Restrita usou IBS 0,05% + 0,05% (igual a 2027) e CBS 11,2% (estimativa antiga): contra 03/2027 só a CBS difere
+  const c27 = compararComNfse(previaIbsCbs(base({ competencia: "2027-03", regime: 3 })), xml, { tpAmb: 2 });
+  assert.deepEqual(c27.diferencas.map((d) => d.campo).sort(), ["pCBS", "vCBS"]); assert.equal(c27.causaProvavel, "ambiente");
   assert.equal(compararComNfse(p, "<NFSe><infNFSe></infNFSe></NFSe>"), null);  // nota sem IBS/CBS: nada a comparar
 });
 
@@ -123,7 +133,7 @@ test("Dados ausentes ou não calculáveis: código fora da tabela, CST sem conta
   assert.equal(p.base.bc, 1621);
   p = previaIbsCbs(base({ regime: null }));
   assert.ok(tipos(p).includes("incerto:regime")); assert.equal(p.valores, null);
-  p = previaIbsCbs(base({ competencia: "2027-02", regime: 1 }));
+  p = previaIbsCbs(base({ competencia: "2027-03", regime: 1 }));
   assert.ok(tipos(p).includes("incerto:regime"));                   // Simples puro 2027: dentro do DAS
 });
 
@@ -168,4 +178,14 @@ test("Prévia: NBS conferido pelo Anexo VIII v1.02 (sem classificações gerais)
   p = previaIbsCbs(base({ classificacao: { cst: "200", cClassTrib: "200056", cIndOp: "100301" } }));
   assert.match(p.classificacao.descricao, /redução de alíquota de 30% realizado por autônomo/);
   assert.match(p.classificacao.artigo, /pendente de validação/);
+});
+
+test("Conferência da NFS-e autorizada: jan/fev 2027 não acusa diferença e devolve o aviso de transição; 03/2027 confere com 10,4%", () => {
+  const xml = fs.readFileSync(path.join(AQUI, "fixtures", "nfse-nota9-anonima.xml"), "utf8");   // calculada com CBS 11,2%
+  const t = conferirNfse(xml, "2027-02-10", 3);
+  assert.equal(t.ok, true); assert.equal(t.transicao, true); assert.deepEqual(t.divergencias, []);
+  assert.match(t.aviso, /período de transição/);
+  const m = conferirNfse(xml, "2027-03-10", 3);
+  assert.equal(m.ok, false); assert.deepEqual(m.divergencias, ["CBS 11,20% em vez de 10,40%"]);
+  assert.equal(conferirNfse(xml, "2026-12-10", 3).transicao, undefined);
 });

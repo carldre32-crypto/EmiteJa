@@ -939,8 +939,8 @@ a{color:var(--accent)}
   // "dentro": quanto do ICMS/ISS ainda é cobrado (redução de 10% ao ano de 2029 a 2032; extintos em 2033).
   const ALIQ_ANO = {
     2026: { cbs: 0.9, ibs: 0.1, dentro: 1, teste: true, fonte: "ano de teste: CBS 0,9% e IBS 0,1% só destacados, não pagos" },
-    2027: { cbs: 11.2, ibs: 0.1, dentro: 1, fonte: "CBS 11,2% = 11,3% calculados pelo TCU menos 0,1 ponto; o Senado fixa até 15/12/2026. IBS 0,1%" },
-    2028: { cbs: 11.2, ibs: 0.1, dentro: 1, est: true, fonte: "estimativa: mesma referência de 2027" },
+    2027: { cbs: 10.4, ibs: 0.1, dentro: 1, fonte: "CBS 10,4% = referência de 10,5% (Resolução do Senado nº 61/2026) menos 0,1 ponto (LC 214, art. 347). IBS 0,1%. Cobrança a partir de 01/03/2027 (STF, ADIs 8.053 e 8.071); jan e fev em transição" },
+    2028: { cbs: 10.4, ibs: 0.1, dentro: 1, est: true, fonte: "estimativa: mesma referência de 2027" },
     2029: { cbs: 9.5, ibs: 1.75, dentro: 0.9, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 90%" },
     2030: { cbs: 9.0, ibs: 3.5, dentro: 0.8, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 80%" },
     2031: { cbs: 9.0, ibs: 5.25, dentro: 0.7, est: true, fonte: "exemplo didático (Pêgas), sem valor oficial; ICMS/ISS a 70%" },
@@ -1083,7 +1083,7 @@ a{color:var(--accent)}
       for(const f of c.campos) tb.append(el("tr",{"data-campo":f.campo, class: f.igual===false ? "dif" : ""}, el("td",{}, f.rotulo), el("td",{class:"v"}, fmt(f.campo, f.previsto)), el("td",{class:"v"}, fmt(f.campo, f.nota)),
         el("td",{}, f.igual===null ? el("span",{class:"tag informativo"},"Não veio") : f.igual ? el("span",{class:"tag ok"},"Igual") : el("span",{class:"tag divergente"},"Diferente"))));
       const res = cmp.ok ? "Tudo igual ao previsto." : cmp.causaProvavel==="ambiente"
-        ? "Diferente nas alíquotas: o ambiente de teste tem usado parâmetros de 2027. Não é erro do EmiteJá e a nota não foi alterada."
+        ? "Diferente nas alíquotas: o ambiente de teste tem usado IBS 0,05% + 0,05% e CBS 11,2% (estimativa antiga de 2027). Não é erro do EmiteJá e a nota não foi alterada."
         : "Diferente do previsto: confira com o contador. A nota não foi alterada.";
       corpo = el("div",{}, tb, el("div",{class: cmp.ok ? "hint" : "hint aviso","data-resultado": cmp.ok ? "igual" : cmp.causaProvavel}, res));
     }

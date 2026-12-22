@@ -138,7 +138,9 @@ Com **Homologação (teste)** selecionado no topo:
 
 Nenhuma dessas notas tem valor fiscal. Só mude para **Produção** depois que as notas de teste saírem autorizadas.
 
-Atenção: o ambiente de teste (Produção Restrita) tem calculado IBS/CBS com os parâmetros de 2027 (IBS 0,05% + 0,05%, CBS 11,2%) mesmo em competência de 2026. Na produção, 2026 usa IBS 0,1% e CBS 0,9%. Essa diferença é do governo, não do EmiteJá; a conferência IBS/CBS marca como "ambiente".
+Alíquotas usadas na prévia e na conferência: 2026, IBS 0,1% e CBS 0,9% (LC 214, arts. 343 e 346); **janeiro e fevereiro de 2027, transição**: a decisão do STF de 21/12/2026 (ADIs 8.053 e 8.071, acordo homologado, ainda sem referendo do Plenário) passou a cobrança da CBS e das novas alíquotas do IBS para 01/03/2027 e não há ato oficial dizendo qual alíquota vai na nota nesses dois meses, então o EmiteJá não calcula a prévia nem acusa diferença, só mostra um aviso (o preenchimento de CST, cClassTrib e cIndOp continua nas datas dos Atos Conjuntos 4/2026 e 7/2026); **de 03/2027 a 12/2027**, IBS 0,05% + 0,05% e CBS 10,4% (referência de 10,5% da Resolução do Senado nº 61/2026, menos 0,1 ponto pela LC 214, art. 347); **2028**, CBS estimada em 10,4% e marcada como provisória até a resolução do Senado para 2028.
+
+Atenção: o ambiente de teste (Produção Restrita) tem calculado IBS/CBS com IBS 0,05% + 0,05% e CBS 11,2% (a estimativa antiga de 2027) mesmo em competência de 2026. Na produção, 2026 usa IBS 0,1% e CBS 0,9%. Essa diferença é do governo, não do EmiteJá; a conferência IBS/CBS marca como "ambiente".
 
 Versões da nota: o EmiteJá usa a DPS 1.02 nos dois ambientes. Produção vai para o endereço novo `sefin.nfse.gov.br/v2` (o antigo `/SefinNacional` será desligado pelo governo); o teste vai para a Produção Restrita (`sefin.producaorestrita.nfse.gov.br`, que não tem /v2). A tela mostra o endereço e a versão antes de emitir. Se o governo recusar a versão ou o leiaute (E1235), o EmiteJá **não troca sozinho**: para e mostra o erro. Empresa do Simples no regime regular ou híbrido do IBS/CBS fica bloqueada em produção até a Release 4 (24/12/2026), porque o leiaute 1.02 de produção ainda não tem o campo. Cancelamento sem resposta confirmada fica como "cancelamento pendente": nada é reenviado; use "Consultar" na nota.
 
@@ -176,7 +178,7 @@ O DANFE (NF-e) e o DANFSe (NFS-e) abrem no navegador. Para mandar ao cliente, us
 - **Retenções federais (IRRF, CP, CSLL, PIS/COFINS retidos):** não estão na tela. Para optante do Simples a nota vai com "PIS/COFINS/CSLL não retidos" (padrão aceito pelo governo). Regras de retenção são uma etapa separada e dependem de aprovação do responsável contábil.
 - **Intermediário:** não incluído (o grupo nunca foi testado no governo).
 - **Classificação IBS/CBS por serviço (etapa 4b):** ainda não feita. Hoje a classificação vem da Configuração da empresa (ou da nota copiada no lote/substituição), igual para todos os serviços.
-- **Prévia IBS/CBS:** não calcula isenção, imunidade, suspensão, diferimento e outros tratamentos especiais, nem MEI; fora do Simples a base não desconta ISS e PIS/COFINS. A CBS de 2027/2028 (11,2%) é provisória até a resolução do Senado.
+- **Prévia IBS/CBS:** não calcula isenção, imunidade, suspensão, diferimento e outros tratamentos especiais, nem MEI; fora do Simples a base não desconta ISS e PIS/COFINS. A CBS de 2028 é provisória (estimada com a referência de 2027) e jan/fev de 2027 ficam sem cálculo (transição).
 - **Código municipal, NBS e local da prestação** não são editáveis por nota na tela (vêm da Configuração ou da cópia).
 - **NF-e:** a homologação na SEFAZ (SVAN) ainda não foi testada.
 - **Testes no Windows real** (atualizar.bat, senha lembrada, PDF pelo Edge, backup) ainda precisam ser feitos no escritório.

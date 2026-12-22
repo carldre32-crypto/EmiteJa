@@ -137,7 +137,7 @@ test("Emissão simulada pela tela, Notas com conferência IBS/CBS, DANFSe, Clien
   assert.match(t, /Conferência IBS\/CBS · NFS-e \d+ \(ambiente de teste\)/);
   assert.match(t, /Alíquota CBS 0,90% 11,20% ?Diferente/);
   assert.match(t, /Base de cálculo R\$ 1\.621,00 R\$ 1\.621,00 ?Igual/);
-  assert.match(t, /ambiente de teste tem usado parâmetros de 2027\. Não é erro do EmiteJá e a nota não foi alterada/);
+  assert.match(t, /ambiente de teste tem usado IBS 0,05% \+ 0,05% e CBS 11,2% \(estimativa antiga de 2027\)\. Não é erro do EmiteJá e a nota não foi alterada/);
   assert.equal(await conf.locator("tr.dif").count(), 6);
   await print(conf, "etapa7-notas-conferencia-ibscbs.png");
   const xmlDepois = await (await fetch(`${URLBASE}/xml/${await botao.getAttribute("data-conferir-ibscbs")}?t=${TOKEN}&e=${encodeURIComponent(ativa)}`)).text();

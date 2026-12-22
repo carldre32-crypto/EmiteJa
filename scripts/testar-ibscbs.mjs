@@ -8,11 +8,15 @@ const nota = ({ cbs, uf, mun }) => `<NFSe><infNFSe><IBSCBS><valores><uf><pIBSUF>
 // Vigência pela competência
 assert.equal(aliquotasNaCompetencia("2026-12-01").cbs, 0.9);
 assert.equal(aliquotasNaCompetencia("2026-12").ibsMun, 0);
-assert.equal(aliquotasNaCompetencia("2027-01-01").ibsUf, 0.05);
-assert.equal(aliquotasNaCompetencia("2027-01").ibsMun, 0.05);
-assert.equal(aliquotasNaCompetencia("2028-12").cbs, 11.2);
+assert.equal(aliquotasNaCompetencia("2027-01-01"), null);                     // jan/fev 2027: transição (STF), sem alíquota
+assert.equal(aliquotasNaCompetencia("2027-02"), null);
+assert.equal(aliquotasNaCompetencia("2027-03-01").ibsUf, 0.05);
+assert.equal(aliquotasNaCompetencia("2027-03").ibsMun, 0.05);
+assert.equal(aliquotasNaCompetencia("2027-12").cbs, 10.4);                    // Res. Senado 61/2026 (10,5%) - 0,1 (art. 347)
+assert.equal(aliquotasNaCompetencia("2027-12").cbsProvisoria, undefined);
+assert.equal(aliquotasNaCompetencia("2028-12").cbs, 10.4); assert.equal(aliquotasNaCompetencia("2028-12").cbsProvisoria, true);
 assert.equal(aliquotasNaCompetencia("2029-01"), null);
-assert.notEqual(aliquotasNaCompetencia("2026-12"), aliquotasNaCompetencia("2027-01")); // anos não compartilham
+assert.notEqual(aliquotasNaCompetencia("2026-12"), aliquotasNaCompetencia("2027-03")); // anos não compartilham
 
 // Nota do Emitê (produção, competência 12/2026): bate com 2026
 assert.equal(conferirNfse(nota({ cbs: "0.90", uf: "0.10", mun: "0.00" }), "2026-12-01", 1).ok, true);
@@ -21,8 +25,11 @@ const t = conferirNfse(nota({ cbs: "11.20", uf: "0.05", mun: "0.05" }), "2026-12
 assert.equal(t.ok, false);
 assert.equal(t.divergencias.length, 3);
 assert.match(t.aviso, /CBS 11,20% em vez de 0,90%/);
-// A mesma nota de teste, se a competência fosse 2027 e o regime regular, estaria certa
-assert.equal(conferirNfse(nota({ cbs: "11.20", uf: "0.05", mun: "0.05" }), "2027-03-01", 3).ok, true);
+// A mesma nota de teste em 03/2027, regime regular: o IBS bate; a CBS de 11,2% (estimativa antiga) não
+assert.deepEqual(conferirNfse(nota({ cbs: "11.20", uf: "0.05", mun: "0.05" }), "2027-03-01", 3).divergencias, ["CBS 11,20% em vez de 10,40%"]);
+assert.equal(conferirNfse(nota({ cbs: "10.40", uf: "0.05", mun: "0.05" }), "2027-03-01", 3).ok, true);
+// jan/fev 2027: não acusa diferença, só o aviso de transição
+assert.equal(conferirNfse(nota({ cbs: "11.20", uf: "0.05", mun: "0.05" }), "2027-01-15", 3).transicao, true);
 // 2027 no Simples puro: tributo no DAS, não confere
 assert.equal(conferirNfse(nota({ cbs: "0.90", uf: "0.10", mun: "0" }), "2027-03-01", 1).ok, true);
 // Sem grupo IBS/CBS ou competência fora das vigências: nada a conferir
