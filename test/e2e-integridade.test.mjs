@@ -27,15 +27,15 @@ before(async () => {
   ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(SENHA), senha: SENHA });
   assert.ok(c.ok, c.erro);
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA A", crt: 1, cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301",
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA A", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301",
     logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675" } });
   assert.ok(e.ok, e.erro); idA = e.ativa;
   gov.recebidos = []; gov.modo = "normal"; gov.completa = true;
-  const r = await api("/api/nfse/emitir", { empresa: idA, tpAmb: 2, dados: { descricao: DESC, valor: 500, competencia: "2026-12-01", toma: TOMA } });
+  const r = await api("/api/nfse/emitir", { empresa: idA, tpAmb: 2, dados: { descricao: DESC, retencao: 1, valor: 500, competencia: "2026-12-01", toma: TOMA } });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   nota = Object.values(await api("/api/notas")).find((n) => n.tipo === "nfse" && n.status === "autorizada");
   await api("/api/empresas/nova", {});
-  const b = await api("/api/empresa", { empresa: { cnpj: "33000167000101", razao: "EMPRESA B", crt: 1, cTribNac: "171901" } });
+  const b = await api("/api/empresa", { empresa: { cnpj: "33000167000101", razao: "EMPRESA B", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901" } });
   assert.ok(b.ok, b.erro); idB = b.ativa;
   await api("/api/empresas/usar", { id: idA });
 });
@@ -86,7 +86,7 @@ test("XML e assinaturas imutáveis: DANFSe, PDF, ZIP, validar, conferência e pr
   assert.equal((await get(`/api/nfse/conferir-ibscbs?chave=${nota.chave}&e=${encodeURIComponent(idA)}`)).status, 200);
   const v = await api("/api/validar", { empresa: idA, chave: nota.chave });
   assert.ok(v.ok !== false, v.erro);
-  await api("/api/nfse/previa-ibscbs", { empresa: idA, tpAmb: 2, dados: { valor: 500, competencia: "2026-12-01" } });
+  await api("/api/nfse/previa-ibscbs", { empresa: idA, tpAmb: 2, dados: { retencao: 1, valor: 500, competencia: "2026-12-01" } });
   const depois = Object.fromEntries(arquivos(dir).filter((f) => !f.endsWith("manifesto.json")).map((f) => [path.basename(f), sha(f)]));
   for (const [n, h] of Object.entries(antes)) assert.equal(depois[n], h, `${n} mudou`);
   assert.deepEqual(Object.keys(depois).filter((n) => !antes[n]).filter((n) => !/^danfse.*\.pdf$/.test(n)), []); // só o PDF guardado é novo

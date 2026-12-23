@@ -11,7 +11,7 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, AQUI, emi
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
 const DESC = "SERVICOS DE ASSESSORIA CONTABIL EXECUTADOS NA COMPETENCIA 11/2026 CONFORME CONTRATO. NAO PASSIVEL DAS RETENCOES FEDERAIS DE IR, PIS, COFINS E CSLL DEVIDO A EMPRESA SER OPTANTE PELO SIMPLES NACIONAL.";
-const DADOS = { descricao: DESC, valor: 1621, competencia: "2026-12-08",
+const DADOS = { descricao: DESC, retencao: 1, valor: 1621, competencia: "2026-12-08",
   toma: { doc: "11222333000181", nome: "TOMADOR FICTICIO DE TESTE LTDA", cMun: "3106200", cep: "30130000", logradouro: "RUA DE TESTE", numero: "100", bairro: "CENTRO" } };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav, nota;
 
@@ -21,7 +21,7 @@ before(async () => {
   ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
     logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675" } });
   assert.ok(e.ok, e.erro); ativa = e.ativa;
   // Cadastro Nacional (emit) com outro telefone, para provar que o DANFSe usa o da DPS

@@ -46,7 +46,7 @@ function falso() {
 const TOMA = { doc: "11222333000181", nome: "TOMADOR DE TESTE LTDA", cMun: "1501402", cep: "66000000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" };
 let srv, porta, prog, api, BASE, ativa;
 const notas = async () => Object.values(await api("/api/notas")).filter((n) => n && n.tipo === "nfse");
-const emitir = (desc, extra = {}) => emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: { descricao: desc, valor: 100, competencia: "2026-12-01", toma: TOMA }, ...extra });
+const emitir = (desc, extra = {}) => emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: { descricao: desc, retencao: 1, valor: 100, competencia: "2026-12-01", toma: TOMA }, ...extra });
 const geradas = () => [...gov.notas.values()].filter((x) => x.chave).length;
 const pfxValidade = (de, ate, senha = "teste") => {
   const k = forge.pki.rsa.generateKeyPair(1024), c = forge.pki.createCertificate();
@@ -61,7 +61,7 @@ before(async () => {
   srv = falso(); await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); porta = srv.address().port;
   ({ prog, api, BASE } = await abrirPrograma(srv));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" }); assert.ok(c.ok, c.erro);
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA A", crt: 1, cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA A", numero: "1", bairro: "MARCO", cep: "66093675" } });
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA A", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA A", numero: "1", bairro: "MARCO", cep: "66093675" } });
   assert.ok(e.ok, e.erro); ativa = e.ativa;
 });
 after(() => { prog?.kill(); srv?.close(); });

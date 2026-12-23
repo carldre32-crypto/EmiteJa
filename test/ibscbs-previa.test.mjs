@@ -22,7 +22,7 @@ before(async () => {
 });
 
 const CL = { cst: "200", cClassTrib: "200052", cIndOp: "100301", origem: "empresa" };
-const base = (extra = {}) => ({ competencia: "2026-12-01", valor: 1621, classificacao: CL, nbs: "113022100", regime: 3, simples: true, tpAmb: 1, ...extra });
+const base = (extra = {}) => ({ competencia: "2026-12-01", retencao: 1, valor: 1621, classificacao: CL, nbs: "113022100", regime: 3, simples: true, tpAmb: 1, ...extra });
 const tipos = (p) => [...p.pendencias, ...p.avisos].map((x) => `${x.tipo}:${x.campo}`).sort();
 
 test("Válido, competência 12/2026 em produção: confere com a nota 55 (IBS 1,13 + 0,00; CBS 10,21)", () => {
@@ -162,8 +162,8 @@ test("Classificação: só a da nota ou a da empresa; nunca deduzida por CNPJ ou
 });
 
 test("A prévia não entra na DPS: a DPS leva só CST, cClassTrib e cIndOp, iguais à classificação mostrada", () => {
-  const emp = { cnpj: "11343899000161", crt: 1, cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", fone: "9132428603" };
-  const d = { valor: 1621, descricao: "SERVICO", competencia: "2026-12-01" };
+  const emp = { cnpj: "11343899000161", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", fone: "9132428603" };
+  const d = { retencao: 1, valor: 1621, descricao: "SERVICO", competencia: "2026-12-01" };
   const opts = { tpAmb: 2, serie: 1, nDPS: 1, agora: new Date("2026-12-10T12:00:00Z") };
   const antes = montarDps(emp, d, opts);
   const p = previaIbsCbs({ ...base(), classificacao: classificacaoDaNota(emp, d) });

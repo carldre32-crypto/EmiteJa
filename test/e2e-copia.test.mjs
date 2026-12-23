@@ -11,7 +11,7 @@ const DOC = "44641193000135";
 const TOMA = { doc: DOC, nome: "INSTITUTO PROGRAMADORES DO AMANHA", email: "antigo@instituto.org", fone: "3133334444", cMun: "3106200", cep: "30130011",
   logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" };
 const ORIGINAL = { descricao: "SERVICOS DE ASSESSORIA CONTABIL REF. OUTUBRO/2026", valor: 1621, observacoes: "Pagamento ref. outubro/2026", retencao: 2, aliquota: 2,
-  cNBS: "113031000", competencia: "2026-10-15", ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "100301" }, toma: TOMA };
+  cTribNac: "070301", cNBS: "114022200", competencia: "2026-10-15", ibsCbs: { cst: "000", cClassTrib: "000001", cIndOp: "100301" }, toma: TOMA };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav, original;
 const pastaEmp = () => path.join(BASE, "dados", "empresas", ativa);
 const notas = () => JSON.parse(fs.readFileSync(path.join(pastaEmp(), "notas.json"), "utf8"));
@@ -28,7 +28,7 @@ before(async () => {
   ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv, { env: { EMITEJA_HOJE: "2027-12-31" } }));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", aliqIss: "2", fone: "9132428603",
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", aliqIss: "2", fone: "9132428603",
     email: "BELEM@BLOISEOLIVEIRA.COM.BR", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" } });
   assert.ok(e.ok, e.erro); ativa = e.ativa;
   gov.modo = "normal"; gov.emit = null; gov.recebidos = [];
@@ -76,6 +76,7 @@ test("Cópia pelo histórico: escolhe campos, competência nova obrigatória, to
   await pg.fill("#s-valor", "1700,00");
   await pg.click("#s-go");
   await pg.locator("#s-confirm dd", { hasText: "nota nova, número próprio" }).waitFor();
+  await pg.check("#s-confirm [data-servico]");
   await pg.click("#s-confirm button.primary");
   await pg.locator("#s-result .result.ok").waitFor({ timeout: 20000 });
   assert.equal(await pg.locator("[data-copia-ativa]").count(), 0);
@@ -114,6 +115,7 @@ test("Lote do mês: sem competência não prepara; com competência copia só os
   assert.equal(await pg.locator(".lote-item", { hasText: "Já emitida de novo" }).count(), 1);   // a original já tem cópia: desmarcada
   assert.match(await pg.locator("#l-rodape button").first().textContent(), /Revisar e emitir 1 nota/);
   await pg.click("#l-rodape button.primary");
+  await pg.click("[data-lote-servico-todas]");
   await pg.click("#l-rodape .confirm button.primary");
   await pg.locator("#l-rodape .result.ok").waitFor({ timeout: 30000 });
   assert.deepEqual(erros, []);
@@ -168,12 +170,15 @@ test("Tomador cadastrado com campo vazio: a cópia deixa vazio e avisa; retenç�
   assert.ok(c.avisos.some((a) => /ISS retido/.test(a)));
   // emite (confirmando nova cópia): DPS sem retenção, códigos e alíquota da empresa, classificação atual, número novo
   const antes = notas(), regOrig = antes.find((n) => n.chave === original.chave), arqOrig = digitais(regOrig);
+  // Sem o grupo do ISS a retenção não é presumida: a emissão pede que a pessoa diga.
+  const semRet = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...c.dados, cNBS: "113022100" } });
+  assert.equal(semRet.ok, false); assert.match(semRet.erro, /se o ISS é retido ou não/);
   // Sem os códigos copiados a nota ficaria com IBS/CBS e sem NBS (o governo recusaria, E0322): a cópia avisa e a emissão para.
   assert.ok(c.avisos.some((a) => /NBS .*obrigatório.*E0322/.test(a)), c.avisos.join(" | "));
   const enviadasAntes = gov.recebidos.length;
   const barrada = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: c.dados });
   assert.equal(barrada.ok, false); assert.match(barrada.erro, /Nenhuma nota foi enviada.*E0322/); assert.equal(gov.recebidos.length, enviadasAntes);
-  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...c.dados, cNBS: "113022100" } });
+  const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, origem: original.chave, confirmarNovaCopia: true, dados: { ...c.dados, cNBS: "113022100", retencao: 1 } });
   assert.equal(r.status, "autorizada", r.erro || r.motivo);
   const dps = gov.recebidos.at(-1).xml;
   assert.match(dps, /<tpRetISSQN>1<\/tpRetISSQN>/); assert.match(dps, /<cNBS>113022100<\/cNBS>/); assert.match(dps, /<cTribNac>171901<\/cTribNac>/);
@@ -206,6 +211,7 @@ test("Lote: todas as cópias com exatamente a competência escolhida; item já c
   const n0 = gov.recebidos.length;
   const marcadas = await pg.locator(".lote-item .lote-topo input[type=checkbox]:checked").count();
   await pg.click("#l-rodape button.primary");
+  await pg.click("[data-lote-servico-todas]");
   await pg.click("#l-rodape .confirm button.primary");
   await pg.locator("#l-rodape .result.ok").waitFor({ timeout: 60000 });
   assert.deepEqual(erros, []);

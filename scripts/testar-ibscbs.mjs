@@ -37,15 +37,15 @@ assert.equal(conferirNfse("<NFSe/>", "2026-12-01"), null);
 assert.equal(conferirNfse(nota({ cbs: 9, uf: 1, mun: 1 }), "2030-01-01"), null);
 
 // DPS: ME/EPP do Simples manda "0 - PIS/COFINS/CSLL Não Retidos"; regime normal não; reenvio sem o grupo
-const emp = { cnpj: "11222333000181", crt: 1, cTribNac: "171901", cTribMun: "001", fone: "9132412526", email: "a@b.com.br" };
-const d = { descricao: "Assessoria contábil", valor: 1621, competencia: "2026-12-01" };
+const emp = { cnpj: "11222333000181", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cTribMun: "001", fone: "9132412526", email: "a@b.com.br" };
+const d = { descricao: "Assessoria contábil", retencao: 1, valor: 1621, competencia: "2026-12-01" };
 const base = { tpAmb: 2, serie: 900, nDPS: 1 };
 const x1 = montarDps(emp, d, base).xml;
 assert.match(x1, /<tribMun>.*<\/tribMun><tribFed><piscofins><CST>00<\/CST><tpRetPisCofins>0<\/tpRetPisCofins><\/piscofins><\/tribFed><totTrib>/);
 assert.match(x1, /<cTribMun>001<\/cTribMun>/);
 assert.match(x1, /<fone>9132412526<\/fone><email>a@b.com.br<\/email>/);
 assert.doesNotMatch(montarDps(emp, d, { ...base, semPisCofins: true }).xml, /tribFed/);
-assert.doesNotMatch(montarDps({ ...emp, crt: 3 }, d, base).xml, /tribFed/);
+assert.doesNotMatch(montarDps({ ...emp, crt: 3, regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0" }, d, base).xml, /tribFed/);
 assert.equal(erroDePisCofins(["E1235 ... elemento 'tribFed' inválido"]), true);
 assert.equal(erroDePisCofins(["E0314 código de tributação municipal"]), false);
 console.log("ok: testes de IBS/CBS por vigência e PIS/COFINS passaram");

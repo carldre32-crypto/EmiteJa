@@ -9,7 +9,7 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, emitirCon
 const pular = { skip: !chromium && "Playwright não instalado" };
 const CADASTRO_NACIONAL = { razao: "EMPRESA DE TESTE", logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675",
   fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR" };
-const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08",
+const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, competencia: "2026-12-08",
   toma: { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS", fone: "3133334444", email: "tomador@exemplo.com" } };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
 const config = () => JSON.parse(fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "config.json"), "utf8"));
@@ -23,7 +23,7 @@ before(async () => {
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
   // cadastro digitado com o telefone errado (o da nota 55) e sem e-mail
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", fone: "9132412526", email: "",
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", fone: "9132412526", email: "",
     logradouro: "AVENIDA ROMULO MAIORANA", numero: "1873", bairro: "MARCO", cep: "66093675" } });
   assert.ok(e.ok, e.erro); ativa = e.ativa;
   nav = await chromium.launch();

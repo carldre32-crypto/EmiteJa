@@ -14,8 +14,9 @@ const ler = (f, d) => {
 };
 // Grava num arquivo temporário e troca, para não corromper se o PC desligar no meio.
 // No Windows a troca falha (EPERM/EBUSY) se outro computador estiver lendo o arquivo naquele instante: tenta de novo.
-const gravar = (f, obj) => {
-  const tmp = f + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+const gravar = (f, obj) => gravarTexto(f, JSON.stringify(obj, null, 2));
+const gravarTexto = (f, texto) => {
+  const tmp = f + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, texto);
   for (let t = 0; ; t++) {
     try { fs.renameSync(tmp, f); return; } catch (e) {
       if (t >= 20 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) { fs.rmSync(tmp, { force: true }); throw e; }
@@ -75,9 +76,53 @@ function travaAbandonada(f, velha) {
 // Competência da nota (AAAA-MM): a informada na emissão ou, sem ela, o mês de emissão.
 export const competenciaDe = (reg) => (/^\d{4}-\d{2}/.test(String(reg.competencia || "")) ? String(reg.competencia).slice(0, 7) : String(reg.dhEmi || new Date().toISOString()).slice(0, 7));
 
-const padrao = () => ({ empresa: { uf: "PA", municipio: "Belem", cMun: "1501402", crt: 1, csosn: "102", cstIcms: "00", cstPis: "07", cstCofins: "07", cfop: "5102", natOp: "Venda de mercadoria" },
+const padrao = () => ({ empresa: {},
   nfe: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } },
   nfse: { serie: { 1: 1, 2: 1 }, proximo: { 1: 1, 2: 1 } } });
+
+// Campos fiscais que versões antigas preenchiam sozinhas (CRT 1, Simples puro, Belém, CSOSN 102...). O valor gravado não é
+// apagado, mas sem a confirmação de alguém (empresa.confirmados[campo] = { por, em }) conta como não informado na emissão.
+export const CAMPOS_CONFIRMAR = ["crt", "regIbsCbs", "cMun", "csosn", "cstIcms", "cstPis", "cstCofins", "cfop", "natOp"];
+const vazio = (v) => v == null || String(v).trim() === "";
+const aConfirmar = (e) => CAMPOS_CONFIRMAR.filter((k) => !vazio(e[k]) && !e.confirmados?.[k]);
+/**
+ * Confere o que a tela mandou nos CAMPOS_CONFIRMAR: valor escolhido fica confirmado; vazio num campo ainda não confirmado mantém
+ * o valor antigo guardado (nada se perde); vazio num já confirmado apaga. Devolve os campos para juntar à empresa.
+ */
+export function confirmarCampos(atual, enviada, por, em = new Date().toISOString()) {
+  const r = {}, confirmados = { ...atual.confirmados };
+  for (const k of CAMPOS_CONFIRMAR) {
+    if (!(k in enviada)) continue;
+    if (!vazio(enviada[k])) { if (!confirmados[k] || String(atual[k]) !== String(enviada[k])) confirmados[k] = { por, em }; }
+    else if (confirmados[k]) delete confirmados[k];
+    else if (!vazio(atual[k])) r[k] = atual[k];
+  }
+  return { ...r, confirmados };
+}
+
+// Históricos em que só se acrescenta, um arquivo por empresa: declarações de redução e exceções de NBS. Cada linha leva o hash da
+// anterior e a Configuração guarda o último hash (marca): mudar, tirar, reordenar OU acrescentar linha por fora é percebido, e nada
+// do histórico vale mais. Gravação em 3 passos: a Configuração anuncia a linha (marca.pendente), a linha entra no arquivo, a marca
+// anda. Se o programa cair no meio, a linha anunciada é aceita (se entrou) ou ignorada (se não entrou), sem confundir com adulteração.
+// shortcut: é prova de alteração, não proibição: quem tem a pasta "dados" pode refazer o arquivo inteiro e a Configuração
+// juntos; para impedir isso, guardar os hashes fora do computador (ou assinar cada linha com o certificado do contador).
+const HISTORICOS = {
+  beneficio: { arquivo: "declaracoes-beneficio", chave: "cClassTrib", marca: "beneficiosMarca", lista: "beneficios", erro: "beneficiosErro", nome: "das declarações de redução", vazio: "Não há declaração para retirar." },
+  excecaoNbs: { arquivo: "excecoes-nbs", chave: "par", marca: "excecoesNbsMarca", lista: "excecoesNbs", erro: "excecoesNbsErro", nome: "das exceções de NBS", vazio: "Não há exceção para revogar." },
+};
+/** Campos da empresa que nascem dos históricos: nunca vêm da tela. */
+export const CAMPOS_HISTORICO = Object.values(HISTORICOS).flatMap((h) => [h.marca, h.lista, h.erro]);
+const hashLinha = ({ hash, ...l }) => sha256(JSON.stringify(l));
+function lerHistorico(pasta, h, marca) {
+  let texto; try { texto = fs.readFileSync(path.join(pasta, h.arquivo + ".jsonl"), "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; texto = ""; }
+  try {
+    const linhas = texto.split("\n").filter(Boolean).map((t) => JSON.parse(t));
+    linhas.forEach((l, i) => { if (l.n !== i + 1 || l.anterior !== (i ? linhas[i - 1].hash : "") || l.hash !== hashLinha(l)) throw 0; });
+    const ate = (l, m) => (l?.n || 0) === (m?.n || 0) && (l?.hash || "") === (m?.hash || "");
+    if (!ate(linhas.at(-1), marca) && !(marca?.pendente && ate(linhas.at(-1), marca.pendente) && ate(linhas.at(-2), marca))) throw 0;
+    return { texto, linhas };
+  } catch { return { texto, linhas: [], erro: `O histórico ${h.nome} desta empresa foi alterado fora do EmiteJá ou está incompleto, e nada dele é aceito. O contador precisa declarar de novo em Configuração; o arquivo atual fica guardado.` }; }
+}
 
 function lojaEmpresa(pasta) {
   const NOTAS = path.join(pasta, "notas");
@@ -87,14 +132,51 @@ function lojaEmpresa(pasta) {
   return {
     pasta,
     pfxPath: path.join(pasta, "certificado.pfx"),
-    config() {
+    config(denovo) {
       const p = padrao(), c = ler(CONFIG, p);
       if (!c || typeof c !== "object" || Array.isArray(c) || ["empresa", "nfe", "nfse"].some((k) => c[k] != null && (typeof c[k] !== "object" || Array.isArray(c[k])))) throw erroArquivoJson(CONFIG, "estrutura inválida");
-      c.empresa = { ...p.empresa, ...c.empresa }; c.nfe = { ...p.nfe, ...c.nfe }; c.nfse = { ...p.nfse, ...c.nfse }; return c;
+      c.empresa = { ...c.empresa }; c.nfe = { ...p.nfe, ...c.nfe }; c.nfse = { ...p.nfse, ...c.nfse };
+      // Só em memória (gravarConfig tira): o que falta confirmar, as declarações e as exceções, que vêm dos históricos.
+      c.empresa.aConfirmar = aConfirmar(c.empresa);
+      for (const h of Object.values(HISTORICOS)) {
+        const { linhas, erro } = lerHistorico(pasta, h, c.empresa[h.marca]), atuais = {};
+        // Outro computador pode ter gravado entre a leitura da Configuração e a do histórico: lê os dois de novo antes de recusar.
+        if (erro && !denovo) return this.config(true);
+        for (const l of linhas) atuais[l[h.chave]] = l.declaracao;
+        c.empresa[h.lista] = Object.values(atuais).filter(Boolean); c.empresa[h.erro] = erro || "";
+      }
+      return c;
     },
-    salvarConfig(c) { comTravaArquivo(pasta, () => gravar(CONFIG, c)); },
+    gravarConfig(c) {
+      const empresa = { ...c.empresa }; delete empresa.aConfirmar;
+      for (const h of Object.values(HISTORICOS)) { delete empresa[h.lista]; delete empresa[h.erro]; }
+      gravar(CONFIG, { ...c, empresa });
+    },
+    salvarConfig(c) { comTravaArquivo(pasta, () => this.gravarConfig(c)); },
     // Lê, altera e grava a configuração sob a trava, sem apagar o que outro computador acabou de gravar.
-    atualizarConfig(fn) { return comTravaArquivo(pasta, () => { const c = this.config(); const r = fn(c); gravar(CONFIG, c); return r; }); },
+    atualizarConfig(fn) { return comTravaArquivo(pasta, () => { const c = this.config(); const r = fn(c); this.gravarConfig(c); return r; }); },
+    historico(tipo) { const h = HISTORICOS[tipo]; return lerHistorico(pasta, h, this.config().empresa[h.marca]).linhas; },
+    // declaracao null = retirada. Só acrescenta: a linha anterior continua no arquivo. Histórico adulterado vai para outro nome
+    // (não se apaga) e o novo começa citando o hash dele. montar(linhas) roda sob a trava, com o histórico atual.
+    registrarHistorico(tipo, chave, montar, por, acao) {
+      return comTravaArquivo(pasta, () => {
+        const h = HISTORICOS[tipo], c = this.config(), f = path.join(pasta, h.arquivo + ".jsonl"); let { texto, linhas, erro } = lerHistorico(pasta, h, c.empresa[h.marca]), substitui;
+        const declaracao = montar(linhas);
+        if (!declaracao && !c.empresa[h.lista].some((d) => d[h.chave] === chave)) throw Object.assign(new Error(h.vazio), { usuario: true });
+        if (erro) {
+          if (texto) { substitui = { arquivo: `${h.arquivo}-recusado-${new Date().toISOString().replace(/\D/g, "")}.jsonl`, sha256: sha256(texto) }; fs.renameSync(f, path.join(pasta, substitui.arquivo)); }
+          else substitui = { arquivo: "", sha256: "", perdido: c.empresa[h.marca] };
+          texto = ""; linhas = [];
+        }
+        const ultima = linhas.at(-1), l = { n: linhas.length + 1, anterior: ultima?.hash || "", acao: acao || (declaracao ? "declarar" : "retirar"), [h.chave]: chave, por, em: new Date().toISOString(), declaracao, ...(substitui ? { substitui } : {}) };
+        l.hash = hashLinha(l);
+        c.empresa[h.marca] = { n: ultima?.n || 0, hash: ultima?.hash || "", pendente: { n: l.n, hash: l.hash } };
+        this.gravarConfig(c);
+        gravarTexto(f, texto + JSON.stringify(l) + "\n");
+        c.empresa[h.marca] = { n: l.n, hash: l.hash };
+        this.gravarConfig(c);
+      });
+    },
     notas() { const l = ler(INDICE, []); if (!Array.isArray(l) || l.some((n) => !n || typeof n !== "object" || Array.isArray(n) || typeof n.chave !== "string")) throw erroArquivoJson(INDICE, "o índice precisa ser uma lista de notas válida"); return l; },
     nota(chave) { return this.notas().find((n) => n.chave === chave); },
     salvarNota(reg) {
@@ -169,7 +251,8 @@ function lojaEmpresa(pasta) {
     avancar(tipo, tpAmb, numero) {
       this.atualizarConfig((c) => { const g = tipo === "nfse" ? c.nfse : c.nfe; if (!(Number(g.proximo[tpAmb]) > numero)) g.proximo[tpAmb] = numero + 1; });
     },
-    // Documentos de cada nota: <ambiente>/<ano>/<competência AAAA-MM>/<id da nota>/ (dps.xml, nfse.xml, eventos, danfse.pdf).
+    // Documentos de cada nota: <ambiente>/<ano>/<competência AAAA-MM>/<id da nota>/ (dps-tentativa-*.xml, dps-autorizada.xml, nfse.xml,
+    // eventos, danfse.pdf). O dps.xml é das notas emitidas até 12/2026: guardava a primeira tentativa, mesmo recusada (use lerDps).
     // Cada arquivo é gravado uma única vez e tem o SHA-256 anotado em manifesto.json; o conteúdo fiscal nunca é reescrito.
     pastaNota(reg) {
       const comp = competenciaDe(reg);
@@ -184,12 +267,12 @@ function lojaEmpresa(pasta) {
         let final = nome;
         if (man[nome] && man[nome].sha256 !== hash) {
           // Já existe um documento com esse nome e conteúdo diferente: o original fica como está e o novo ganha outro nome.
-          if (Object.values(man).some((m) => m.sha256 === hash)) return path.join(dir, nome);
+          if (Object.values(man).some((m) => m.sha256 === hash)) return path.join(dir, Object.keys(man).find((k) => man[k].sha256 === hash));
           const [base, ext] = [nome.replace(/\.[^.]+$/, ""), nome.match(/\.[^.]+$/)?.[0] || ""];
           final = `${base}-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}${ext}`;
         } else if (man[nome]) return path.join(dir, nome);
         const f = path.join(dir, final);
-        fs.writeFileSync(f, buf);
+        fs.writeFileSync(f, buf, { flush: true }); // no disco de verdade antes de seguir: a DPS é gravada e só depois transmitida
         man[final] = { sha256: hash, bytes: buf.length, gravadoEm: new Date().toISOString() };
         gravar(path.join(dir, "manifesto.json"), man);
         return f;
@@ -204,6 +287,20 @@ function lojaEmpresa(pasta) {
     },
     manifesto(reg) { return ler(path.join(this.pastaNota(reg), "manifesto.json"), {}); },
     salvarXml(reg, tipo, xml) { return this.salvarArquivo(reg, `${tipo}.xml`, xml); },
+    /**
+     * A DPS da nota: { nome, xml, exata }. Numa nota autorizada é a transmitida que o governo autorizou, achada pela assinatura
+     * que veio dentro da NFS-e (exata: true). Vale também para notas antigas, em que o dps.xml pode ser o de uma tentativa
+     * recusada: nada é regravado. Sem essa assinatura para comparar: a definitiva, a tentativa autorizada, o dps.xml antigo ou a última tentativa.
+     */
+    lerDps(reg) {
+      const assinatura = (x) => (String(x || "").match(/<SignatureValue[^>]*>([^<]+)</) || [])[1]?.replace(/\s+/g, "") || "";
+      const daNota = assinatura((String(this.lerXml(reg, "nfse") || "").match(/<DPS[\s>][\s\S]*?<\/DPS>/) || [])[0]);
+      const t = reg.tentativas || [], nomes = [...new Set(["dps-autorizada.xml", ...t.filter((x) => x.resultado === "autorizada").map((x) => x.arquivo), "dps.xml",
+        ...t.map((x) => x.arquivo).reverse(), ...Object.keys(this.manifesto(reg)).filter((k) => /^dps.*\.xml$/.test(k))].filter(Boolean))];
+      const docs = nomes.map((nome) => ({ nome, xml: this.lerArquivo(reg, nome)?.toString("utf8") })).filter((x) => x.xml);
+      const certa = daNota && docs.find((x) => assinatura(x.xml) === daNota), doc = certa || docs[0];
+      return doc ? { ...doc, exata: daNota ? !!certa : null } : null;
+    },
     lerXml(reg, tipo) { const b = this.lerArquivo(reg, `${tipo}.xml`); return b ? b.toString("utf8") : null; },
     salvarPdf(reg, nome, buf) { return this.salvarArquivo(reg, `${nome}.pdf`, buf); },
     lerPdf(reg, nome) { return this.lerArquivo(reg, `${nome}.pdf`); },
@@ -322,7 +419,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "historico", "registrarHistorico", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "lerDps", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }

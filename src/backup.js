@@ -64,6 +64,8 @@ export async function fazer(dados, destino) {
         fs.renameSync(para, `${para}.anterior-${marca}`); preservados++;
       }
     }
+    // Históricos (declarações de redução e exceções de NBS): se o do backup for diferente, ele é guardado com outro nome.
+    if (b && ["declaracoes-beneficio.jsonl", "excecoes-nbs.jsonl"].includes(nome) && sha256(de) !== sha256(para)) { fs.renameSync(para, `${para}.anterior-${marca}`); preservados++; }
     fs.mkdirSync(path.dirname(para), { recursive: true });
     fs.copyFileSync(de, para); fs.utimesSync(para, a.atime, a.mtime); copiados++;
     if (++n % 200 === 0) await new Promise((ok) => setImmediate(ok)); // não trava a tela em backups grandes

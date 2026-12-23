@@ -51,7 +51,8 @@ export function textoNoDas(regime, ano) {
 /**
  * Prévia do IBS/CBS.
  * entrada: { competencia (AAAA-MM ou AAAA-MM-DD), valor, descIncond?, classificacao {cst, cClassTrib, cIndOp, origem},
- *            nbs?, regime (1 Simples puro, 2 híbrido, 3 regular no Simples, "normal", "mei"), simples (true se optante ME/EPP/MEI), tpAmb,
+ *            nbs?, cTribNac? (com ele, a conferência é pelo par serviço x NBS), regime (1 Simples puro, 2 híbrido, 3 regular no Simples, "normal", "mei"), simples (true se optante ME/EPP/MEI), tpAmb,
+ *            direito (o de direitoReducao: sem declaração válida, a prévia não calcula a redução),
  *            comoGoverno (só na conferência da nota autorizada: refaz a conta do regime regular que o Sistema Nacional põe na nota) }
  * Devolve { informativa: true, situacao: "completa"|"incompleta"|"sem-calculo"|"no-das", noDas: texto|null, ... } — nada daqui
  * vai para a DPS. No Simples puro não há alíquotas nem valores; no híbrido, "cbs" vem null (fica no DAS).
@@ -86,19 +87,21 @@ export function previaIbsCbs(entrada = {}) {
     }
     if (!DADOS.cst[cst]) incerto("cst", `CST ${cst} não está na tabela oficial carregada no EmiteJá.`);
   }
+  const direito = entrada.direito || { exige: false }, semDireito = direito.exige && !direito.ok;
+  if (semDireito) avisos.push({ campo: "direito", tipo: "divergente", texto: direito.motivo });
   if (cIndOp.length !== 6) falta("cIndOp", "Indicador da operação (cIndOp) não definido. Ele ajuda o governo a achar o local de incidência; a DPS vai sem ele.");
 
   // NBS: só conferência (a tabela lista os cClassTrib admitidos para o serviço). Nunca escolhe pelo NBS.
   const nbs = dig(entrada.nbs);
   if (nbs.length === 9 && cClassTrib.length === 6) {
-    const corr = nbsNoAnexoB(nbs) ? classTribDoNbs(nbs) : null;
+    const corr = nbsNoAnexoB(nbs) ? classTribDoNbs(nbs, dig(entrada.cTribNac)) : null;
     if (!nbsNoAnexoB(nbs)) avisos.push({ campo: "nbs", tipo: "divergente", texto: `O NBS ${nbs} não existe na lista NBS do Anexo B da NFS-e: o Emissor Nacional recusa (E0316).` });
     else if (!corr) incerto("nbs", `O NBS ${nbs} não está no Anexo VIII nem na tabela da Calculadora; não dá para conferir a combinação.`);
     else {
       classificacao.admitidaPeloNbs = corr.lista.includes(cClassTrib);
       classificacao.fonteNbs = corr.fonte;
       if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: corr.fonte === "anexo-viii"
-        ? `Pela correlação oficial (Anexo VIII v1.02), o NBS ${nbs} só admite cClassTrib ${corr.lista.join(", ")}; a nota está com ${cClassTrib}. Confira com o contador; nada foi trocado.`
+        ? `Pela correlação oficial (Anexo VIII v1.02), o NBS ${nbs} só admite cClassTrib ${corr.lista.join(", ") || "(nenhum)"}; a nota está com ${cClassTrib}. Confira com o contador; nada foi trocado.`
         : `O validador da Calculadora não admite o cClassTrib ${cClassTrib} para o NBS ${nbs}. Confira com o contador; nada foi trocado.` });
       else if (corr.fonte === "calculadora") incerto("nbs", `O NBS ${nbs} não tem correlação no Anexo VIII v1.02; a combinação foi conferida só no validador da Calculadora, que não confirma a correlação.`);
       if (cIndOp.length === 6 && corr.indop.length && !corr.indop.includes(cIndOp))
@@ -137,7 +140,7 @@ export function previaIbsCbs(entrada = {}) {
   }
 
   // ---------- alíquotas e valores ----------
-  const calcula = vig && valor > 0 && tab && CST_CALCULA.has(cst) && tab.cst === cst && regime !== "mei" && regime != null;
+  const calcula = vig && valor > 0 && tab && CST_CALCULA.has(cst) && tab.cst === cst && regime !== "mei" && regime != null && !semDireito;
   if (!puro && tab && cst.length === 3 && !CST_CALCULA.has(cst)) contador("cst", `CST ${cst} (${DADOS.cst[cst] || "?"}): a prévia não calcula esse tratamento. O valor é o que o Sistema Nacional devolver; confirme com o contador.`);
   let aliquotas = null, valores = null;
   if (calcula) {
@@ -154,7 +157,7 @@ export function previaIbsCbs(entrada = {}) {
 
   // "Completa" só quando a conta foi feita E cada ponto da classificação foi conferido na tabela oficial, sem nenhuma
   // pendência (ausente, incerta ou do contador) nem divergência. Qualquer ponto não conferido rebaixa para "incompleta".
-  // O cIndOp não tem tabela no EmiteJá: só o formato é conferido, e isso aparece como ressalva informativa.
+  // O cIndOp é conferido nas tabelas oficiais na emissão (ibscbs-regra.js); aqui só aparece como ressalva informativa.
   const conferencias = {
     cstCombina: !!tab && tab.cst === cst,
     usoEmNfse: !!tab && tab.nfse !== false,
@@ -162,13 +165,13 @@ export function previaIbsCbs(entrada = {}) {
     vigenciaDefinitiva: !!vig && !vig.cbsProvisoria,
     cIndOp: cIndOp.length === 6 ? "formato" : "ausente",
   };
-  if (calcula && cIndOp.length === 6) avisos.push({ campo: "cIndOp", tipo: "informativo", texto: `cIndOp ${cIndOp}: só o formato foi conferido (o EmiteJá não tem a tabela de indicadores). Ele define o local de incidência, não muda a conta.` });
+  if (calcula && cIndOp.length === 6) avisos.push({ campo: "cIndOp", tipo: "informativo", texto: `cIndOp ${cIndOp}: define o local de incidência, não muda a conta. A existência e a validade do código são conferidas na emissão.` });
   const tudoConferido = conferencias.cstCombina && conferencias.usoEmNfse && conferencias.nbsAdmite && conferencias.vigenciaDefinitiva;
   const situacao = puro ? (pend.length || avisos.some((a) => a.tipo === "divergente") ? "incompleta" : "no-das") : !calcula ? "sem-calculo" : pend.length || avisos.some((a) => a.tipo === "divergente") || !tudoConferido ? "incompleta" : "completa";
   return {
     informativa: true,
     aviso: "Prévia informativa: não vai na DPS. " + (noDas ? "O valor devido é o do DAS." : "O valor oficial é o que o Sistema Nacional calcular na NFS-e."),
-    situacao, regime, noDas, competencia: comp.slice(0, 7), vigencia: vig ? { fonte: vig.fonte, provisoria: !!vig.cbsProvisoria } : null,
+    situacao, regime, noDas, direito, competencia: comp.slice(0, 7), vigencia: vig ? { fonte: vig.fonte, provisoria: !!vig.cbsProvisoria } : null,
     classificacao, conferencias, base, aliquotas, valores, pendencias: pend, avisos,
   };
 }
@@ -216,7 +219,7 @@ export function entradaDaNfse(nfseXml) {
   return {
     competencia: t(dps, "dCompet"), valor: t(g(dps, "vServPrest"), "vServ"), descIncond: t(g(dps, "vDescCondIncond"), "vDescIncond"),
     classificacao: { cst: t(trib, "CST"), cClassTrib: t(trib, "cClassTrib"), cIndOp: t(ib, "cIndOp"), origem: "dps" },
-    nbs: t(g(dps, "cServ"), "cNBS"), regime, simples: op === "2" || op === "3", tpAmb: Number(t(dps, "tpAmb")) || undefined,
+    nbs: t(g(dps, "cServ"), "cNBS"), cTribNac: t(g(dps, "cServ"), "cTribNac"), regime, simples: op === "2" || op === "3", tpAmb: Number(t(dps, "tpAmb")) || undefined,
   };
 }
 

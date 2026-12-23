@@ -56,10 +56,10 @@ export function fundamento(cClassTrib, opts = {}) {
   };
 }
 
-/** cClassTrib que a tabela oficial admite na NFS-e para o NBS, com o fundamento de cada um (os com redução primeiro). */
+/** cClassTrib que a tabela oficial admite na NFS-e para o NBS (e o serviço, se opts.cTribNac vier), com o fundamento de cada um (os com redução primeiro). */
 export function possiveisPorNbs(nbs, opts = {}) {
   const n = String(nbs || "").replace(/\D/g, "");
-  const corr = classTribDoNbs(n);
+  const corr = classTribDoNbs(n, opts.cTribNac);
   if (!corr) return null;
   return corr.lista.map((c) => fundamento(c, { ...opts, nbs: n })).filter(Boolean).map((f) => ({ ...f, fonteNbs: corr.fonte })).sort((a, b) => b.pRedCBS - a.pRedCBS);
 }

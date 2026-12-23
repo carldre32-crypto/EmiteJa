@@ -122,8 +122,8 @@ test("Recusar: mantém o atual e o mesmo valor não volta a ser sugerido", () =>
 });
 
 test("Telefone e e-mail do cadastro saem no grupo prest da DPS (sem mudar o leiaute)", () => {
-  const emp = { cnpj: CNPJ, crt: 1, opSimpNac: 3, regApTribSN: 1, im: "123456", fone: "(91) 3242-8603", email: "BELEM@BLOISEOLIVEIRA.COM.BR", cTribNac: "171901" };
-  const dados = { descricao: "SERVICOS", valor: 100, competencia: "2026-12-08", toma: { doc: "44641193000135", nome: "X", cMun: "3106200", cep: "30130011", logradouro: "A", numero: "1", bairro: "B" } };
+  const emp = { cnpj: CNPJ, crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", opSimpNac: 3, regApTribSN: 1, im: "123456", fone: "(91) 3242-8603", email: "BELEM@BLOISEOLIVEIRA.COM.BR", cTribNac: "171901" };
+  const dados = { descricao: "SERVICOS", retencao: 1, valor: 100, competencia: "2026-12-08", toma: { doc: "44641193000135", nome: "X", cMun: "3106200", cep: "30130011", logradouro: "A", numero: "1", bairro: "B" } };
   const { xml } = montarDps(emp, dados, { tpAmb: 2, serie: 1, nDPS: 1 });
   const prest = xml.match(/<prest>[\s\S]*?<\/prest>/)[0];
   assert.match(prest, /<fone>9132428603<\/fone><email>BELEM@BLOISEOLIVEIRA.COM.BR<\/email>/);

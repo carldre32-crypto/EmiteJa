@@ -12,9 +12,9 @@ import { montarNFe, agoraBelem, codigoUF, esc, docId } from "./nfe.js";
 import * as sefaz from "./sefaz.js";
 import * as senhas from "./senhas.js";
 import { danfeHtml } from "./danfe.js";
-import { danfseHtml } from "./danfse.js";
-import { visualizarHtml } from "./nfse-visualizar.js";
-import { criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem } from "./store.js";
+import { danfseHtml, municipio } from "./danfse.js";
+import { visualizarHtml, servicoDaDps } from "./nfse-visualizar.js";
+import { CAMPOS_HISTORICO, criarStore, enviandoAgora, ENVIO_MAX_MS, competenciaDe, quem, confirmarCampos } from "./store.js";
 import * as registro from "./registro.js";
 import { htmlParaPdf } from "./pdf.js";
 import { criarZip } from "./zip.js";
@@ -24,14 +24,18 @@ import * as usuarios from "./usuarios.js";
 import { lerXmlNota } from "./lote.js";
 import { textosPdf, lerDanfse } from "./pdfnota.js";
 import * as lc214 from "./lc214.js";
-import { conferirNfse as conferirIbsCbs } from "./ibscbs.js";
+import { conferirNfse as conferirIbsCbs, TRANSICAO } from "./ibscbs.js";
 import { previaIbsCbs, classificacaoDaNota, conferirNotaAutorizada } from "./ibscbs-previa.js";
 import * as envio from "./envio.js";
 import { configSimulado } from "./simulado.js";
 import * as cadastro from "./cadastro.js";
 import * as copia from "./copia.js";
 import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
-import { regimeIbsCbs } from "./nfe.js";
+import { regimeDaEmpresa, faltaIbsCbsNaNfe, avisoIbsCbsNaNfe } from "./regime.js";
+import { faltasNfe, textoFaltas } from "./faltas.js";
+import { comReducao, declaracaoDe, direitoReducao, limiteDaDeclaracao, montarDeclaracao, requisitosDaNota, requisitosDe, vencimentoDe } from "./beneficio.js";
+import { excecaoNbs, montarExcecao, parNbs, recusasDeNbs } from "./excecao-nbs.js";
+import { incompatibilidadeNbs } from "./nbs-correlacao.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 // Pasta onde fica "dados": a do EmiteJa.exe (versão antiga) ou, aberta pelo EmiteJa.bat, a pasta acima de "programa".
@@ -137,9 +141,15 @@ function estado() {
       lembrada: fs.existsSync(arqSenha(store.atual.pasta)), podeLembrar: senhas.disponivel, abrindoSalvas },
     procurador: { ...(certProc ? { aberto: true, titular: certProc.titular, doc: docCert(certProc), validade: certProc.validade, problema: sefaz.problemaValidade(certProc) } : { aberto: false, arquivo: fs.existsSync(pfxProc) }),
       lembrada: fs.existsSync(arqSenha(PASTA_PROC)) },
-    empresa: cfg.empresa,
+    empresa: { ...cfg.empresa, beneficios: cfg.empresa.beneficios.map((d) => ({ ...d, vence: vencimentoDe(d) })) },
     cadastro: cadastro.cadastroParaTela(cfg.empresa),
     avisosConfig: avisosConfiguracao(cfg.empresa),
+    avisosNfe: avisosNfe(cfg.empresa),
+    avisoNfeFuturo: avisoIbsCbsNaNfe(cfg.empresa, agoraBelem().data),
+    municipio: municipio(dig(cfg.empresa.cMun)),
+    transicao: TRANSICAO,
+    beneficio: beneficioParaTela(cfg.empresa),
+    excecaoNbs: excecaoParaTela(cfg.empresa),
     copia: { grupos: copia.GRUPOS_COPIA.map(({ id, nome }) => ({ id, nome })), nunca: copia.NUNCA_COPIADOS },
     nfe: cfg.nfe,
     nfse: cfg.nfse,
@@ -147,6 +157,29 @@ function estado() {
     pastaDados: store.DADOS,
     usuario: usuarios.atual(),
   };
+}
+
+// O que falta para a NF-e, só para a tela da NF-e (não para a NFS-e nem o resto do programa).
+function avisosNfe(emp) {
+  const hoje = agoraBelem().data, reg = regimeDaEmpresa(emp, hoje), falta = faltasNfe(emp);
+  return [...new Set([reg.pendencia, falta.length ? `Falta preencher para a NF-e: ${textoFaltas(falta)}.` : "", faltaIbsCbsNaNfe(emp, hoje)])].filter(Boolean);
+}
+
+// Direito à redução de um cClassTrib (sem código: o da Configuração), para a tela: o que o contador precisa declarar e a declaração atual.
+function beneficioParaTela(emp, c = dig(emp.cClassTrib)) {
+  const req = requisitosDe(c), hoje = agoraBelem().data, atual = declaracaoDe(emp, c);
+  // O motivo de a declaração não valer hoje (vencida, sem requisito novo) aparece mesmo para quem está no DAS.
+  const problema = atual ? direitoReducao(emp, c, hoje, { ibsFora: true }).motivo : "";
+  return req && { cClassTrib: c, ...req, exige: direitoReducao(emp, c, hoje, regimeDaEmpresa(emp, hoje)).exige, atual: atual && { ...atual, vence: vencimentoDe(atual), problema }, limite: limiteDaDeclaracao(new Date()), erro: emp.beneficiosErro,
+    historico: store.historico("beneficio").filter((l) => l.cClassTrib === c).map(({ n, acao, por, em, declaracao }) => ({ n, acao, por, em, declaracao })) };
+}
+
+// Exceção de NBS, para a tela: a divergência do cadastro (se houver), as exceções em vigor ou recusadas e o histórico.
+function excecaoParaTela(emp) {
+  const cTribNac = dig(emp.cTribNac), nbs = dig(emp.cNBS);
+  return { cTribNac, nbs, divergencia: incompatibilidadeNbs(nbs, cTribNac), erro: emp.excecoesNbsErro,
+    lista: emp.excecoesNbs.map((d) => ({ ...d, problema: excecaoNbs(emp, d.cTribNac, d.nbs).motivo || "" })),
+    historico: store.historico("excecaoNbs").map(({ n, acao, por, em, par, declaracao }) => ({ n, acao, por, em, par, declaracao })) };
 }
 
 // Reserva o número sob a trava da empresa. Se outra nota da mesma empresa está sendo enviada agora
@@ -179,6 +212,8 @@ async function comRegistro(acao, b, fn) {
 }
 
 // ---------- NF-e ----------
+// O que identifica o conteúdo da NF-e: tudo menos número, código aleatório, chave e hora.
+const chaveNfe = (xml) => resumir(xml.replace(/ Id="[^"]*"/, "").replace(/<(cNF|nNF|cDV|dhEmi)>[^<]*<\/\1>/g, ""));
 async function emitirNFe(b) {
   exigirCert(); exigirValido(cert);
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Confira o emitente e clique em Emitir de novo.");
@@ -189,7 +224,10 @@ async function emitirNFe(b) {
   if (docId(emp.cnpj).slice(0, 8) !== docId(cert.cnpj).slice(0, 8) && cert.cnpj) {
     throw usuario(`O certificado aberto é do CNPJ ${cert.cnpj}, diferente do CNPJ da empresa (${emp.cnpj}).`);
   }
-  montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
+  const nfe = montarNFe(emp, b.dados, { tpAmb, serie: cfg.nfe.serie[tpAmb], numero: 1 }); // confere os dados antes de reservar número
+  const falta = tpAmb === 1 && faltaIbsCbsNaNfe(emp, nfe.dhEmi);
+  if (falta) throw usuario("Nenhuma nota foi enviada. " + falta);
+  conferirPrevia(b, chaveNfe(nfe.xml));
 
   // Número já usado/inutilizado exige revisão e consulta. Não repetir a transmissão automaticamente.
   const fim = await emitirNFeUmaVez(b, tpAmb, cfg);
@@ -200,6 +238,7 @@ async function emitirNFeUmaVez(b, tpAmb, cfg) {
   let nfe;
   const reg = await reservarNumero("nfe", tpAmb, (numero, serie, c) => {
     nfe = montarNFe(c.empresa, b.dados, { tpAmb, serie, numero });
+    conferirPrevia(b, chaveNfe(nfe.xml)); // a Configuração pode ter mudado em outro computador
     return { chave: nfe.chave, tipo: "nfe", tpAmb, serie, numero, dhEmi: nfe.dhEmi, competencia: nfe.dhEmi.slice(0, 7), cliente: b.dados.dest.nome, total: nfe.total,
       cnpjPrestador: docId(c.empresa.cnpj), docTomador: docId(b.dados.dest?.doc || b.dados.dest?.cnpj || b.dados.dest?.cpf),
       dados: b.dados, ...(b.origem ? { origem: String(b.origem) } : {}) };
@@ -318,7 +357,7 @@ async function cancelarNFe(b) {
   if (just.length < 15 || just.length > 255) throw usuario("A justificativa precisa ter de 15 a 255 caracteres.");
   const cfg = store.config();
   const r = await sefaz.cancelar(reg.tpAmb, { chave: reg.chave, nProt: reg.nProt, cnpj: docId(cfg.empresa.cnpj), justificativa: esc(just),
-    dhEvento: agoraBelem().iso, cOrgao: codigoUF(cfg.empresa.uf || "PA") }, cert);
+    dhEvento: agoraBelem().iso, cOrgao: Number(reg.chave.slice(0, 2)) /* a UF da própria nota */ }, cert);
   if (!r.cancelada) throw usuario(`A SEFAZ recusou o cancelamento: ${r.cStat} ${r.xMotivo}`);
   const ret = (r.resposta.match(/<(?:\w+:)?retEvento[\s\S]*?<\/(?:\w+:)?retEvento>/) || [""])[0].replace(/<(\/?)\w+:/g, "<$1");
   store.salvarXml(reg, "cancelamento", `<?xml version="1.0" encoding="UTF-8"?><procEventoNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">${r.eventoXml}${ret}</procEventoNFe>`);
@@ -343,9 +382,8 @@ function sugerirCadastroDaNota(reg, nfseXml) {
 function conferirIbsCbsDaNota(reg, nfseXml, emp = store.config().empresa) {
   try {
     const comp = reg.dados?.competencia || reg.competencia;
-    const regime = Number(emp?.crt || 1) === 3 ? "normal" : regimeIbsCbs(emp || {}, comp) || "normal";
-    const c = conferirIbsCbs(nfseXml, comp, regime);
-    reg.avisoIbsCbs = c?.transicao ? c.aviso : c && !c.ok ? c.aviso + (reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
+    const c = conferirIbsCbs(nfseXml, comp, regimeDaEmpresa(emp, comp).apuracao);
+    reg.avisoIbsCbs = c?.transicao ? c.aviso : c && !c.ok ? c.aviso + (c.noDas ? "" : reg.tpAmb === 2 ? " No ambiente de teste o governo pode usar parâmetros de outro ano; em produção isso não deveria acontecer." : " Confira antes de mandar ao cliente.") : undefined;
   } catch { /* conferência é só informativa */ }
 }
 
@@ -486,8 +524,24 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
     }
     if (ib.divergeDaConfiguracao) b = { ...b, classificacaoDaNota: "A classificação IBS/CBS veio da própria nota e é diferente da Configuração atual." };
     if (ib.avisos.length) b = { ...b, avisosIbsCbs: ib.avisos };
+    if (ib.excecaoNbs) b = { ...b, excecaoNbs: { ...ib.excecaoNbs, confirmadoPor: b.semIbsCbs.confirmadoPor, confirmadoEm: b.semIbsCbs.em } };
+  } else {
+    // O pedido confirmado (E0314) repete a nota já conferida, mas a declaração ou a exceção pode ter vencido ou sido revogada depois.
+    const ib = decidirIbsCbs(emp, b.dados, tpAmb), o = confirmada.orig;
+    if (ib.situacao === "bloquear") throw usuario("Nenhuma nota foi enviada. " + ib.mensagens.join(" "));
+    for (const k of ["semIbsCbs", "avisosIbsCbs", "excecaoNbs", "servicoConfirmado", "reducaoAplicada"]) if (o[k]) b[k] = o[k];
   }
-  let opc = { leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() };
+  let opc = opcoesDps(emp, subst);
+  if (!confirmada) {
+    const p = prepararNfse(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], subst });
+    conferirPrevia(b, p.chave);
+    if (b.confirmarServico !== true) throw erroPrevia("confirmar-servico", `Confirme que o serviço prestado é este: ${p.servico.texto}.`);
+    const faltam = p.servico.requisitos.filter((r) => b.requisitosNota?.[r.id] !== true);
+    if (faltam.length) throw Object.assign(erroPrevia("confirmar-requisitos", `A redução depende do cliente, do produto ou da operação desta nota. Confirme em cada nota: ${faltam.map((r) => r.texto).join(" ")}`), { extra: { requisitos: p.servico.requisitos } });
+    const confirmado = { por: `${quem().usuario} em ${quem().computador}`, em: new Date().toISOString() };
+    b = { ...b, servicoConfirmado: { texto: p.servico.texto, ...confirmado },
+      ...(p.servico.reducao ? { reducaoAplicada: { reducao: p.previa.classificacao.reducao, ...p.previa.direito.declaracao, confirmadosNaNota: { itens: p.servico.requisitos, ...confirmado } } } : {}) };
+  }
   if (confirmada) opc = { ...envio.opcoesConfirmadas(confirmada.ped.params, confirmada.id), subst };
   nfse.montarDps(emp, b.dados, { tpAmb, serie: cfg.nfse.serie[tpAmb], nDPS: 1, ...opc }); // confere os dados antes de reservar número
   // O número da DPS é automático: o próximo livre. Se o Emissor Nacional disser que ele já existe (E0014, DPS feita
@@ -498,7 +552,8 @@ async function emitirNFSeTravado(b, { cert, procuracao, tpAmb, cfg, emp, confirm
     if (fim.pular && tent < MAX_PULOS) { pulados.push(fim.reg.numero); opc = fim.opc; continue; }
     const reg = fim.reg ?? fim;
     if (pulados.length) avisarPulados(reg, pulados);
-    if (confirmada) concluirConfirmacao(confirmada, reg);
+    // Sem gravar aqui, o pedido fica em "transmissão iniciada", que nunca é reenviado sozinho.
+    if (confirmada) try { concluirConfirmacao(confirmada, reg); } catch (e) { registro.operacao("concluir confirmação", { ...resumo(reg), resultado: "erro", erro: e.message }); }
     return comPedidoParaTela(reg);
   }
 }
@@ -514,39 +569,62 @@ const comPedidoParaTela = (reg) => (reg && reg.confirmacao ? { ...reg, confirmac
 
 async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, original, opc, confirmada, aoReservar }) {
   let dps;
-  const reg = await reservarNumero("nfse", tpAmb, (numero, serie) => {
+  const regra = chaveConfirmacao(emp, b.dados, tpAmb);
+  const reg = await reservarNumero("nfse", tpAmb, (numero, serie, c) => {
+    // Sob a trava da empresa: declaração ou exceção revogada, ou cadastro mudado, enquanto esta nota esperava a vez.
+    if (chaveConfirmacao(c.empresa, b.dados, tpAmb) !== regra) throw erroPrevia("previa-mudou", "O cadastro, a declaração de redução ou a exceção de NBS mudou enquanto esta nota era preparada. Revise a nota de novo.");
     dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...opc });
     return { chave: dps.id, tipo: "nfse", tpAmb, serie, numero, dhEmi: dps.dhEmi, competencia: String(b.dados.competencia || dps.dhEmi).slice(0, 7),
       cliente: b.dados.toma?.nome || "Não identificado", total: dps.total, cnpjPrestador: docId(emp.cnpj), docTomador: docId(b.dados.toma?.doc),
       dados: b.dados, origemFiscal: origemDosCampos(emp, b.dados), ...(procuracao ? { procurador: docCert(cert) } : {}), ...(b.origem ? { origem: String(b.origem) } : {}), ...(original ? { substitui: original.chave, substituiMotivo: subst.cMotivo } : {}),
-      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
+      ...(SIMULADO ? { simulado: true } : {}), ...(b.semIbsCbs ? { semIbsCbs: b.semIbsCbs } : {}), ...(b.classificacaoDaNota ? { avisoClassificacao: b.classificacaoDaNota } : {}), ...(b.avisosIbsCbs ? { avisosIbsCbs: b.avisosIbsCbs } : {}), ...(b.servicoConfirmado ? { servicoConfirmado: b.servicoConfirmado } : {}), ...(b.reducaoAplicada ? { reducaoAplicada: b.reducaoAplicada } : {}), ...(b.excecaoNbs ? { excecaoNbs: b.excecaoNbs } : {}), ...(confirmada ? { reenvioConfirmado: { de: confirmada.orig.chave, numero: confirmada.orig.numero, confirmacao: confirmada.id } } : {}) };
   });
   aoReservar?.(); // número reservado e nota "enviando agora": a trava da emissão já pode ser solta
   const { serie, numero } = reg;
   // Cada tentativa grava o XML assinado num arquivo novo (o nome leva a hora da reserva e o número da tentativa);
   // o store nunca regrava um arquivo já gravado.
-  const marca = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+  const marca = new Date().toISOString().replace(/\D/g, "").slice(0, 14), antes = reg.tentativas || [];
   const guardar = (n, xml) => path.basename(store.salvarXml(reg, `dps-tentativa-${marca}-${n}`, xml));
   // Recusas que o próprio EmiteJá sabe corrigir (E0120, E0314 no ambiente de teste,
   // PIS/COFINS): reenvia e registra o campo retirado e o motivo. E0314 em produção: para e pede confirmação.
   const res = await envio.enviarComTentativas({
     opc, tpAmb, emp, dados: b.dados, guardar,
+    registrar: (ts) => store.salvarNota(Object.assign(reg, { tentativas: [...antes, ...ts] })),
     montar: (o) => (dps = nfse.montarDps(emp, b.dados, { tpAmb, serie, nDPS: numero, ...o })),
-    enviar: (xml) => {
+    enviar: (xml, gravarAntes) => {
       const venc = sefaz.problemaValidade(cert);
       if (venc) throw Object.assign(new Error(venc), { naoEnviado: true, certVencido: true });
-      if (confirmada && !confirmada.iniciou) { store.mudarConfirmacao(confirmada.id, () => envio.iniciarTransmissao(reg.chave)); confirmada.iniciou = true; }
-      return nfse.emitir(tpAmb, xml, cert);
+      return nfse.emitir(tpAmb, xml, cert, (assinado) => {
+        gravarAntes(assinado);
+        if (confirmada && !confirmada.iniciou) { store.mudarConfirmacao(confirmada.id, () => envio.iniciarTransmissao(reg.chave)); confirmada.iniciou = true; }
+      });
     },
   });
-  opc = res.opc;
-  reg.tentativas = [...(reg.tentativas || []), ...res.tentativas];
+  reg.tentativas = [...antes, ...res.tentativas];
+  try { return await gravarRespostaNfse(reg, res, { b, tpAmb, emp, procuracao, subst, original }); }
+  catch (e) { return respostaNaoGravada(reg, res, e); }
+}
+
+// A DPS saiu (ou nem chegou a sair) e o computador não conseguiu gravar o resultado: disco cheio, rede caída, pasta sem acesso.
+// O XML transmitido já estava guardado; a nota fica pendente e a consulta traz a resposta do governo. Nada é reenviado.
+function respostaNaoGravada(reg, res, e) {
+  registro.operacao("gravar resposta do Emissor Nacional", { ...resumo(reg), resultado: "erro", erro: String(e.message).slice(0, 500) });
+  if (res.erro?.naoEnviado) throw usuario(`Nenhuma nota foi enviada: ${res.erro.message}. Também não consegui gravar isso na pasta de dados (${e.message}). Confira o disco ou a rede; se a nota aparecer como pendente, use "Consultar".`);
+  const r = res.r, oque = r?.autorizada ? `O Emissor Nacional AUTORIZOU a NFS-e (chave ${r.chave})` : r ? `O Emissor Nacional respondeu sem gerar a NFS-e (${r.erros.join(" | ")})` : `Não tive resposta confirmada do Emissor Nacional (${res.erro.message}); a nota pode ter sido gerada`;
+  const mensagem = `${oque}, mas não consegui gravar o resultado na pasta de dados (${e.message}). Não emita de novo: confira o disco ou a rede e use "Consultar" nesta nota, em Notas emitidas.`;
+  Object.assign(reg, { status: "pendente", enviandoDesde: undefined, indeterminado: true, motivo: `${oque}. O resultado não foi gravado neste computador.`, ...(r?.autorizada ? { chaveNfse: r.chave } : {}) });
+  try { store.salvarNota(reg); } catch { /* continua como "enviando" no disco; depois de 3 minutos vira situação incerta */ }
+  return { ...reg, mensagem };
+}
+
+async function gravarRespostaNfse(reg, res, { b, tpAmb, emp, procuracao, subst, original }) {
+  const opc = res.opc;
   const avisos = envio.avisosDeEnvio(reg.tentativas, tpAmb, dig(b.dados.cTribMun || emp.cTribMun));
   reg.avisoEnvio = avisos.length ? avisos.join(" ") : undefined;
   if (res.erro) {
     const e = res.erro;
     registro.erroComunicacao("Emissor Nacional", { ...resumo(reg), acao: "emitir", erro: e.message, naoEnviado: !!e.naoEnviado, tentativas: reg.tentativas.length });
-    if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", enviandoDesde: undefined, motivo: e.certVencido ? `${e.message} A nota não foi enviada; o número continua livre.` : `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); anotarResultado("emitir", reg); return reg; }
+    if (e.naoEnviado) { Object.assign(reg, { status: "nao_enviada", enviandoDesde: undefined, motivo: e.certVencido ? `${e.message} A nota não foi enviada; o número continua livre.` : e.antesDeEnviar ? `Não consegui assinar e gravar a DPS na pasta de dados antes do envio (${e.message}). A nota NÃO foi enviada; o número continua livre.` : `Sem conexão com o Emissor Nacional: ${e.message}. O número continua livre.` }); store.salvarNota(reg); anotarResultado("emitir", reg); return reg; }
     // Resultado indeterminado (sem resposta, 5xx, resposta que não dá para ler): a nota fica pendente, o número fica
     // ocupado e nenhuma NFS-e nova desta empresa e ambiente sai antes de consultar o Emissor Nacional.
     Object.assign(reg, { enviandoDesde: undefined, indeterminado: true,
@@ -556,7 +634,6 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   }
   const r = res.r;
   if (!r.autorizada && numeroDpsUsado(r.erros)) {
-    store.salvarXml(reg, "dps", r.assinado);
     // E0014: a DPS com este número já existe no governo. Se o próprio EmiteJá já transmitiu este número antes, aquele
     // envio pode ter gerado a NFS-e: não pula para o número seguinte. A nota fica pendente (precisa consultar).
     const antes = envioAnteriorDoNumero(reg);
@@ -573,7 +650,8 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
   });
   reg.enviandoDesde = undefined;
-  store.salvarXml(reg, "dps", r.assinado);
+  // Definitiva: só a DPS autorizada, igual à transmitida. As recusadas ficam nos arquivos das tentativas.
+  if (r.autorizada) store.salvarXml(reg, "dps-autorizada", r.assinado);
   // O registro fica igual à DPS enviada por último (a autorizada), não à primeira tentativa.
   reg.origemFiscal = origemConformeDps(reg.origemFiscal, r.assinado, reg.tentativas);
   if (r.autorizada) {
@@ -592,6 +670,13 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     }
   } else {
     Object.assign(reg, { status: "rejeitada", motivo: r.erros.join(" | ") || `Erro HTTP ${r.status}` });
+    // A exceção de NBS não vale contra o governo: recusado o NBS, ela é encerrada no histórico e não pode ser refeita com a mesma tabela.
+    const recusas = reg.excecaoNbs ? recusasDeNbs(r.erros) : [];
+    if (recusas.length) {
+      const { confirmadoPor: _c, confirmadoEm: _e, ...exc } = reg.excecaoNbs;
+      store.registrarHistorico("excecaoNbs", exc.par, () => ({ ...exc, recusa: { em: new Date().toISOString(), nota: reg.chave, tpAmb: reg.tpAmb, erros: recusas } }), "Emissor Nacional", "recusar");
+      reg.motivo += " | A exceção de NBS do contador foi encerrada por causa desta recusa.";
+    }
     if (procuracao && r.erros.some((m) => /E0718/.test(m))) reg.motivo += " | " + DICA_PROCURACAO;
     if (res.parar) {
       // E0314 em produção: a nota não é reenviada sem o código municipal sem a confirmação do usuário.
@@ -655,13 +740,16 @@ function recuperadaPelaConsulta(reg, nfseXml) {
   reg.indeterminado = undefined; reg.verificarDps = undefined;
 }
 
+// Tentativa que saiu e ficou sem resultado gravado (o programa fechou no meio): a consulta diz o que aconteceu com ela.
+const resolverTentativas = (reg, resultado) => reg.tentativas?.map((t) => { const r = t.resultado === "enviando" && resultado(t); return r ? { ...t, resultado: r, resolvidaEm: new Date().toISOString() } : t; });
+
 async function consultarNFSe(reg) {
   const cert = exigirCertNfse();
   const eraPendente = reg.status === "pendente";
   if (!reg.chaveNfse) {
     const c = await nfse.consultarDps(reg.tpAmb, reg.chave, cert);
     if (!c.encontrada) {
-      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional não recebeu esta DPS. O número fica livre.", indeterminado: undefined, verificarDps: undefined, resolvidaEm: new Date().toISOString() });
+      if (reg.status === "pendente") Object.assign(reg, { status: "rejeitada", motivo: "O Emissor Nacional não recebeu esta DPS. O número fica livre.", indeterminado: undefined, verificarDps: undefined, enviandoDesde: undefined, resolvidaEm: new Date().toISOString(), tentativas: resolverTentativas(reg, () => "nao_recebida") });
       store.salvarNota(reg); return reg;
     }
     reg.chaveNfse = c.chave;
@@ -672,7 +760,15 @@ async function consultarNFSe(reg) {
   conferirIbsCbsDaNota(reg, r.nfseXml);
   sugerirCadastroDaNota(reg, r.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
-  if (eraPendente) reg.resolvidaEm = new Date().toISOString();
+  if (eraPendente) {
+    reg.resolvidaEm = new Date().toISOString();
+    const d = store.lerDps(reg);
+    if (d?.exata) {
+      store.salvarXml(reg, "dps-autorizada", d.xml); // qual das transmitidas o governo autorizou
+      reg.tentativas = resolverTentativas(reg, (t) => (t.arquivo === d.nome ? "autorizada" : null));
+      reg.origemFiscal = origemConformeDps(reg.origemFiscal, d.xml, reg.tentativas);
+    }
+  }
   avancarDps(reg);
   store.salvarNota(reg);
   // A situação (cancelada, substituída) vem só dos eventos oficiais vinculados à nota.
@@ -735,8 +831,10 @@ async function cancelarNFSe(reg, b) {
 // ---------- Lote (copiar notas de um mês para emitir de novo) ----------
 // Dados da nota no formato do formulário: os guardados na emissão ou, nas notas antigas, lidos do XML.
 function dadosDaNota(reg) {
-  if (reg.dados) return { dados: reg.dados };
-  const xml = reg.tipo === "nfse" ? store.lerXml(reg, "dps") || store.lerXml(reg, "nfse") : store.lerXml(reg, "nfe") || store.lerXml(reg, "assinada");
+  if (reg.dados && reg.recuperada?.motivo !== "E0014") return { dados: reg.dados }; // E0014: a NFS-e é de outro envio do mesmo número
+  // A DPS que vale é a que está dentro da NFS-e autorizada; a guardada em disco pode ser a de uma tentativa recusada.
+  const nf = reg.tipo === "nfse" && store.lerXml(reg, "nfse");
+  const xml = reg.tipo === "nfse" ? (/<(\w+:)?infDPS[\s>]/.test(nf || "") ? nf : store.lerDps(reg)?.xml || nf) : store.lerXml(reg, "nfe") || store.lerXml(reg, "assinada");
   if (!xml) return { erro: "Não achei o XML desta nota na pasta dados." };
   try { const l = lerXmlNota(xml); return { dados: l.dados, aviso: l.aviso }; } catch (e) { return { erro: e.message }; }
 }
@@ -764,14 +862,32 @@ function previaNfse(b) {
   const loja = b.empresa ? store.lojaDe(String(b.empresa)) : store.atual;
   const emp = loja.config().empresa || {};
   const d = b.dados || {};
-  const crt = Number(emp.crt || 1);
-  const comp = String(d.competencia || "");
-  const regime = crt === 4 ? "mei" : crt === 3 ? "normal" : (/^\d{4}-\d{2}/.test(comp) ? regimeIbsCbs(emp, comp) : null);
-  const p = previaIbsCbs({ competencia: comp, valor: d.valor, classificacao: classificacaoDaNota(emp, d), nbs: d.cNBS || emp.cNBS,
-    regime, simples: crt !== 3, tpAmb: Number(b.tpAmb) || undefined });
+  const comp = String(d.competencia || ""), reg = regimeDaEmpresa(emp, comp), classificacao = classificacaoDaNota(emp, d);
+  // ME/EPP: o regime depende da competência (opção por semestre, sublimite); sem ela, ou com o cadastro incompleto, não se presume.
+  const regime = reg.pendencia || (reg.opSimpNac === 3 && !/^\d{4}-\d{2}/.test(comp)) ? null : reg.apuracao;
+  const p = previaIbsCbs({ competencia: comp, valor: d.valor, classificacao, nbs: d.cNBS || emp.cNBS, cTribNac: d.cTribNac || emp.cTribNac,
+    regime, simples: reg.opSimpNac !== 1, tpAmb: Number(b.tpAmb) || undefined, direito: direitoReducao(emp, classificacao.cClassTrib, comp, reg) });
   const f = p.classificacao.naTabela ? lc214.fundamento(p.classificacao.cClassTrib, { nbs: d.cNBS || emp.cNBS, token: TOKEN }) : null;
   if (f) p.classificacao.url = f.url;
   return p;
+}
+
+// Monta a NFS-e UMA vez, do mesmo jeito, para a prévia e para a emissão. A chave resume a DPS inteira (fora número, Id e hora)
+// e a conta mostrada na tela: a emissão só segue com a chave da prévia que a pessoa viu (mudou qualquer dado, a chave muda).
+const resumir = (xml, ...mais) => crypto.createHash("sha256").update(JSON.stringify([String(xml), ...mais])).digest("hex");
+const opcoesDps = (emp, subst) => ({ leiaute: nfse.leiautePadrao(), semIm: emp.imNaDps === false, subst, versao: nfse.versaoPadrao() });
+function prepararNfse(emp, dados, { tpAmb, serie, numero = 1, subst }) {
+  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, ...opcoesDps(emp, subst) });
+  const previa = previaNfse({ tpAmb, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
+  const { url: _u, ...classificacao } = previa.classificacao;
+  const chave = resumir(dps.xml.replace(/ Id="[^"]*"/, "").replace(/<dhEmi>[^<]*<\/dhEmi>|<nDPS>[^<]*<\/nDPS>/g, ""), previa.regime, previa.base, previa.aliquotas, previa.valores, classificacao, previa.direito);
+  const usaReducao = previa.direito.exige && previa.direito.ok;
+  return { dps, previa, chave, servico: { texto: servicoDaDps(dps.xml), reducao: usaReducao, requisitos: usaReducao ? requisitosDaNota(previa.direito.declaracao) : [] } };
+}
+const erroPrevia = (codigo, texto) => Object.assign(usuario("Nenhuma nota foi enviada. " + texto), { codigo });
+function conferirPrevia(b, chave) {
+  if (!b.previa) throw erroPrevia("previa-ausente", "Veja a prévia desta nota antes de emitir.");
+  if (b.previa !== chave) throw erroPrevia("previa-mudou", "Os dados da nota ou da Configuração mudaram depois da prévia. Clique em \"Revisar e emitir\" de novo para ver a nota atual.");
 }
 
 // A nota desenhada antes do envio (teste e produção): a mesma DPS e as mesmas conferências da emissão, sem certificado.
@@ -781,10 +897,9 @@ function visualizarNfse(b) {
   const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config(), emp = cfg.empresa, dados = b.dados || {};
   const { subst } = substituicaoPedida(b, tpAmb);
   const { serie, numero } = proximoNumero("nfse", tpAmb, cfg);
-  const dps = nfse.montarDps(emp, dados, { tpAmb, serie, nDPS: numero, subst });
-  const previa = previaNfse({ ...b, dados: { ...dados, competencia: dados.competencia || dps.dhEmi.slice(0, 10) } });
+  const { dps, previa, chave, servico } = prepararNfse(emp, dados, { tpAmb, serie, numero, subst });
   const ib = decidirIbsCbs(emp, dados, tpAmb), futura = competenciaFutura(dados);
-  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), previa, situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
+  return { html: visualizarHtml(dps.xml, { emp, dados, previa }), previa, chave, servico, situacao: futura ? "bloquear" : ib.situacao, mensagens: [futura, ...(ib.situacao === "ok" ? [] : ib.mensagens)].filter(Boolean),
     avisos: [...ib.avisos, ...previa.pendencias.filter((p) => p.tipo !== "ausente").map((p) => p.texto), ...previa.avisos.filter((a) => a.campo === "ambiente").map((a) => a.texto)] };
 }
 
@@ -792,7 +907,9 @@ function visualizarNfe(b) {
   if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
   const tpAmb = tpAmbDe(b.tpAmb), cfg = store.config();
   const nfe = montarNFe(cfg.empresa, b.dados || {}, { tpAmb, ...proximoNumero("nfe", tpAmb, cfg) });
-  return { html: danfeHtml(nfe.xml, { previa: true }), situacao: "ok", mensagens: [], avisos: tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente."] : [] };
+  const falta = faltaIbsCbsNaNfe(cfg.empresa, nfe.dhEmi), futuro = avisoIbsCbsNaNfe(cfg.empresa, nfe.dhEmi);
+  return { html: danfeHtml(nfe.xml, { previa: true }), chave: chaveNfe(nfe.xml), situacao: falta && tpAmb === 1 ? "bloquear" : "ok", mensagens: falta && tpAmb === 1 ? [falta] : [],
+    avisos: [...(tpAmb === 2 ? ["No ambiente de teste, a SEFAZ exige esse texto padrão no lugar do nome do cliente.", ...(falta ? ["Em produção esta nota não sai. " + falta] : [])] : []), ...(futuro ? [futuro] : [])] };
 }
 // O número que a próxima nota deve levar (só para mostrar; quem reserva é store.reservar).
 function proximoNumero(tipo, tpAmb, cfg) {
@@ -1060,7 +1177,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
-      return res.end(UI);
+      // A tela usa a mesma função de regime do servidor (regime.js). Função no replace: o código não pode ser lido como padrão ($&).
+      return res.end(UI.replace("/*REGIME_DA_EMPRESA*/", () => `const regimeDaEmpresa = (${regimeDaEmpresa.toString()});`));
     }
     const tokenOk = req.headers["x-emiteja-token"] === TOKEN || url.searchParams.get("t") === TOKEN;
     if (!tokenOk) { res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("Abra o EmiteJá pelo atalho de novo."); }
@@ -1147,16 +1265,21 @@ const server = http.createServer(async (req, res) => {
 
     // Base legal (LC 214/2025): fundamento de um cClassTrib, pesquisa e o PDF da lei com o trecho grifado. Tudo offline.
     if (req.method === "GET" && url.pathname === "/api/lc214/fundamento") {
-      const q = url.searchParams, nbs = q.get("nbs") || "";
-      if (!q.get("c") && nbs) return json(res, 200, { nbs, possiveis: lc214.possiveisPorNbs(nbs, { token: TOKEN }) || [] });
+      const q = url.searchParams, nbs = q.get("nbs") || "", cTribNac = dig(q.get("serv"));
+      if (!q.get("c") && nbs) return json(res, 200, { nbs, possiveis: lc214.possiveisPorNbs(nbs, { token: TOKEN, cTribNac }) || [] });
       const f = lc214.fundamento(q.get("c"), { nbs, token: TOKEN });
       if (!f) return json(res, 404, { erro: `cClassTrib ${q.get("c") || "(vazio)"} não existe na tabela oficial.` });
-      return json(res, 200, { ...f, possiveis: nbs ? lc214.possiveisPorNbs(nbs, { token: TOKEN }) : undefined });
+      return json(res, 200, { ...f, possiveis: nbs ? lc214.possiveisPorNbs(nbs, { token: TOKEN, cTribNac }) : undefined });
     }
     if (req.method === "GET" && url.pathname === "/api/lc214/pesquisa") {
       const q = url.searchParams;
       return json(res, 200, { fonte: lc214.FONTE, itens: lc214.pesquisar(q.get("q") || "", { token: TOKEN, soNfse: q.get("nfse") === "1" }) || [] });
     }
+    if (req.method === "GET" && url.pathname === "/api/lc214/reducoes") {
+      const emp = store.config().empresa, doNbs = (lc214.possiveisPorNbs(emp.cNBS, { cTribNac: dig(emp.cTribNac) }) || []).map((f) => f.cClassTrib);
+      return json(res, 200, { itens: comReducao().map((c) => ({ ...lc214.fundamento(c, { token: TOKEN }), doNbs: doNbs.includes(c) })) });
+    }
+    if (req.method === "GET" && url.pathname === "/api/empresa/beneficio") return json(res, 200, { beneficio: beneficioParaTela(store.config().empresa, dig(url.searchParams.get("c"))) });
     if (req.method === "GET" && url.pathname === "/api/lc214/trechos") return json(res, 200, lc214.trechos({ token: TOKEN }));
     if (req.method === "GET" && url.pathname === "/api/lc214/pdf") {
       const q = url.searchParams;
@@ -1175,7 +1298,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST") {
       const b = await corpo(req);
       // Perfis: administrador (cadastros, certificados novos, usuários, backup), emissor (emitir, cancelar, consultar), consulta (ver e baixar).
-      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/usuarios": "administrador",
+      const PERM = { "/api/empresas/excluir": "administrador", "/api/empresas/nova": "administrador", "/api/empresa": "administrador", "/api/empresa/sugestao": "administrador", "/api/empresa/beneficio": "administrador", "/api/empresa/excecao-nbs": "administrador", "/api/usuarios": "administrador",
         "/api/backup/config": "administrador", "/api/nfe/emitir": "emissor", "/api/nfse/emitir": "emissor", "/api/nfse/confirmacao": "emissor", "/api/nfe/consultar": "emissor", "/api/nfe/cancelar": "emissor",
         "/api/tomadores/salvar": "emissor", "/api/tomadores/sugestao": "emissor", "/api/nfse/copiar": "emissor", "/api/tomadores/excluir": "emissor", "/api/lote/importar": "emissor", "/api/backup/fazer": "emissor",
         "/api/certificado": b.pfxBase64 ? "administrador" : "emissor", "/api/procurador": b.pfxBase64 ? "administrador" : "emissor",
@@ -1273,11 +1396,18 @@ const server = http.createServer(async (req, res) => {
           // Sob a trava, relendo a configuração: outro computador pode ter avançado a numeração depois que esta tela abriu.
           // O próximo número nunca volta para um número já usado ou em uso.
           // Origem e data por campo do prestador; origens e sugestões só mudam por aqui e pelo botão da sugestão, nunca vindo da tela.
-          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, ...enviada } = b.empresa || {};
+          const { origens: _o, sugestoes: _s, sugestoesRecusadas: _r, aConfirmar: _a, confirmados: _c, uf: _u, municipio: _n, ...enviada } = b.empresa || {};
+          for (const k of CAMPOS_HISTORICO) delete enviada[k];
+          if (enviada.cMun) {
+            const m = municipio(enviada.cMun = dig(enviada.cMun));
+            if (!m) throw usuario(`O código IBGE de município "${enviada.cMun}" não existe na tabela oficial. Confira em Configuração.`);
+            [enviada.municipio, enviada.uf] = m;
+          }
           store.atualizarConfig((cfg) => {
+            const conf = confirmarCampos(cfg.empresa, enviada, `${quem().usuario} em ${quem().computador}`);
             const ed = cadastro.aplicarEdicao(cfg.empresa, enviada, { carregado: b.carregado && typeof b.carregado === "object" ? b.carregado : null,
               origensTela: b.origensTela && typeof b.origensTela === "object" ? b.origensTela : {}, por: `${quem().usuario} em ${quem().computador}` });
-            cfg.empresa = { ...cfg.empresa, ...enviada, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas,
+            cfg.empresa = { ...cfg.empresa, ...enviada, ...conf, ...ed.valores, origens: ed.origens, sugestoes: ed.sugestoes, sugestoesRecusadas: ed.sugestoesRecusadas,
               conferidoPor: `${quem().usuario} em ${quem().computador}`, conferidoEm: new Date().toISOString() };
             const ajusta = (tipo, grupo, novo, sMin, sMax) => {
               if (!novo) return;
@@ -1293,6 +1423,26 @@ const server = http.createServer(async (req, res) => {
           });
           aposRenomear(store.renomearPeloCnpj());
           registro.operacao("salvar empresa", { empresa: store.ativa });
+          return json(res, 200, estado());
+        }
+        case "/api/empresa/beneficio": {
+          // Declaração do direito à redução: só acrescenta ao histórico da empresa (a anterior nunca é apagada nem trocada).
+          if (b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const por = `${quem().usuario} em ${quem().computador}`, c = dig(b.cClassTrib);
+          const nova = b.remover === true ? null : montarDeclaracao({ ...b, cClassTrib: c }, por);
+          store.registrarHistorico("beneficio", c, () => nova, por);
+          registro.operacao(nova ? "declarar direito à redução" : "retirar declaração de redução", { empresa: store.ativa, cClassTrib: c, ...(nova ? { responsavel: nova.responsavel, registro: nova.registro, inicio: nova.inicio, fim: nova.fim } : {}) });
+          return json(res, 200, estado());
+        }
+        case "/api/empresa/excecao-nbs": {
+          // Exceção de NBS do contador: como a declaração, só acrescenta ao histórico; revogar não apaga nada.
+          if (b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
+          const por = `${quem().usuario} em ${quem().computador}`, par = parNbs(b.cTribNac, b.nbs);
+          // As recusas contam também pelas notas: estragar o arquivo do histórico não reabre uma exceção que o governo recusou.
+          const recusadas = store.notas().filter((n) => n.status === "rejeitada" && n.excecaoNbs?.par === par).map((n) => ({ n, erros: recusasDeNbs(String(n.motivo).split(" | ")) })).filter((x) => x.erros.length)
+            .map(({ n, erros }) => ({ par, declaracao: { ...n.excecaoNbs, recusa: { nota: n.chave, erros } } }));
+          store.registrarHistorico("excecaoNbs", par, (linhas) => (b.revogar === true ? null : montarExcecao(b, por, [...linhas, ...recusadas])), por);
+          registro.operacao(b.revogar === true ? "revogar exceção de NBS" : "registrar exceção de NBS", { empresa: store.ativa, par, ...(b.revogar === true ? {} : { responsavel: String(b.responsavel || "").slice(0, 120) }) });
           return json(res, 200, estado());
         }
         case "/api/empresa/sugestao": {
@@ -1311,7 +1461,7 @@ const server = http.createServer(async (req, res) => {
         case "/api/sefaz/status": {
           exigirCert();
           const t = tpAmbDe(b.tpAmb);
-          return json(res, 200, await sefaz.status(t, codigoUF(store.config().empresa.uf || "PA"), cert));
+          return json(res, 200, await sefaz.status(t, codigoUF("PA") /* a única SEFAZ que o EmiteJá usa */, cert));
         }
         case "/api/nfe/emitir": return json(res, 200, await comTrava(() => emitirNFe(b)));
         case "/api/nfse/emitir": return json(res, 200, await comTrava(() => emitirNFSe(b)));
@@ -1341,10 +1491,17 @@ const server = http.createServer(async (req, res) => {
         case "/api/nfse/previa-ibscbs": return json(res, 200, previaNfse(b));
         case "/api/nfse/regra-ibscbs": { // lote: a situação de IBS/CBS de cada nota antes de emitir (só lê; a emissão confere de novo)
           if (b.empresa && b.empresa !== store.ativa) throw usuario("A empresa selecionada mudou. Atualize a tela.");
-          const emp = store.config().empresa, tpAmb = tpAmbDe(b.tpAmb);
+          const cfg = store.config(), emp = cfg.empresa, tpAmb = tpAmbDe(b.tpAmb);
           return json(res, 200, { itens: (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).map((d) => {
             const ib = decidirIbsCbs(emp, d || {}, tpAmb);
-            return { situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
+            let p = {};
+            if (ib.situacao !== "bloquear") {
+              const futura = competenciaFutura(d);
+              if (futura) return { situacao: "bloquear", mensagens: [futura], pendencias: [], avisos: ib.avisos };
+              try { const { chave, servico } = prepararNfse(emp, d || {}, { tpAmb, serie: cfg.nfse.serie[tpAmb] }); p = { previa: chave, servico }; }
+              catch (e) { if (!e.usuario) throw e; return { situacao: "bloquear", mensagens: [e.message], pendencias: [], avisos: ib.avisos }; }
+            }
+            return { ...p, situacao: ib.situacao, mensagens: ib.mensagens, pendencias: ib.pendencias, avisos: ib.avisos, ...(ib.situacao === "confirmar" ? { confirmacao: chaveConfirmacao(emp, d || {}, tpAmb) } : {}) };
           }) });
         }
         case "/api/tomadores/sugestao": {

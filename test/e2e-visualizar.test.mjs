@@ -3,13 +3,13 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSecao, declararReducao } from "./e2e-comum.mjs";
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const PRINTS = process.env.EMITEJA_PRINTS || "";
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
+const EMPRESA = { regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0", cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
   cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301", aliqIss: "2" };
-const DADOS = { toma: { doc: "11222333000181", nome: "CLIENTE <b>DE</b> TESTE & CIA" }, descricao: "ASSESSORIA CONTABIL", valor: 1000, retencao: 1, competencia: "2026-12-01" };
+const DADOS = { toma: { doc: "11222333000181", nome: "CLIENTE <b>DE</b> TESTE & CIA", cMun: "1501402", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO" }, descricao: "ASSESSORIA CONTABIL", valor: 1000, retencao: 1, competencia: "2026-12-01" };
 let srv, prog, URLBASE, TOKEN, api, ativa, nav;
 const ver = (tpAmb, d = {}, mais = {}) => api("/api/nfse/visualizar", { empresa: ativa, tpAmb, dados: { ...DADOS, ...d }, ...mais });
 const texto = (h) => h.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|").replace(/\u00a0/g, " ");
@@ -55,14 +55,17 @@ test("ISS retido entra no líquido; jan/2027 não inventa IBS/CBS; dado que falt
   const jan = await ver(1, { competencia: "2027-01-05" });
   assert.match(texto(jan.html), /Valor Total Apurado - CBS\|-/);
   assert.doesNotMatch(texto(jan.html), /30,00 %/);
-  // quem optou pelo regime regular tem a conta, com a redução; em jan/2027 só o percentual, com o aviso da transição
-  assert.ok((await api("/api/empresa", { empresa: { ...EMPRESA, regIbsCbs: "3" } })).ok);
+  // empresa fora do Simples, com o direito à redução declarado, tem a conta; em jan/2027 só o percentual, com o aviso da transição
+  assert.ok((await api("/api/empresa", { empresa: { ...EMPRESA, crt: 3 } })).ok);
+  const semDecl = await ver(2);
+  assert.equal(semDecl.situacao, "bloquear"); assert.match(semDecl.mensagens.join(" "), /não há declaração.*art\. 127/); assert.doesNotMatch(texto(semDecl.html), /30,00 %/);
+  assert.ok((await declararReducao(api, ativa)).ok);
   const reg = texto((await ver(2)).html);
   assert.match(reg, /Valor Total Apurado - CBS\|R\$ 6,30/); assert.match(reg, /Valor Total Apurado - IBS\|R\$ 0,70/);  // 0,9% e 0,1% com redução de 30%
   const janReg = await ver(2, { competencia: "2027-01-05" });
   assert.match(texto(janReg.html), /Red\. Alíquota CBS\|30,00 % \/ 30,00 % \/ 30,00 %/);
   assert.ok(janReg.avisos.some((a) => /período de transição/.test(a)));
-  assert.ok((await api("/api/empresa", { empresa: { ...EMPRESA, regIbsCbs: "1" } })).ok);
+  assert.ok((await api("/api/empresa", { empresa: EMPRESA })).ok);
   // competência futura: a folha abre com o aviso, mas o envio é barrado nos dois ambientes (E0015)
   const amanha = new Date(Date.now() + 21 * 3600e3).toISOString().slice(0, 10);
   const fut = await ver(1, { competencia: amanha });
@@ -90,6 +93,7 @@ test("NFS-e: Revisar e emitir mostra a folha e a redução; só libera a emissã
   assert.equal(await emitir.isDisabled(), true);
   await pg.fill("#s-comp-data", "2026-12-01"); await pg.fill("#s-valor", "1.000,00"); await pg.fill("#s-desc", DADOS.descricao);
   await abrirSecao(pg, 2); await pg.fill("#s-doc", DADOS.toma.doc); await pg.fill("#s-nome", "CLIENTE DE TESTE LTDA");
+  for (const [id, v] of Object.entries({ "s-cep": "66010000", "s-log": "RUA A", "s-num": "1", "s-bairro": "CENTRO", "s-cmun": "1501402" })) await pg.fill("#" + id, v);
   for (const [b, nome, prod] of [["#env-h", "teste", false], ["#env-p", "producao", true]]) {
     await pg.click(b);
     await pg.click("#s-go");
@@ -98,8 +102,11 @@ test("NFS-e: Revisar e emitir mostra a folha e a redução; só libera a emissã
     assert.match(tRed, /IBS\/CBS pelo DAS: sem redução e sem valor por fora/);
     assert.match(tRed, /200052 \(Prestação de serviços de profissões intelectuais\) vai na nota só para identificar o serviço/);
     assert.doesNotMatch(await q.innerText(), /redução de 30/i);
+    assert.equal(await emitir.isDisabled(), true);                       // falta confirmar o serviço, nos dois ambientes
+    assert.match(await q.innerText(), /Confirmo o serviço prestado: 171901 .*NBS 113022100 · cClassTrib 200052 · cIndOp 100301/);
+    await q.locator("[data-servico]").check();
     assert.equal(await emitir.isDisabled(), prod);
-    if (prod) { await q.locator('input[type="checkbox"]').check(); assert.equal(await emitir.isDisabled(), false); }
+    if (prod) { await q.locator('input[type="checkbox"]:not([data-servico])').check(); assert.equal(await emitir.isDisabled(), false); }
     if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await pg.waitForTimeout(500); await q.screenshot({ path: path.join(PRINTS, `revisar-${nome}.png`) }); }
   }
   // empresa fora do Simples (regime regular): a redução aparece com percentual, motivo, base legal e valor
@@ -117,6 +124,7 @@ test("NFS-e: Revisar e emitir mostra a folha e a redução; só libera a emissã
   await pg.fill("#s-comp-data", new Date(Date.now() + 21 * 3600e3).toISOString().slice(0, 10));
   await pg.click("#s-go");
   await q.getByText("Assim esta nota não sai").waitFor();
+  assert.equal(await q.locator("[data-servico]").count(), 0);
   await q.locator('input[type="checkbox"]').check();
   assert.equal(await emitir.isDisabled(), true);
   assert.equal(gov.recebidos.length, 0);
@@ -141,9 +149,9 @@ test("Lote do mês: cada NFS-e tem o botão e mostra a folha da cópia, com a co
 });
 
 test("NF-e de produto: folha marcada como prévia nos dois ambientes, sem chave, sem gravar", async () => {
-  const e = await api("/api/empresa", { empresa: { ...EMPRESA, ie: "151234567", csosn: "102", municipio: "Belem", uf: "PA" } }); assert.ok(e.ok, e.erro);
+  const e = await api("/api/empresa", { empresa: { ...EMPRESA, ie: "151234567", natOp: "Venda de mercadoria", cfop: "5102", csosn: "102", cstPis: "07", cstCofins: "07" } }); assert.ok(e.ok, e.erro);
   const dados = { dest: { doc: "11222333000181", nome: "CLIENTE & CIA", logradouro: "RUA A", numero: "1", bairro: "CENTRO", municipio: "Belem", uf: "PA", cMun: "1501402", cep: "66000000" },
-    itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9 };
+    itens: [{ descricao: "CADERNO", ncm: "48202000", unidade: "UN", origem: "0", qtd: 3, vu: 10.5 }], pagamento: "17", frete: 9, presenca: 1, consumidorFinal: 1 };
   const antes = await api("/api/estado");
   for (const amb of [1, 2]) {
     const r = await api("/api/nfe/visualizar", { empresa: ativa, tpAmb: amb, dados }); assert.ok(r.ok, r.erro);
@@ -176,6 +184,8 @@ test("NF-e: Revisar e emitir mostra a folha e só libera a emissão com a prévi
   for (const [re, v] of [[/Descri|Produto/i, "CADERNO"], [/NCM/i, "48202000"], [/Qtd|Quant/i, "3"], [/unit/i, "10,50"]]) {
     const k = rotulos.findIndex((r) => re.test(r)); assert.ok(k >= 0, `${re} em ${rotulos}`); await inp.nth(k).fill(v);
   }
+  await pg.selectOption('#n-items [data-f="origem"]', "0");
+  for (const [id, v] of [["n-pag", "17"], ["n-pres", "1"], ["n-frete", "9"], ["n-final", "1"]]) { assert.equal(await pg.locator("#" + id).inputValue(), "", id); await pg.selectOption("#" + id, v); }
   await pg.click("#n-go");
   await pg.frameLocator("#n-confirm iframe").getByText("CLIENTE DE TESTE LTDA").waitFor();
   assert.equal(await emitir.isDisabled(), true);

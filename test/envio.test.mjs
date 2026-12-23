@@ -9,13 +9,15 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as envio from "../src/envio.js";
-import { montarDps } from "../src/nfse.js";
+import { emitir, montarDps, usarSimulado } from "../src/nfse.js";
+import http from "node:http";
+import forge from "node-forge";
 import { criarStore } from "../src/store.js";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const EMP = { cnpj: "11343899000161", crt: 1, opSimpNac: 3, regApTribSN: 1, im: "123456", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
+const EMP = { cnpj: "11343899000161", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", opSimpNac: 3, regApTribSN: 1, im: "123456", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR",
   cTribNac: "171901", cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100301" };
-const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, cTribMun: "001", cNBS: "113022100", competencia: "2026-12-08",
+const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, cTribMun: "001", cNBS: "113022100", competencia: "2026-12-08",
   toma: { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" } };
 const OPC = (tpAmb) => ({ versao: tpAmb === 2 ? "1.02" : "1.01", leiaute: "20261124", semIm: false });
 const E0314 = "E0314 · Código de tributação municipal não cadastrado para o município";
@@ -23,10 +25,11 @@ const E0314 = "E0314 · Código de tributação municipal não cadastrado para o
 // Simula o Emissor Nacional: cada chamada devolve a próxima resposta da lista; guarda o XML recebido.
 function governo(respostas) {
   const recebidos = [];
-  const enviar = async (xml) => {
+  const enviar = async (xml, antes) => {
+    antes("<assinado>" + xml + "</assinado>"); // como nfse.emitir: grava e só depois transmite
     recebidos.push(xml);
     const r = respostas.shift();
-    if (r instanceof Error) { r.assinado = "<assinado>" + xml + "</assinado>"; throw r; }
+    if (r instanceof Error) throw r;
     return { ...r, assinado: "<assinado>" + xml + "</assinado>", alertas: [] };
   };
   return { enviar, recebidos };
@@ -41,7 +44,7 @@ const montar = (tpAmb, dados = DADOS) => (o) => montarDps(EMP, dados, { tpAmb, s
 test("Produção Restrita: E0314 reenvia sem o código municipal e registra as duas tentativas", async () => {
   const g = governo([{ autorizada: false, status: 400, erros: [E0314] }, { autorizada: true, chave: "X" }]);
   const c = cofre();
-  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: c.guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: c.guardar, registrar() {} });
   assert.equal(r.r.autorizada, true);
   assert.equal(r.tentativas.length, 2);
   assert.match(g.recebidos[0], /<cTribMun>001<\/cTribMun>/);       // a primeira tentativa levou o código
@@ -58,7 +61,7 @@ test("Produção Restrita: E0314 reenvia sem o código municipal e registra as d
 test("Produção: E0314 para sem reenviar e não retira o código", async () => {
   const g = governo([{ autorizada: false, status: 400, erros: [E0314] }, { autorizada: true, chave: "NUNCA" }]);
   const c = cofre();
-  const r = await envio.enviarComTentativas({ opc: OPC(1), tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: c.guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(1), tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: c.guardar, registrar() {} });
   assert.equal(g.recebidos.length, 1);
   assert.equal(r.parar.parar, "E0314"); assert.equal(r.parar.cTribMun, "001"); assert.match(r.parar.mensagem, /E0314/);
   assert.equal(r.tentativas.length, 1); assert.equal(r.tentativas[0].resultado, "rejeitada");
@@ -67,7 +70,7 @@ test("Produção: E0314 para sem reenviar e não retira o código", async () => 
 
 test("Produção com confirmação: a tentativa já sai sem o código e registra a confirmação como motivo", async () => {
   const g = governo([{ autorizada: true, chave: "X" }]);
-  const r = await envio.enviarComTentativas({ opc: { ...OPC(1), semCTribMun: true, confirmacao: "id" }, tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: cofre().guardar });
+  const r = await envio.enviarComTentativas({ opc: { ...OPC(1), semCTribMun: true, confirmacao: "id" }, tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: cofre().guardar, registrar() {} });
   assert.doesNotMatch(g.recebidos[0], /<cTribMun>/);
   assert.equal(r.tentativas[0].retirado, "cTribMun"); assert.match(r.tentativas[0].motivoReenvio, /confirmado pelo usuário/);
   assert.match(envio.avisosDeEnvio(r.tentativas, 1, "001")[0], /confirmado pelo usuário/);
@@ -79,7 +82,7 @@ test("Recusas conhecidas: cada reenvio registra campo retirado e motivo; nenhum 
     { autorizada: false, erros: ["E0730 · tpRetPisCofins inválido para PIS"] },
     { autorizada: true, chave: "X" },
   ]);
-  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar, registrar() {} });
   assert.equal(r.tentativas.length, 3);
   assert.deepEqual(r.tentativas.map((t) => t.retirado), [null, "IM", "tribFed/piscofins"]);
   assert.doesNotMatch(g.recebidos[1], /<IM>/);
@@ -91,27 +94,27 @@ test("Recusas conhecidas: cada reenvio registra campo retirado e motivo; nenhum 
 
 test("Recusa desconhecida: para na primeira, sem reenvio", async () => {
   const g = governo([{ autorizada: false, erros: ["E0999 · outra coisa"] }]);
-  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar, registrar() {} });
   assert.equal(r.tentativas.length, 1); assert.equal(r.parar, undefined); assert.equal(r.r.autorizada, false);
 });
 
 test("Falha de conexão: tentativa registrada como não enviada, com o XML guardado", async () => {
   const e = Object.assign(new Error("getaddrinfo ENOTFOUND"), { naoEnviado: true });
   const c = cofre();
-  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: governo([e]).enviar, guardar: c.guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: governo([e]).enviar, guardar: c.guardar, registrar() {} });
   assert.equal(r.erro, e); assert.equal(r.tentativas[0].resultado, "nao_enviada"); assert.ok(c.arquivos.has(r.tentativas[0].arquivo));
 });
 
 test("Tempo esgotado: tentativa registrada como sem resposta (situação incerta), sem reenvio", async () => {
   const e = Object.assign(new Error("O Emissor Nacional não respondeu a tempo."), { code: "TIMEOUT" });
   const g = governo([e, { autorizada: true }]);
-  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: g.enviar, guardar: cofre().guardar, registrar() {} });
   assert.equal(g.recebidos.length, 1); assert.equal(r.tentativas[0].resultado, "sem_resposta");
 });
 
 test("Falha numa tentativa de reenvio preserva o histórico das anteriores", async () => {
   const e = Object.assign(new Error("ECONNRESET"), {});
-  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: governo([{ autorizada: false, erros: [E0314] }, e]).enviar, guardar: cofre().guardar });
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2), enviar: governo([{ autorizada: false, erros: [E0314] }, e]).enviar, guardar: cofre().guardar, registrar() {} });
   assert.deepEqual(r.tentativas.map((t) => t.resultado), ["rejeitada", "sem_resposta"]);
   assert.deepEqual(r.tentativas[0].erros, [E0314]);
 });
@@ -132,10 +135,10 @@ test("Pedido guarda todos os parâmetros da tentativa recusada", () => {
 test("Impressão digital ignora só número, série e data de emissão", () => {
   const base = envio.hashDps(xmlRecusado());
   assert.equal(envio.hashDps(xmlRecusado(EMP, DADOS, OPC_PROD, { nDPS: 99, serie: 7, agora: new Date("2027-01-02T10:00:00Z") })), base);
-  // competência vazia na nota: vale a que foi mandada na DPS recusada, guardada no pedido
+  // competência fora dos dados: vale a que foi mandada na DPS recusada, guardada no pedido
   const semComp = { ...DADOS, competencia: undefined };
-  const p = envio.pedirConfirmacao({ xmlRecusado: xmlRecusado(EMP, semComp), opc: OPC_PROD, tpAmb: 1, cTribMun: "001", codigo: "E0314", mensagem: E0314 });
-  assert.equal(p.params.dCompet, "2026-12-09");
+  const p = envio.pedirConfirmacao({ xmlRecusado: xmlRecusado(), opc: OPC_PROD, tpAmb: 1, cTribMun: "001", codigo: "E0314", mensagem: E0314 });
+  assert.equal(p.params.dCompet, "2026-12-08");
   assert.equal(hashAgora(p, EMP, semComp), p.hash);
 });
 
@@ -146,11 +149,11 @@ const MUDANCAS = {
   "inscrição municipal (deixar de mandar)": (p) => [EMP, DADOS, { ...p.params, semIm: true }],
   "prestador: telefone": (p) => [{ ...EMP, fone: "9100000000" }, DADOS, p.params],
   "prestador: e-mail": (p) => [{ ...EMP, email: "outro@x.com" }, DADOS, p.params],
-  "prestador: regime": (p) => [{ ...EMP, regApTribSN: 2 }, DADOS, p.params],
+  "prestador: regime": (p) => [{ ...EMP, regApTribSN: 2, regEspTrib: "0" }, DADOS, p.params],
   "tomador: nome": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, nome: "OUTRO" } }, p.params],
   "tomador: documento": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, doc: "11222333000181" } }, p.params],
   "tomador: endereço": (p) => [EMP, { ...DADOS, toma: { ...DADOS.toma, numero: "1" } }, p.params],
-  "serviço: valor": (p) => [EMP, { ...DADOS, valor: 1622 }, p.params],
+  "serviço: valor": (p) => [EMP, { ...DADOS, retencao: 1, valor: 1622 }, p.params],
   "serviço: descrição": (p) => [EMP, { ...DADOS, descricao: "OUTRO SERVICO" }, p.params],
   "serviço: código municipal": (p) => [EMP, { ...DADOS, cTribMun: "002" }, p.params],
   "serviço: código nacional": (p) => [EMP, { ...DADOS, cTribNac: "171902" }, p.params],
@@ -199,14 +202,14 @@ test("Ciclo de vida: pendente, reservada, transmissão iniciada, consumida; canc
 
 test("Reenvio confirmado não faz outras mudanças automáticas: qualquer recusa para", async () => {
   const g = governo([{ autorizada: false, erros: ["E1235 · Falha no esquema: TVerNFSe 'versao'"] }, { autorizada: true }]);
-  const r = await envio.enviarComTentativas({ opc: { ...OPC(1), semCTribMun: true, confirmacao: "id" }, tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: cofre().guardar });
+  const r = await envio.enviarComTentativas({ opc: { ...OPC(1), semCTribMun: true, confirmacao: "id" }, tpAmb: 1, emp: EMP, dados: DADOS, montar: montar(1), enviar: g.enviar, guardar: cofre().guardar, registrar() {} });
   assert.equal(g.recebidos.length, 1); assert.equal(r.tentativas.length, 1); assert.equal(r.r.autorizada, false);
 });
 
 test("E1235 (versão ou leiaute) não troca nada sozinho: um envio só, nos dois ambientes", async () => {
   for (const tpAmb of [1, 2]) for (const erro of ["E1235 · Falha no esquema: TVerNFSe 'versao'", "E1235 · elemento indDest não esperado"]) {
     const g = governo([{ autorizada: false, erros: [erro] }, { autorizada: true }]);
-    const r = await envio.enviarComTentativas({ opc: OPC(tpAmb), tpAmb, emp: EMP, dados: DADOS, montar: montar(tpAmb), enviar: g.enviar, guardar: cofre().guardar });
+    const r = await envio.enviarComTentativas({ opc: OPC(tpAmb), tpAmb, emp: EMP, dados: DADOS, montar: montar(tpAmb), enviar: g.enviar, guardar: cofre().guardar, registrar() {} });
     assert.equal(g.recebidos.length, 1, `${tpAmb} ${erro}`); assert.equal(r.r.autorizada, false);
     assert.equal(r.tentativas[0].endereco, tpAmb === 1 ? "https://sefin.nfse.gov.br/v2" : "https://sefin.producaorestrita.nfse.gov.br/SefinNacional");
   }
@@ -339,4 +342,24 @@ test("dhEmi sai 5 minutos antes do relógio do PC (E0008), sem voltar para o dia
   const dh = (iso) => montarDps(EMP, DADOS, { tpAmb: 2, serie: 1, nDPS: 1, agora: new Date(iso) }).xml.match(/<dhEmi>([^<]*)/)[1];
   assert.equal(dh("2026-12-17T19:16:00Z"), "2026-12-17T16:11:00-03:00");
   assert.equal(dh("2026-12-17T03:02:00Z"), "2026-12-17T00:00:00-03:00"); // 00:02 em Belém
+});
+
+test("O XML assinado e o registro da tentativa são gravados antes de cada transmissão, inclusive nos reenvios", async () => {
+  const ordem = [], respostas = [{ autorizada: false, status: 400, erros: [E0314] }, { autorizada: true, chave: "X" }];
+  const r = await envio.enviarComTentativas({ opc: OPC(2), tpAmb: 2, emp: EMP, dados: DADOS, montar: montar(2),
+    enviar: async (xml, antes) => { antes("assinado"); ordem.push("transmitiu"); return respostas.shift(); },
+    guardar: (n) => { ordem.push("gravou " + n); return `t-${n}.xml`; },
+    registrar: (ts) => ordem.push("anotou " + ts.map((t) => `${t.arquivo}:${t.resultado}`).join(",")) });
+  assert.equal(r.r.autorizada, true);
+  assert.deepEqual(ordem, ["gravou 1", "anotou t-1.xml:enviando", "transmitiu", "gravou 2", "anotou t-1.xml:rejeitada,t-2.xml:enviando", "transmitiu"]);
+});
+
+test("Se a gravação falha, nfse.emitir não transmite nada e o erro diz que não foi enviado", async () => {
+  const k = forge.pki.rsa.generateKeyPair(1024), c = forge.pki.createCertificate(); c.publicKey = k.publicKey; c.sign(k.privateKey, forge.md.sha256.create());
+  const cert = { keyPem: forge.pki.privateKeyToPem(k.privateKey), certPem: forge.pki.certificateToPem(c), certB64: Buffer.from(forge.asn1.toDer(forge.pki.certificateToAsn1(c)).getBytes(), "binary").toString("base64") };
+  let ligacoes = 0; const srv = http.createServer((q, s) => { ligacoes++; s.end("{}"); }); await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  usarSimulado({ origin: `http://127.0.0.1:${srv.address().port}` });
+  try { await assert.rejects(emitir(2, montar(2)({ ...OPC(2) }).xml, cert, () => { throw new Error("ENOSPC: disco cheio"); }), (e) => e.naoEnviado === true && e.antesDeEnviar === true && /disco cheio/.test(e.message)); }
+  finally { usarSimulado(null); srv.close(); }
+  assert.equal(ligacoes, 0);
 });

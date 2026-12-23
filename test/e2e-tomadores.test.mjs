@@ -12,7 +12,7 @@ const TOMA = { doc: DOC, nome: "INSTITUTO PROGRAMADORES DO AMANHA", email: "cont
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, A, nav;
 const arqTomadores = (emp = ativa) => path.join(BASE, "dados", "empresas", emp, "tomadores.json");
 const tomador = (emp = ativa) => JSON.parse(fs.readFileSync(arqTomadores(emp), "utf8")).find((t) => t.doc === DOC);
-const emitirTeste = (toma = TOMA) => emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, competencia: "2026-12-08", toma } });
+const emitirTeste = (toma = TOMA) => emitirConfirmandoIbsCbs(api, { empresa: ativa, tpAmb: 2, dados: { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, competencia: "2026-12-08", toma } });
 
 before(async () => {
   if (!chromium) return;
@@ -20,7 +20,7 @@ before(async () => {
   ({ BASE, prog, URLBASE, TOKEN, api } = await abrirPrograma(srv));
   const c = await api("/api/certificado", { pfxBase64: pfxDeTeste(), senha: "teste" });
   assert.ok(c.ok, c.erro); ativa = c.ativa;
-  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR" } });
+  const e = await api("/api/empresa", { empresa: { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", fone: "9132428603", email: "BELEM@BLOISEOLIVEIRA.COM.BR" } });
   assert.ok(e.ok, e.erro); ativa = A = e.ativa;
   // cadastro ANTIGO, como o EmiteJá gravava antes (sem origens): telefone diferente, sem e-mail
   fs.writeFileSync(arqTomadores(), JSON.stringify([{ doc: DOC, nome: "INSTITUTO PROGRAMADORES DO AMANHA", fone: "3100000000", cep: "30130011", logradouro: "AFONSO PENA",

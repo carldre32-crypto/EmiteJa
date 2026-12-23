@@ -9,8 +9,8 @@ import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, abrirSeca
 
 const pular = { skip: !chromium && "Playwright não instalado" };
 const TOMA = { doc: "44641193000135", nome: "INSTITUTO PROGRAMADORES DO AMANHA", cMun: "3106200", cep: "30130011", logradouro: "AFONSO PENA", numero: "2881", bairro: "FUNCIONARIOS" };
-const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", valor: 1621, cTribNac: "171901", cNBS: "113022100", toma: TOMA };
-const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA A", numero: "1", bairro: "MARCO", cep: "66093675",
+const DADOS = { descricao: "SERVICOS DE ASSESSORIA CONTABIL", retencao: 1, valor: 1621, cTribNac: "171901", cNBS: "113022100", toma: TOMA };
+const EMPRESA = { cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", cMun: "1501402", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA A", numero: "1", bairro: "MARCO", cep: "66093675",
   cstIbsCbs: "", cClassTrib: "", cIndOp: "" };
 let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
 const notas = () => JSON.parse(fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "notas.json"), "utf8"));
@@ -41,7 +41,7 @@ test("2026, sem classificação: sem confirmação não transmite; com confirma�
   const comTrue = await emitir({ ...DADOS, competencia: "2026-12-02" }, { confirmarSemIbsCbs: true });
   assert.equal(comTrue.codigo, "confirmar-sem-ibscbs"); assert.match(comTrue.erro, /não vale para estes dados/);
   // a chave de uma nota não vale para outra (outro valor)
-  const outra = await emitir({ ...DADOS, valor: 1700, competencia: "2026-12-02" }, { confirmarSemIbsCbs: r.confirmacao });
+  const outra = await emitir({ ...DADOS, retencao: 1, valor: 1700, competencia: "2026-12-02" }, { confirmarSemIbsCbs: r.confirmacao });
   assert.equal(outra.codigo, "confirmar-sem-ibscbs");
   assert.equal(gov.recebidos.length, antes);
   const ok = await emitir({ ...DADOS, competencia: "2026-12-02" }, { confirmarSemIbsCbs: r.confirmacao });
@@ -58,7 +58,7 @@ test("2027, sem classificação: bloqueado mesmo confirmando (serviço contábil
   assert.equal(r.ok, false); assert.match(r.erro, /Nenhuma nota foi enviada. A partir de 01\/01\/2027 o grupo IBS\/CBS é obrigatório/);
   assert.equal(gov.recebidos.length, antes);
   // subitem 1.05 (licenciamento de programa) no Simples só a partir de 01/03/2027: ainda pede confirmação
-  const sw = await emitir({ ...DADOS, cTribNac: "010501", competencia: "2027-01-05" });
+  const sw = await emitir({ ...DADOS, cTribNac: "010501", cNBS: "111032100", competencia: "2027-01-05" });
   assert.equal(sw.codigo, "confirmar-sem-ibscbs");
 });
 
@@ -105,11 +105,15 @@ test("Servidor: gTribRegular, Anexo VIII e Anexo B bloqueiam sem confirmação q
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "030103" });
   assert.match((await emitir({ ...DADOS, competencia: "2026-12-03" })).erro, /Anexo VII v1\.03.*E0901/);
   assert.equal(gov.recebidos.length, antes);
-  // 020202 (Anexo VII sim, Anexo I "não vale"): no teste só sai com a confirmação desta nota
+  // 020202 na contabilidade: não sai em nenhum ambiente, nem mandando uma confirmação; o cadastro e as notas não mudam
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "020202" });
-  const c = await emitir({ ...DADOS, competencia: "2026-12-03" });
-  assert.equal(c.ok, false); assert.deepEqual(c.pendencias, ["cindop-divergente"]); assert.equal(gov.recebidos.length, antes);
-  assert.equal((await emitir({ ...DADOS, competencia: "2026-12-03" }, { confirmarSemIbsCbs: c.confirmacao })).status, "autorizada");
+  const notasAntes = JSON.stringify(notas()), d3 = { ...DADOS, competencia: "2026-12-03" };
+  const vis = (await api("/api/nfse/regra-ibscbs", { empresa: ativa, tpAmb: 2, itens: [d3] })).itens[0]; assert.equal(vis.situacao, "bloquear"); assert.equal(vis.confirmacao, undefined);
+  for (const extra of [{}, { confirmarSemIbsCbs: "qualquer" }, { confirmarSemIbsCbs: true }]) for (const tpAmb of [1, 2]) {
+    const c = await api("/api/nfse/emitir", { empresa: ativa, tpAmb, dados: d3, confirmarServico: true, confirmarProducao: true, ...extra });
+    assert.equal(c.ok, false); assert.match(c.erro, /020202.*Use 100301/); assert.equal(c.confirmacao, undefined);
+  }
+  assert.equal(gov.recebidos.length, antes); assert.equal(JSON.stringify(notas()), notasAntes); assert.equal((await api("/api/estado")).empresa.cIndOp, "020202");
   // 100302: vale nas duas tabelas, diverge do INDOP do Anexo VIII: sai, com o aviso gravado na nota
   await salvarEmpresa({ cstIbsCbs: "200", cClassTrib: "200052", cIndOp: "100302" });
   const ok = await emitir({ ...DADOS, competencia: "2026-12-04" });
@@ -124,7 +128,7 @@ test("Servidor: gTribRegular, Anexo VIII e Anexo B bloqueiam sem confirmação q
 test("Cópia e lote: a classificação da empresa é conferida para a nova operação e a emissão usa a mesma trava", pular, async () => {
   await salvarEmpresa({});                                                  // sem classificação de novo
   const base = notas().find((n) => n.status === "autorizada");
-  const cp = await api("/api/nfse/copiar", { empresa: ativa, grupos: ["descricao", "valor", "codigos", "tomador"], competencia: "2027-01-10", itens: [{ chave: base.chave }] });
+  const cp = await api("/api/nfse/copiar", { empresa: ativa, grupos: ["descricao", "valor", "codigos", "iss", "tomador"], competencia: "2027-01-10", itens: [{ chave: base.chave }] });
   const it = cp.itens[0];
   assert.equal(it.ibsCbs.situacao, "bloquear");
   assert.ok(it.avisos.some((a) => /A partir de 01\/01\/2027 o grupo IBS\/CBS é obrigatório/.test(a)), it.avisos.join(" | "));
@@ -134,7 +138,7 @@ test("Cópia e lote: a classificação da empresa é conferida para a nova opera
   const r = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: it.dados, origem: base.chave, confirmarNovaCopia: true });
   assert.equal(r.ok, false); assert.match(r.erro, /obrigatório/);
   // competência de 2026: só com confirmação
-  const cp26 = (await api("/api/nfse/copiar", { empresa: ativa, grupos: ["descricao", "valor", "codigos", "tomador"], competencia: "2026-12-20", itens: [{ chave: base.chave }] })).itens[0];
+  const cp26 = (await api("/api/nfse/copiar", { empresa: ativa, grupos: ["descricao", "valor", "codigos", "iss", "tomador"], competencia: "2026-12-20", itens: [{ chave: base.chave }] })).itens[0];
   assert.equal(cp26.ibsCbs.situacao, "confirmar");
   const sem = await api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados: cp26.dados, origem: base.chave, confirmarNovaCopia: true });
   assert.equal(sem.codigo, "confirmar-sem-ibscbs");
@@ -159,6 +163,7 @@ test("Tela: avisos de Configuração por item e confirmação explícita antes d
   await pg.fill("#s-doc", TOMA.doc); await pg.fill("#s-nome", TOMA.nome);
   const antes = gov.recebidos.length;
   await pg.click("#s-go");
+  await pg.check("#s-confirm [data-servico]");
   await pg.locator("#s-confirm button", { hasText: "Emitir em teste" }).click();
   const b = pg.locator("#s-result [data-sem-ibscbs]");
   await b.waitFor();
@@ -175,7 +180,7 @@ test("Tela: avisos de Configuração por item e confirmação explícita antes d
 test("Lote pela tela: lista nota por nota o que não sai e o que precisa de confirmação; só a marcada sai; nota alterada depois perde a confirmação", pular, async () => {
   await salvarEmpresa({});
   // avaliação do servidor, nota por nota, com chave própria de cada uma
-  const itens = [{ ...DADOS, competencia: "2026-12-10" }, { ...DADOS, valor: 999, competencia: "2026-12-10" }, { ...DADOS, competencia: "2027-01-10" }, { ...DADOS, cTribNac: "451901", competencia: "2026-12-10" }];
+  const itens = [{ ...DADOS, competencia: "2026-12-10" }, { ...DADOS, retencao: 1, valor: 999, competencia: "2026-12-10" }, { ...DADOS, competencia: "2027-01-10" }, { ...DADOS, cTribNac: "451901", competencia: "2026-12-10" }];
   const av = (await api("/api/nfse/regra-ibscbs", { empresa: ativa, tpAmb: 2, itens })).itens;
   assert.deepEqual(av.map((x) => x.situacao), ["confirmar", "confirmar", "bloquear", "bloquear"]);
   assert.notEqual(av[0].confirmacao, av[1].confirmacao);
@@ -194,7 +199,7 @@ test("Lote pela tela: lista nota por nota o que não sai e o que precisa de conf
   await pg.goto(`${URLBASE}/?t=${TOKEN}`);
   await pg.click('nav.menu button[data-p="p-lote"]');
   await pg.locator('#l-grupos input[data-grupo="descricao"]').waitFor();
-  for (const g of ["descricao", "valor", "codigos", "tomador"]) { const c = pg.locator(`#l-grupos input[data-grupo="${g}"]`); if (!(await c.isChecked())) await c.check(); }
+  for (const g of ["descricao", "valor", "codigos", "iss", "tomador"]) { const c = pg.locator(`#l-grupos input[data-grupo="${g}"]`); if (!(await c.isChecked())) await c.check(); }
   await pg.fill("#l-mes", new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7));
   await pg.fill("#l-comp", "2026-12-15"); await pg.locator("#l-comp").dispatchEvent("change");
   await pg.click("#l-buscar");
@@ -210,6 +215,8 @@ test("Lote pela tela: lista nota por nota o que não sai e o que precisa de conf
   assert.equal(await caixas.count(), marcadas);                  // uma confirmação para cada nota, nenhuma marcada
   assert.equal(await conf.locator("input:checked").count(), 0);
   await caixas.first().check();                                  // só a primeira
+  assert.equal(await pg.locator("[data-lote-servico]:checked").count(), 0);
+  await pg.click("[data-lote-servico-todas]");
   const antes = gov.recebidos.length;
   await pg.locator("#l-rodape button", { hasText: /Emitir \d+ nota\(s\) em teste/ }).click();
   await pg.locator("#l-rodape .result").filter({ hasText: /emitida/ }).waitFor({ timeout: 30000 });
