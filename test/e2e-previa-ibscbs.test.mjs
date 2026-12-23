@@ -73,11 +73,11 @@ test("Tela de emissão: caixa da prévia com valores, origem da classificação 
   t = (await box.innerText()).replace(/\s+/g, " ");
   assert.match(t, /Competência 01\/2027: período de transição/);
   assert.equal(await box.locator("[data-rtc]").count(), 0);
-  // 2028: CBS provisória marcada como incerta
+  // 2028: fora dos 12 meses da declaração, a redução não é calculada; a CBS provisória segue marcada como incerta
   await pg.fill("#s-comp-data", "2028-01-15");
   await box.locator('li[data-campo="aliquotaCbs"]').waitFor();
   t = (await box.innerText()).replace(/\s+/g, " ");
-  assert.match(t, /Com pendências/);
+  assert.equal(await box.locator("[data-rtc]").count(), 0); assert.match(t, /competência da nota está fora desse período/);
   assert.match(t, /Incerto ?CBS de 2028 provisória/);
   if (PRINTS) await box.screenshot({ path: path.join(PRINTS, "etapa6-previa-2027.png") });
   // sem valor: nada calculado, falta marcada

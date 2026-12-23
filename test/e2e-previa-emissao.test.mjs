@@ -4,7 +4,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, declararReducao } from "./e2e-comum.mjs";
+import { chromium, CNPJ, gov, emissorFalso, pfxDeTeste, abrirPrograma, declararReducao, emMeses } from "./e2e-comum.mjs";
 
 const PRINTS = process.env.EMITEJA_PRINTS || "";
 const EMPRESA = { natOp: "Venda de mercadoria", cfop: "5102", csosn: "102", cstPis: "07", cstCofins: "07", regEspTrib: "0", pTotTribFed: "0", pTotTribEst: "0", pTotTribMun: "0", cnpj: CNPJ, razao: "EMPRESA DE TESTE", crt: 1, regIbsCbs: "1", pTotTribSN: "0", cTribNac: "171901", cNBS: "113022100", logradouro: "AVENIDA TESTE", numero: "1", bairro: "MARCO", cep: "66093675", cMun: "1501402",
@@ -16,7 +16,8 @@ let srv, prog, URLBASE, TOKEN, BASE, api, ativa, nav;
 const cfg = () => JSON.parse(fs.readFileSync(path.join(BASE, "dados", "empresas", ativa, "config.json"), "utf8")).empresa;
 const salvar = async (mais = {}) => { const e = await api("/api/empresa", { empresa: { ...EMPRESA, ...mais } }); assert.ok(e.ok, e.erro); ativa = e.ativa; };
 const ver = (tpAmb = 2, dados = DADOS) => api("/api/nfse/visualizar", { empresa: ativa, tpAmb, dados });
-const emitir = (mais, dados = DADOS) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados, semPrevia: true, ...mais });
+const NA_NOTA = { profissaoListada: true, prestadoPelosSocios: true }; // requisitos do 200052 que dependem do serviço da nota
+const emitir = (mais, dados = DADOS) => api("/api/nfse/emitir", { empresa: ativa, tpAmb: 2, dados, semPrevia: true, requisitosNota: NA_NOTA, ...mais });
 // tudo menos o que muda a cada envio (número, Id, hora) e a assinatura
 const conteudo = (xml) => xml.match(/<infDPS[\s\S]*<\/infDPS>/)[0].replace(/ Id="[^"]*"/, "").replace(/<(nDPS|dhEmi)>[^<]*<\/\1>/g, "");
 
@@ -80,7 +81,7 @@ test("Declaração: só pelo endereço próprio, com histórico; regime regular 
   const reg = Object.values(await api("/api/notas")).find((n) => n.chave === r.chave);
   assert.deepEqual([reg.reducaoAplicada.cClassTrib, reg.reducaoAplicada.reducao.cbs, reg.reducaoAplicada.responsavel, reg.reducaoAplicada.requisitos.length], ["200052", 30, "Contador de Teste", 6]);
   // renovar guarda a anterior; retirar volta a bloquear; a chave da prévia antiga não vale mais
-  assert.ok((await declararReducao(api, ativa, { fim: "2027-06-30" })).ok);
+  assert.ok((await declararReducao(api, ativa, { fim: emMeses(6) })).ok);
   assert.equal((await emitir({ previa: v.chave, confirmarServico: true })).codigo, "previa-mudou");
   assert.ok((await api("/api/empresa/beneficio", { empresa: ativa, cClassTrib: "200052", remover: true })).ok);
   assert.deepEqual((await api("/api/estado")).beneficio.historico.map((l) => l.acao), ["declarar", "declarar", "retirar"]);
@@ -122,14 +123,14 @@ test("Tela: declaração em Configuração, regime do servidor na página e impo
   await pg.click('nav.menu button[data-p="p-cfg"]');
   const b = pg.locator("#e-ben"); await b.locator("#ben-salvar").waitFor();
   assert.equal(await b.locator("[data-requisito]").count(), 7);
-  await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", "2027-12-31");
+  await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", emMeses(11));
   await pg.click("#ben-salvar");
   await b.getByText("falta confirmar 6 requisito").waitFor();
   for (const id of ["profissaoListada", "sociosHabilitados", "semSocioPj", "naoSociaDePj", "semOutraAtividade", "prestadoPelosSocios"]) await b.locator(`[data-requisito="${id}"]`).check();
   if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await b.screenshot({ path: path.join(PRINTS, "declaracao.png") }); }
   await pg.click("#ben-salvar");
   await b.locator("[data-declaracao]").waitFor();
-  assert.match(await b.innerText(), /Declarado por Contadora Fulana de Tal \(CRC-PA 012345\/O-7\), válido de 01\/01\/2026 a 31\/12\/2027/);
+  assert.match(await b.innerText(), /Declarado por Contadora Fulana de Tal \(CRC-PA 012345\/O-7\), válido de 01\/01\/2026 a /);
   t = await previsto();
   assert.match(t, /Redução de 30%/); assert.match(t, /CBS 7,28%/);
   // qualquer redução da lei: requisitos próprios, declaração em separado e a Configuração sem mudança
@@ -139,8 +140,8 @@ test("Tela: declaração em Configuração, regime do servidor na página e impo
   assert.equal(await b.locator("[data-requisito]").count(), 1); assert.match(await b.innerText(), /Ver na lei: LC 214\/2025, Art\. 130/);
   if (PRINTS) await b.screenshot({ path: path.join(PRINTS, "reducao-escolhida.png") });
   await b.locator('[data-requisito="servicoAnexoIII"]').check();
-  await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", "2026-12-31");
-  await pg.click("#ben-salvar"); await b.getByText("Declaradas nesta empresa: 200029 (de 01/01/2026 a 31/12/2026); 200052").waitFor();
+  await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", emMeses(6));
+  await pg.click("#ben-salvar"); await b.getByText(`Declaradas nesta empresa: 200029 (de 01/01/2026 a ${emMeses(6).split("-").reverse().join("/")}); 200052`).waitFor();
   assert.equal(await pg.inputValue("#ben-sel"), "200029"); assert.equal(cfg().cClassTrib, "200052"); assert.equal(await pg.inputValue("#e-cClassTrib"), "200052");
   await pg.selectOption("#ben-sel", "410030"); await b.getByText("não pode ser declarado nem usado fora do DAS").waitFor();
   assert.equal(await pg.locator("#ben-salvar").isVisible(), false);

@@ -7,7 +7,8 @@ import crypto from "node:crypto";
 import DADOS from "./lc214-dados.json";
 import ANEXO_B from "./anexo-b.json";
 import CINDOP from "./cindop.json";
-import { classTribDoNbs, nbsDoServico, nbsNoAnexoB, FONTE_ANEXO_VIII } from "./nbs-correlacao.js";
+import { classTribDoNbs, incompatibilidadeNbs, nbsDoServico, nbsNoAnexoB, FONTE_ANEXO_VIII } from "./nbs-correlacao.js";
+import { excecaoNbs } from "./excecao-nbs.js";
 import { CRONOGRAMA } from "./ibscbs-cronograma.js";
 import { agoraBelem, docValido } from "./nfe.js";
 import { regimeDaEmpresa } from "./regime.js";
@@ -130,7 +131,7 @@ function preenchidoPelaMetade(emp, d) {
  * Confere o grupo IBS/CBS que vai na DPS. Devolve a lista de problemas (vazia = ok).
  * Cada item diz o que está errado em português simples; qualquer item impede a emissão.
  */
-export function problemasDoGrupo(rt, { cNBS, competencia, tpAmb, cTribNac, regime }) {
+export function problemasDoGrupo(rt, { cNBS, competencia, tpAmb, cTribNac, regime, excecao }) {
   const p = [];
   const tab = DADOS.classTrib[rt.cClassTrib];
   if (!DADOS.cst[rt.cst]) p.push(`O CST ${rt.cst} não existe na tabela oficial de CST do IBS/CBS.`);
@@ -146,11 +147,14 @@ export function problemasDoGrupo(rt, { cNBS, competencia, tpAmb, cTribNac, regim
   if (nbs.length !== 9) p.push("Com o grupo IBS/CBS, o código NBS do serviço (9 dígitos) é obrigatório (regra E0322 do Emissor Nacional).");
   else if (!nbsNoAnexoB(nbs)) p.push(msgNbsForaDoAnexoB(nbs));
   else if (tab) {
-    const corr = classTribDoNbs(nbs);
+    let corr = classTribDoNbs(nbs, dig(cTribNac));
+    if (corr?.foraDoItem && !excecao) corr = classTribDoNbs(nbs); // o bloqueio do NBS x serviço já sai à parte
     if (!corr) p.push(`O NBS ${nbs} não está no Anexo VIII nem na tabela da Calculadora da RFB: não dá para conferir se o cClassTrib ${rt.cClassTrib} vale para este serviço.`);
     else if (semReducaoNoNbs(corr, rt.cClassTrib, regime)) {
       if (Number(tpAmb) !== 2) p.push(`${msgSemReducao(nbs, corr)} Em produção o EmiteJá não envia até o teste confirmar o que o governo aceita.`);
-    } else if (!corr.lista.includes(rt.cClassTrib)) p.push(corr.fonte === "anexo-viii"
+    } else if (!corr.lista.includes(rt.cClassTrib)) p.push(corr.foraDoItem
+      ? `O cClassTrib ${rt.cClassTrib} não vale com o NBS ${nbs} neste serviço: o Anexo VIII v1.02 não tem esse par, e sem ele só serve ${corr.lista.length ? `o ${corr.lista.join(", ")}` : "classificação que o anexo dê ao NBS em todos os itens dele (não há nenhuma)"}. Exceção de NBS não muda isso.`
+      : corr.fonte === "anexo-viii"
       ? `Pela correlação oficial da NFS-e (Anexo VIII v1.02), o NBS ${nbs} só admite cClassTrib ${corr.lista.join(", ")}; a nota está com ${rt.cClassTrib}.`
       : `O NBS ${nbs} não está no Anexo VIII, e o validador da Calculadora da RFB não admite o cClassTrib ${rt.cClassTrib} para ele.`);
   }
@@ -167,7 +171,7 @@ export function problemasDoGrupo(rt, { cNBS, competencia, tpAmb, cTribNac, regim
 
 // Empresa fora do DAS sem direito à redução: o Anexo VIII só relaciona ao NBS classificações com redução, mas o validador da
 // Calculadora da RFB aceita também a tributação integral (000001; conferido em 22/12/2026 com o NBS 113022100).
-const semReducaoNoNbs = (corr, c, regime) => c === "000001" && !!regime?.ibsFora && corr?.fonte === "anexo-viii" && !corr.lista.includes(c) && corr.lista.every(temReducao);
+const semReducaoNoNbs = (corr, c, regime) => c === "000001" && !!regime?.ibsFora && corr?.fonte === "anexo-viii" && corr.lista.length > 0 && !corr.lista.includes(c) && corr.lista.every(temReducao);
 const msgSemReducao = (nbs, corr) => `O Anexo VIII v1.02 só relaciona ao NBS ${nbs} classificações com redução (${corr.lista.join(", ")}), e a nota vai com 000001 (tributação integral, sem redução).`;
 
 // Regra E0932 (Anexo I da DPS 1.02): nestes cIndOp a nota precisa do grupo de imóvel, salvo nestes serviços. O EmiteJá não monta esse grupo.
@@ -190,14 +194,19 @@ function faltaTomador(rt, toma) {
 }
 
 /**
- * NBS x serviço da nota (Anexo VIII): { erro, aviso } em texto. erro = incompatibilidade confirmada (bloqueia nos dois ambientes);
+ * NBS x serviço da nota (Anexo VIII): { erro, aviso } em texto. erro = incompatibilidade confirmada (bloqueia nos dois ambientes),
+ * ou { excecao, divergencia } se o contador registrou exceção em vigor para o par (a nota só segue com confirmação);
  * aviso = o anexo não tem o item ou o NBS, então não dá para afirmar. Sem NBS ou sem serviço válido, nada aqui: outras regras cuidam.
  */
-function conferirNbsDoServico(cNBS, cTribNac) {
+function conferirNbsDoServico(emp, cNBS, cTribNac) {
   const nbs = dig(cNBS), serv = dig(cTribNac);
   if (nbs.length !== 9 || serv.length !== 6) return {};
   const r = nbsDoServico(nbs, serv);
-  if (r.situacao === "incompativel") return { erro: `O NBS ${nbs} não combina com o serviço ${serv}: pelo Anexo VIII v1.02 da NFS-e, ele é do item ${r.itensDoNbs.slice(0, 6).join(", ")}${r.itensDoNbs.length > 6 ? " e outros" : ""}, não do ${r.item}. Para o ${r.item}, o anexo relaciona: ${r.admitidos.slice(0, 8).join(", ")}${r.admitidos.length > 8 ? ` e mais ${r.admitidos.length - 8}` : ""}. Confira com o contador e corrija o NBS ou o código do serviço; o EmiteJá não troca sozinho.` };
+  const divergencia = incompatibilidadeNbs(nbs, serv);
+  if (divergencia) {
+    const { excecao, motivo } = excecaoNbs(emp, serv, nbs);
+    return excecao ? { excecao, divergencia: `${divergencia} Segue por exceção justificada por ${excecao.responsavel} (${excecao.registro}) em ${dataBr(excecao.em.slice(0, 10))}: "${excecao.justificativa}"` } : { erro: `${divergencia} ${motivo}` };
+  }
   if (r.situacao === "sem-correlacao") return { aviso: `O Anexo VIII v1.02 não permite conferir se o NBS ${nbs} combina com o serviço ${serv} (${r.item ? "o NBS" : "o item do serviço"} não está no anexo). Confira com o contador.` };
   return {};
 }
@@ -241,7 +250,7 @@ export function conferirIndOp(cIndOp, tpAmb) {
  *   serviço ausente ou inválido, sem grupo completo). Não emite de jeito nenhum.
  * - "confirmar": só emite com a confirmação explícita desta nota (chaveConfirmacao). pendencias: "sem-ibscbs" (grupo
  *   ausente onde ainda não é obrigatório), "sem-cindop" (grupo sem indicador da operação e a tabela não diz se o
- *   cClassTrib é tributado), "sem-reducao" (000001 fora do Anexo VIII, só no teste), "sem-imovel" (cIndOp de imóvel, só no teste) ou "cindop-divergente" (cIndOp só no Anexo VII, ou no ambiente de teste no Anexo VII e "não vale" no Anexo I).
+ *   cClassTrib é tributado), "excecao-nbs" (NBS fora do item, com a exceção do contador em excecaoNbs), "sem-reducao" (000001 fora do Anexo VIII, só no teste), "sem-imovel" (cIndOp de imóvel, só no teste) ou "cindop-divergente" (cIndOp só no Anexo VII, ou no ambiente de teste no Anexo VII e "não vale" no Anexo I).
  * tpAmb: 2 = ambiente de teste; outro valor ou ausente = regras de produção (mais estritas).
  * - "ok": grupo completo e conferido.
  * avisos: o que não impede (cIndOp diferente do INDOP do Anexo VIII, NBS só na Calculadora, divergência entre anexos).
@@ -257,34 +266,36 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
   const nbs = dig(d.cNBS || emp.cNBS), regime = regimeDaEmpresa(emp, comp);
   if (regime.pendencia) return { ...base, situacao: "bloquear", mensagens: [regime.pendencia] };
   if (nbs.length === 9 && !nbsNoAnexoB(nbs)) return { ...base, situacao: "bloquear", mensagens: [msgNbsForaDoAnexoB(nbs)] };
-  const nbsServ = conferirNbsDoServico(nbs, d.cTribNac || emp.cTribNac);
+  const nbsServ = conferirNbsDoServico(emp, nbs, d.cTribNac || emp.cTribNac);
   if (nbsServ.erro) nbsServ.erro += dig(d.cNBS) ? " (NBS desta nota.)" : " (NBS da Configuração.)";
   if (nbsServ.aviso) base.avisos.push(nbsServ.aviso);
+  const conf = [];
+  if (nbsServ.excecao) { base.excecaoNbs = nbsServ.excecao; base.avisos.push(nbsServ.divergencia); conf.push(["excecao-nbs", nbsServ.divergencia]); }
+  const confirmar = () => ({ ...base, situacao: "confirmar", pendencias: [...new Set(conf.map(([k]) => k))], mensagens: conf.map(([, t]) => t) });
   if (sujos.length)
     return { ...base, situacao: "bloquear", mensagens: [`IBS/CBS com caracteres que não são números ${origem === "nota" ? "nesta nota" : "na Configuração"}: ${sujos.join(", ")}. Corrija antes de emitir.`] };
   if (preenchidoPelaMetade(emp, d))
     return { ...base, situacao: "bloquear", mensagens: [`IBS/CBS preenchido pela metade ${origem === "nota" ? "nesta nota (a classificação da nota não é trocada pela da Configuração)" : "na Configuração"}: CST (3 dígitos) e cClassTrib (6 dígitos) vão juntos. Complete ou apague os dois.`] };
   const rt = classificacaoEnviada(emp, d);
   if (rt) {
-    const p = problemasDoGrupo(rt, { cNBS: d.cNBS || emp.cNBS, competencia: comp, tpAmb, cTribNac: d.cTribNac || emp.cTribNac, regime });
+    const p = problemasDoGrupo(rt, { cNBS: d.cNBS || emp.cNBS, competencia: comp, tpAmb, cTribNac: d.cTribNac || emp.cTribNac, regime, excecao: nbsServ.excecao });
     const direito = direitoReducao(emp, rt.cClassTrib, comp, regime), semToma = faltaTomador(imovelNaContabilidade(rt.cIndOp, nbs, d.cTribNac || emp.cTribNac) ? { ...rt, cIndOp: "100301" } : rt, d.toma);
     if (direito.exige && !direito.ok) p.push(direito.motivo);
     if (semToma) p.push(semToma);
     if (nbsServ.erro) p.push(nbsServ.erro);
     if (p.length) return { ...base, situacao: "bloquear", mensagens: p };
-    const ind = conferirIndOp(rt.cIndOp, tpAmb), corr = classTribDoNbs(nbs);
+    const ind = conferirIndOp(rt.cIndOp, tpAmb), corr = classTribDoNbs(nbs, dig(d.cTribNac || emp.cTribNac));
     base.avisos.push(...ind.avisos);
     if (corr?.fonte === "calculadora") base.avisos.push(`O NBS ${nbs} não tem correlação no Anexo VIII v1.02; o cClassTrib ${rt.cClassTrib} foi conferido só no validador da Calculadora da RFB, que não confirma a correlação. Confira com o contador.`);
     if (rt.cIndOp && corr?.fonte === "anexo-viii" && corr.indop.length && !corr.indop.includes(rt.cIndOp))
       base.avisos.push(`O Anexo VIII v1.02 relaciona ao NBS ${nbs} o cIndOp ${corr.indop.join(", ")} (operação onerosa no país); a nota vai com ${rt.cIndOp}. Confira se a operação é não onerosa ou com o exterior.`);
-    const conf = ind.confirmar.map((t) => ["cindop-divergente", t]);
+    conf.push(...ind.confirmar.map((t) => ["cindop-divergente", t]));
     if (faltaImovel(rt.cIndOp, d.cTribNac || emp.cTribNac)) conf.push(["sem-imovel", `${msgImovel(rt.cIndOp)} No ambiente de teste a nota pode sair com confirmação.`]);
     if (semReducaoNoNbs(corr, rt.cClassTrib, regime)) conf.push(["sem-reducao", `${msgSemReducao(nbs, corr)} No ambiente de teste a nota pode sair com confirmação, para ver o que o governo responde.`]);
-    if (conf.length) return { ...base, situacao: "confirmar", pendencias: [...new Set(conf.map(([k]) => k))], mensagens: conf.map(([, t]) => t) };
     // Sem cIndOp só chega aqui se a tabela não diz se o cClassTrib é tributado: aí a nota pede confirmação.
-    if (!rt.cIndOp && DADOS.classTrib[rt.cClassTrib]?.exigeGrupoIbsCbs !== false) return { ...base, situacao: "confirmar", pendencias: ["sem-cindop"],
-      mensagens: [`O grupo IBS/CBS vai sem o indicador da operação (cIndOp) e a tabela oficial não diz se o cClassTrib ${rt.cClassTrib} é tributado. Se for, o governo recusa (E0860). Confira com o contador.`] };
-    return { ...base, situacao: "ok", mensagens: [] };
+    if (!rt.cIndOp && DADOS.classTrib[rt.cClassTrib]?.exigeGrupoIbsCbs !== false) conf.push(["sem-cindop",
+      `O grupo IBS/CBS vai sem o indicador da operação (cIndOp) e a tabela oficial não diz se o cClassTrib ${rt.cClassTrib} é tributado. Se for, o governo recusa (E0860). Confira com o contador.`]);
+    return conf.length ? confirmar() : { ...base, situacao: "ok", mensagens: [] };
   }
   if (indeterminado) return { ...base, situacao: "bloquear", mensagens: [indeterminado] };
   if (nbsServ.erro) return { ...base, situacao: "bloquear", mensagens: [nbsServ.erro] };
@@ -292,7 +303,8 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
     return { ...base, situacao: "bloquear", mensagens: ["Esta nota está sem classificação IBS/CBS, mas a Configuração tem uma. O EmiteJá não escolhe entre as duas: preencha a classificação na nota ou emita sem ela por uma nota nova."] };
   if (comp >= desde)
     return { ...base, situacao: "bloquear", mensagens: [`A partir de ${dataBr(desde)} o grupo IBS/CBS é obrigatório nesta NFS-e (${regra}; ${fonte}). Preencha CST, cClassTrib e indicador da operação em Configuração antes de emitir.`] };
-  return { ...base, situacao: "confirmar", pendencias: ["sem-ibscbs"], mensagens: [`Esta nota vai sair SEM o grupo IBS/CBS. Na competência ${comp.slice(5, 7)}/${comp.slice(0, 4)} ele ainda não é obrigatório para esta empresa e este serviço (obrigatório para fatos geradores a partir de ${dataBr(desde)}). Nota autorizada não quer dizer imposto em ordem: confira com o contador.`] };
+  conf.push(["sem-ibscbs", `Esta nota vai sair SEM o grupo IBS/CBS. Na competência ${comp.slice(5, 7)}/${comp.slice(0, 4)} ele ainda não é obrigatório para esta empresa e este serviço (obrigatório para fatos geradores a partir de ${dataBr(desde)}). Nota autorizada não quer dizer imposto em ordem: confira com o contador.`]);
+  return confirmar();
 }
 
 /**
@@ -303,7 +315,7 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
 export function chaveConfirmacao(emp = {}, d = {}, tpAmb) {
   const ordenar = (v) => (Array.isArray(v) ? v.map(ordenar) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenar(v[k])])) : v);
   const emp1 = { cnpj: dig(emp.cnpj), crt: emp.crt, opSimpNac: emp.opSimpNac, cTribNac: emp.cTribNac, cNBS: emp.cNBS, cstIbsCbs: emp.cstIbsCbs, cClassTrib: emp.cClassTrib, cIndOp: emp.cIndOp, plataformaDigital: emp.plataformaDigital === true,
-    regIbsCbs: emp.regIbsCbs, regIbsCbsDesde: emp.regIbsCbsDesde, aConfirmar: emp.aConfirmar, sublimiteDesde: emp.sublimiteDesde, beneficios: emp.beneficios };
+    regIbsCbs: emp.regIbsCbs, regIbsCbsDesde: emp.regIbsCbsDesde, aConfirmar: emp.aConfirmar, sublimiteDesde: emp.sublimiteDesde, beneficios: emp.beneficios, excecoesNbs: emp.excecoesNbs };
   return crypto.createHash("sha256").update(JSON.stringify(ordenar({ emp: emp1, d, tpAmb: Number(tpAmb) }))).digest("hex").slice(0, 32);
 }
 
@@ -321,17 +333,17 @@ export function avisosConfiguracao(emp = {}, hoje = agoraBelem().data) {
   if (!dig(emp.cTribMun)) av("cTribMun", "Sem código municipal: a nota mostra o nome nacional do serviço, e não o usado pela prefeitura (se a nota copiada não trouxer o código).");
   const categoria = categoriaDaEmpresa(emp), regime = regimeDaEmpresa(emp, hoje);
   if (regime.pendencia) a.push({ campo: "crt", nivel: "bloqueio", texto: regime.pendencia });
-  const nbsServ = conferirNbsDoServico(emp.cNBS, emp.cTribNac);
+  const nbsServ = conferirNbsDoServico(emp, emp.cNBS, emp.cTribNac);
   if (nbsServ.erro) a.push({ campo: "cNBS", nivel: "bloqueio", texto: nbsServ.erro });
-  if (nbsServ.aviso) av("cNBS", nbsServ.aviso);
+  if (nbsServ.aviso || nbsServ.divergencia) av("cNBS", nbsServ.aviso || nbsServ.divergencia);
   for (const f of faltasNfse(emp, hoje)) a.push({ campo: f.campo, nivel: "bloqueio", texto: `Falta preencher: ${f.nome}.` });
   const { desde, regra, indeterminado } = inicioObrigatoriedade({ categoria, cTribNac: emp.cTribNac, plataformaDigital: emp.plataformaDigital === true });
   if (preenchidoPelaMetade(emp, {})) a.push({ campo: "ibsCbs", nivel: "bloqueio", texto: "IBS/CBS preenchido pela metade: CST (3 dígitos) e cClassTrib (6 dígitos) vão juntos. Enquanto estiver assim, nenhuma NFS-e sai." });
   else {
     const rt = classificacaoEnviada(emp, {});
     if (rt) {
-      for (const t of problemasDoGrupo(rt, { cNBS: emp.cNBS, competencia: hoje, cTribNac: emp.cTribNac, regime })) a.push({ campo: "ibsCbs", nivel: "bloqueio", texto: t });
-      const direito = direitoReducao(emp, rt.cClassTrib, hoje, regime), corr = classTribDoNbs(emp.cNBS);
+      for (const t of problemasDoGrupo(rt, { cNBS: emp.cNBS, competencia: hoje, cTribNac: emp.cTribNac, regime, excecao: nbsServ.excecao })) a.push({ campo: "ibsCbs", nivel: "bloqueio", texto: t });
+      const direito = direitoReducao(emp, rt.cClassTrib, hoje, regime), corr = classTribDoNbs(dig(emp.cNBS), dig(emp.cTribNac));
       if (direito.exige && !direito.ok) a.push({ campo: "beneficio", nivel: "bloqueio", texto: direito.motivo });
       if (rt.cIndOp && corr?.fonte === "anexo-viii" && corr.indop.length && !corr.indop.includes(rt.cIndOp))
         av("cIndOp", `O indicador da operação (cIndOp) da Configuração é ${rt.cIndOp}, mas o Anexo VIII v1.02 relaciona ao NBS ${dig(emp.cNBS)} o ${corr.indop.join(", ")}. Confira e corrija se for o caso.`);

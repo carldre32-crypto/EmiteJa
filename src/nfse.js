@@ -201,11 +201,12 @@ export function errosSefin(j, texto) {
   return msgs;
 }
 
-export async function emitir(tpAmb, dpsXml, cert) {
-  const assinado = comDeclaracao(assinar(dpsXml, "infDPS", cert, "sha256"));
-  let r;
-  try { r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert); }
-  catch (e) { e.assinado = assinado; throw e; } // quem chama guarda o XML da tentativa mesmo sem resposta
+/** antes(assinado): chamada com o XML assinado antes de ele sair (é onde ele é gravado). Se ela falhar, nada é transmitido. */
+export async function emitir(tpAmb, dpsXml, cert, antes) {
+  let assinado;
+  try { assinado = comDeclaracao(assinar(dpsXml, "infDPS", cert, "sha256")); antes(assinado); }
+  catch (e) { throw Object.assign(e, { naoEnviado: true, antesDeEnviar: true }); }
+  const r = await req(tpAmb, "POST", "/nfse", { dpsXmlGZipB64: gz64(assinado) }, cert);
   if ((r.status === 200 || r.status === 201) && r.json && r.json.chaveAcesso) {
     return { autorizada: true, chave: r.json.chaveAcesso, nfseXml: r.json.nfseXmlGZipB64 ? ungz64(r.json.nfseXmlGZipB64) : null, alertas: errosSefin({ erros: r.json.alertas || [] }), assinado };
   }
@@ -214,7 +215,7 @@ export async function emitir(tpAmb, dpsXml, cert) {
   // indeterminado. Quem chama trata como "sem resposta": a nota fica pendente e precisa ser consultada.
   if (!recusaConfirmada(r)) {
     throw Object.assign(new Error(`O Emissor Nacional respondeu sem resultado confirmado (HTTP ${r.status}${r.json ? "" : ", conteúdo não reconhecido"}). A NFS-e pode ter sido gerada.`),
-      { code: "INDETERMINADO", indeterminado: true, http: r.status, assinado });
+      { code: "INDETERMINADO", indeterminado: true, http: r.status });
   }
   return { autorizada: false, status: r.status, erros: errosSefin(r.json, r.texto), assinado };
 }

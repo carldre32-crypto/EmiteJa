@@ -47,6 +47,7 @@ export function emissorFalso() {
         const nfse = gov.completa
           ? `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><xLocEmi>Belém</xLocEmi><xLocPrestacao>Belém</xLocPrestacao><nNFSe>${n}</nNFSe><cLocIncid>1501402</cLocIncid><xLocIncid>Belém</xLocIncid><xTribNac>Contabilidade, inclusive serviços técnicos e auxiliares.</xTribNac><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>${gov.dhProc || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 19) + "-03:00"}</dhProc>${gov.emit ? emitFalso(gov.emit) : ""}<valores><vLiq>${vServ}</vLiq></valores>${gov.ibsNota || ""}${dps}</infNFSe></NFSe>`
           : `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><nNFSe>${n}</nNFSe><dhProc>${gov.dhProc || new Date().toISOString()}</dhProc><cStat>100</cStat>${gov.emit ? emitFalso(gov.emit) : ""}</infNFSe></NFSe>`;
+        gov.aoAutorizar?.();                                                // a nota já foi gerada e a resposta vai sair
         res.writeHead(201, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ chaveAcesso: chave, nfseXmlGZipB64: zlib.gzipSync(nfse).toString("base64"), alertas: [] }));
       }
@@ -96,13 +97,17 @@ export async function abrirPrograma(srv, { base, env = {} } = {}) {
     const m = /^\/api\/(nfe|nfse)\/emitir$/.exec(p);
     if (!m || body.semPrevia || "previa" in body || body.confirmacao) return chamar(p, body);
     const v = await chamar(`/api/${m[1]}/visualizar`, body);
-    return chamar(p, { ...body, previa: v.chave, confirmarServico: true });
+    const requisitosNota = Object.fromEntries((v.servico?.requisitos || []).map((r) => [r.id, true]));
+    return chamar(p, { ...body, previa: v.chave, confirmarServico: true, requisitosNota });
   };
   return { BASE, prog, URLBASE, TOKEN, api };
 }
 
+// Data daqui a n meses (AAAA-MM-DD): a declaração de redução vale no máximo 12 meses a partir de hoje.
+export const emMeses = (n) => { const d = new Date(); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+
 // Declaração do contador de que a empresa tem direito à redução do cClassTrib 200052 (LC 214/2025, art. 127).
-export const declararReducao = (api, empresa, extra = {}) => api("/api/empresa/beneficio", { empresa, cClassTrib: "200052", responsavel: "Contador de Teste", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: "2028-12-31",
+export const declararReducao = (api, empresa, extra = {}) => api("/api/empresa/beneficio", { empresa, cClassTrib: "200052", responsavel: "Contador de Teste", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: emMeses(11),
   requisitos: { profissaoListada: true, sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true }, ...extra });
 
 // Etapa 7: a emissão de NFS-e fica em cinco seções que abrem e fecham (só a 1ª começa aberta).

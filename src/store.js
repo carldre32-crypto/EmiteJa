@@ -100,21 +100,28 @@ export function confirmarCampos(atual, enviada, por, em = new Date().toISOString
   return { ...r, confirmados };
 }
 
-// Histórico das declarações de benefício: um arquivo por empresa em que só se acrescenta. Cada linha leva o hash da anterior e a
-// Configuração guarda o último hash, então mudar, tirar ou reordenar uma linha é percebido e as declarações deixam de valer.
+// Históricos em que só se acrescenta, um arquivo por empresa: declarações de redução e exceções de NBS. Cada linha leva o hash da
+// anterior e a Configuração guarda o último hash (marca): mudar, tirar, reordenar OU acrescentar linha por fora é percebido, e nada
+// do histórico vale mais. Gravação em 3 passos: a Configuração anuncia a linha (marca.pendente), a linha entra no arquivo, a marca
+// anda. Se o programa cair no meio, a linha anunciada é aceita (se entrou) ou ignorada (se não entrou), sem confundir com adulteração.
 // shortcut: é prova de alteração, não proibição: quem tem a pasta "dados" pode refazer o arquivo inteiro e a Configuração
 // juntos; para impedir isso, guardar os hashes fora do computador (ou assinar cada linha com o certificado do contador).
-const HISTORICO = "declaracoes-beneficio.jsonl";
+const HISTORICOS = {
+  beneficio: { arquivo: "declaracoes-beneficio", chave: "cClassTrib", marca: "beneficiosMarca", lista: "beneficios", erro: "beneficiosErro", nome: "das declarações de redução", vazio: "Não há declaração para retirar." },
+  excecaoNbs: { arquivo: "excecoes-nbs", chave: "par", marca: "excecoesNbsMarca", lista: "excecoesNbs", erro: "excecoesNbsErro", nome: "das exceções de NBS", vazio: "Não há exceção para revogar." },
+};
+/** Campos da empresa que nascem dos históricos: nunca vêm da tela. */
+export const CAMPOS_HISTORICO = Object.values(HISTORICOS).flatMap((h) => [h.marca, h.lista, h.erro]);
 const hashLinha = ({ hash, ...l }) => sha256(JSON.stringify(l));
-const ERRO_HISTORICO = "O histórico das declarações de redução desta empresa foi alterado fora do EmiteJá ou está incompleto, e nenhuma delas é aceita. O contador precisa declarar de novo em Configuração; o arquivo atual fica guardado.";
-function lerHistorico(pasta, marca) {
-  let texto; try { texto = fs.readFileSync(path.join(pasta, HISTORICO), "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; texto = ""; }
+function lerHistorico(pasta, h, marca) {
+  let texto; try { texto = fs.readFileSync(path.join(pasta, h.arquivo + ".jsonl"), "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; texto = ""; }
   try {
     const linhas = texto.split("\n").filter(Boolean).map((t) => JSON.parse(t));
     linhas.forEach((l, i) => { if (l.n !== i + 1 || l.anterior !== (i ? linhas[i - 1].hash : "") || l.hash !== hashLinha(l)) throw 0; });
-    if (marca && linhas[marca.n - 1]?.hash !== marca.hash) throw 0;
+    const ate = (l, m) => (l?.n || 0) === (m?.n || 0) && (l?.hash || "") === (m?.hash || "");
+    if (!ate(linhas.at(-1), marca) && !(marca?.pendente && ate(linhas.at(-1), marca.pendente) && ate(linhas.at(-2), marca))) throw 0;
     return { texto, linhas };
-  } catch { return { texto, linhas: [], erro: ERRO_HISTORICO }; }
+  } catch { return { texto, linhas: [], erro: `O histórico ${h.nome} desta empresa foi alterado fora do EmiteJá ou está incompleto, e nada dele é aceito. O contador precisa declarar de novo em Configuração; o arquivo atual fica guardado.` }; }
 }
 
 function lojaEmpresa(pasta) {
@@ -125,36 +132,48 @@ function lojaEmpresa(pasta) {
   return {
     pasta,
     pfxPath: path.join(pasta, "certificado.pfx"),
-    config() {
+    config(denovo) {
       const p = padrao(), c = ler(CONFIG, p);
       if (!c || typeof c !== "object" || Array.isArray(c) || ["empresa", "nfe", "nfse"].some((k) => c[k] != null && (typeof c[k] !== "object" || Array.isArray(c[k])))) throw erroArquivoJson(CONFIG, "estrutura inválida");
       c.empresa = { ...c.empresa }; c.nfe = { ...p.nfe, ...c.nfe }; c.nfse = { ...p.nfse, ...c.nfse };
-      // Só em memória (gravarConfig tira): o que falta confirmar e as declarações de benefício, que vêm do histórico.
-      const h = lerHistorico(pasta, c.empresa.beneficiosMarca), atuais = {};
-      for (const l of h.linhas) atuais[l.cClassTrib] = l.declaracao;
-      Object.assign(c.empresa, { aConfirmar: aConfirmar(c.empresa), beneficios: Object.values(atuais).filter(Boolean), beneficiosErro: h.erro || "" });
+      // Só em memória (gravarConfig tira): o que falta confirmar, as declarações e as exceções, que vêm dos históricos.
+      c.empresa.aConfirmar = aConfirmar(c.empresa);
+      for (const h of Object.values(HISTORICOS)) {
+        const { linhas, erro } = lerHistorico(pasta, h, c.empresa[h.marca]), atuais = {};
+        // Outro computador pode ter gravado entre a leitura da Configuração e a do histórico: lê os dois de novo antes de recusar.
+        if (erro && !denovo) return this.config(true);
+        for (const l of linhas) atuais[l[h.chave]] = l.declaracao;
+        c.empresa[h.lista] = Object.values(atuais).filter(Boolean); c.empresa[h.erro] = erro || "";
+      }
       return c;
     },
-    gravarConfig(c) { const { aConfirmar: _a, beneficios: _b, beneficiosErro: _e, ...empresa } = c.empresa; gravar(CONFIG, { ...c, empresa }); },
+    gravarConfig(c) {
+      const empresa = { ...c.empresa }; delete empresa.aConfirmar;
+      for (const h of Object.values(HISTORICOS)) { delete empresa[h.lista]; delete empresa[h.erro]; }
+      gravar(CONFIG, { ...c, empresa });
+    },
     salvarConfig(c) { comTravaArquivo(pasta, () => this.gravarConfig(c)); },
     // Lê, altera e grava a configuração sob a trava, sem apagar o que outro computador acabou de gravar.
     atualizarConfig(fn) { return comTravaArquivo(pasta, () => { const c = this.config(); const r = fn(c); this.gravarConfig(c); return r; }); },
-    historicoBeneficios() { return lerHistorico(pasta, this.config().empresa.beneficiosMarca).linhas; },
+    historico(tipo) { const h = HISTORICOS[tipo]; return lerHistorico(pasta, h, this.config().empresa[h.marca]).linhas; },
     // declaracao null = retirada. Só acrescenta: a linha anterior continua no arquivo. Histórico adulterado vai para outro nome
-    // (não se apaga) e o novo começa citando o hash dele.
-    declararBeneficio(cClassTrib, declaracao, por) {
+    // (não se apaga) e o novo começa citando o hash dele. montar(linhas) roda sob a trava, com o histórico atual.
+    registrarHistorico(tipo, chave, montar, por, acao) {
       return comTravaArquivo(pasta, () => {
-        const c = this.config(), f = path.join(pasta, HISTORICO); let { texto, linhas, erro } = lerHistorico(pasta, c.empresa.beneficiosMarca), substitui;
-        if (!declaracao && !c.empresa.beneficios.some((d) => d.cClassTrib === cClassTrib)) throw Object.assign(new Error("Não há declaração para retirar."), { usuario: true });
+        const h = HISTORICOS[tipo], c = this.config(), f = path.join(pasta, h.arquivo + ".jsonl"); let { texto, linhas, erro } = lerHistorico(pasta, h, c.empresa[h.marca]), substitui;
+        const declaracao = montar(linhas);
+        if (!declaracao && !c.empresa[h.lista].some((d) => d[h.chave] === chave)) throw Object.assign(new Error(h.vazio), { usuario: true });
         if (erro) {
-          if (texto) { substitui = { arquivo: `declaracoes-beneficio-recusado-${new Date().toISOString().replace(/\D/g, "")}.jsonl`, sha256: sha256(texto) }; fs.renameSync(f, path.join(pasta, substitui.arquivo)); }
-          else substitui = { arquivo: "", sha256: "", perdido: c.empresa.beneficiosMarca };
+          if (texto) { substitui = { arquivo: `${h.arquivo}-recusado-${new Date().toISOString().replace(/\D/g, "")}.jsonl`, sha256: sha256(texto) }; fs.renameSync(f, path.join(pasta, substitui.arquivo)); }
+          else substitui = { arquivo: "", sha256: "", perdido: c.empresa[h.marca] };
           texto = ""; linhas = [];
         }
-        const l = { n: linhas.length + 1, anterior: linhas.at(-1)?.hash || "", acao: declaracao ? "declarar" : "retirar", cClassTrib, por, em: new Date().toISOString(), declaracao, ...(substitui ? { substitui } : {}) };
+        const ultima = linhas.at(-1), l = { n: linhas.length + 1, anterior: ultima?.hash || "", acao: acao || (declaracao ? "declarar" : "retirar"), [h.chave]: chave, por, em: new Date().toISOString(), declaracao, ...(substitui ? { substitui } : {}) };
         l.hash = hashLinha(l);
+        c.empresa[h.marca] = { n: ultima?.n || 0, hash: ultima?.hash || "", pendente: { n: l.n, hash: l.hash } };
+        this.gravarConfig(c);
         gravarTexto(f, texto + JSON.stringify(l) + "\n");
-        c.empresa.beneficiosMarca = { n: l.n, hash: l.hash };
+        c.empresa[h.marca] = { n: l.n, hash: l.hash };
         this.gravarConfig(c);
       });
     },
@@ -253,7 +272,7 @@ function lojaEmpresa(pasta) {
           final = `${base}-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}${ext}`;
         } else if (man[nome]) return path.join(dir, nome);
         const f = path.join(dir, final);
-        fs.writeFileSync(f, buf);
+        fs.writeFileSync(f, buf, { flush: true }); // no disco de verdade antes de seguir: a DPS é gravada e só depois transmitida
         man[final] = { sha256: hash, bytes: buf.length, gravadoEm: new Date().toISOString() };
         gravar(path.join(dir, "manifesto.json"), man);
         return f;
@@ -400,7 +419,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "historicoBeneficios", "declararBeneficio", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "lerDps", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "historico", "registrarHistorico", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "lerDps", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }

@@ -609,6 +609,11 @@ a{color:var(--accent)}
       <div id="ben-declaradas" class="hint"></div>
       <div id="e-ben-corpo" style="display:grid;gap:10px"></div>
     </fieldset>
+    <fieldset id="e-exc">
+      <legend>Exceção de NBS (só com justificativa do contador)</legend>
+      <span class="hint">Para quando o contador entende que o NBS é o certo, mesmo que o Anexo VIII não o relacione ao serviço. O alerta continua em cada nota, que só sai com confirmação. A exceção não vale contra a classificação tributária, uma proibição da lei ou uma recusa do governo.</span>
+      <div id="e-exc-corpo" style="display:grid;gap:10px"></div>
+    </fieldset>
     <fieldset>
       <legend>Impostos padrão da NF-e (confirme com o contador)</legend>
       <div class="grid">
@@ -772,7 +777,7 @@ a{color:var(--accent)}
     $("e-plataformaDigital").checked = emp.plataformaDigital === true;
     mostrarAConfirmar(emp); $("e-mun-nome").textContent = estado.municipio && dig($("e-cMun").value) ? estado.municipio.join("/") : "Define o município da nota. O nome aparece depois de salvar.";
     $("n-cad-hint").replaceChildren(...(estado.avisosNfe||[]).map(t => el("div",{}, "Impede a NF-e: " + t)), ...(estado.avisoNfeFuturo ? [el("div",{}, "Aviso: " + estado.avisoNfeFuturo)] : []));
-    rtcVer(); beneficioVer();
+    rtcVer(); beneficioVer(); excecaoVer();
     $("e-conferido").textContent = emp.conferidoEm ? `Dados salvos por ${emp.conferidoPor || "?"} em ${new Date(emp.conferidoEm).toLocaleString("pt-BR")}.` : "";
     carregarTomadores();
     const ativo = document.querySelector('nav.menu button[aria-selected="true"]')?.dataset.p;
@@ -1003,7 +1008,8 @@ a{color:var(--accent)}
 
   // ---------- direito à redução (servidor: src/beneficio.js) ----------
   const dataPt = (s) => String(s||"").split("-").reverse().join("/");
-  const temDireito = (cct, dia) => { const a = ((estado && estado.empresa || {}).beneficios||[]).find(d => d.cClassTrib===cct); return !!a && dia>=a.inicio && dia<=a.fim; };
+  const hojeBelem = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,10);
+  const temDireito = (cct, dia) => { const a = ((estado && estado.empresa || {}).beneficios||[]).find(d => d.cClassTrib===cct); return !!a && dia>=a.inicio && dia<=a.vence && hojeBelem()<=a.vence; };
   let benEmp = "", benSel = "";
   const redPct = (f) => f.pRedCBS===f.pRedIBS ? `${f.pRedCBS}%` : `CBS ${f.pRedCBS}%, IBS ${f.pRedIBS}%`;
   async function beneficioVer(){
@@ -1021,31 +1027,54 @@ a{color:var(--accent)}
       return deste.length ? el("optgroup",{label:nome}, ...deste.map(f => el("option",{value:f.cClassTrib}, `${f.cClassTrib} (${redPct(f)}): ${f.nome}`.slice(0,150)))) : null; }).filter(Boolean));
     sel.value = c; sel.onchange = () => { benSel = sel.value; beneficioVer(); };
     const decl = (estado.empresa||{}).beneficios || [];
-    $("ben-declaradas").textContent = decl.length ? "Declaradas nesta empresa: " + decl.map(d => `${d.cClassTrib} (de ${dataPt(d.inicio)} a ${dataPt(d.fim)})`).join("; ") + "." : "Nenhuma redução declarada nesta empresa.";
+    $("ben-declaradas").textContent = decl.length ? "Declaradas nesta empresa: " + decl.map(d => `${d.cClassTrib} (de ${dataPt(d.inicio)} a ${dataPt(d.vence)}${hojeBelem()>d.vence ? ", VENCIDA" : ""})`).join("; ") + "." : "Nenhuma redução declarada nesta empresa.";
     corpo.replaceChildren(); if(!b) return;
     const f = itens.find(i => i.cClassTrib===b.cClassTrib) || {};
     const caixa = (i) => el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, el("input",{type:"checkbox","data-requisito":i.id,style:"width:auto;flex:none"}), i.texto);
     const campo = (rot, id, attrs) => el("label",{}, el("b",{}, rot), el("input", Object.assign({id}, attrs||{})));
     const msg = el("span",{class:"hint", id:"ben-msg"});
     const mandar = async (extra) => { try { estado = await api("/api/empresa/beneficio", { empresa: estado.ativa, cClassTrib: b.cClassTrib, ...extra }); await carregar(); } catch(e){ msg.textContent = e.message; } };
-    const form = el("details",{}, el("summary",{}, b.atual ? "Renovar ou corrigir a declaração" : "O que a lei exige: marque o que a empresa cumpre e grave a declaração"),
+    const form = el("details",{}, el("summary",{}, b.atual ? "Fazer nova declaração (a atual fica no histórico)" : "O que a lei exige: marque o que a empresa cumpre e grave a declaração"),
       el("div",{style:"display:grid;gap:10px;margin-top:10px"}, ...b.itens.map(caixa), b.alternativa ? el("b",{},"Ou, no lugar de todos os itens acima:") : null, b.alternativa ? caixa(b.alternativa) : null,
-        el("div",{class:"grid"}, campo("Contador responsável (nome completo)","ben-resp"), campo("CRC","ben-crc",{placeholder:"CRC-PA 012345/O-7"}), campo("Vale de","ben-de",{type:"date"}), campo("Até","ben-ate",{type:"date"})),
+        el("div",{class:"grid"}, campo("Contador responsável (nome completo)","ben-resp"), campo("CRC","ben-crc",{placeholder:"CRC-PA 012345/O-7"}), campo("Vale de","ben-de",{type:"date"}), campo("Vence em","ben-ate",{type:"date",max:b.limite})),
+        el("span",{class:"hint"}, `Vale no máximo 12 meses a partir de hoje (até ${dataPt(b.limite)}) e não é renovada sozinha.`),
         el("div",{class:"row"}, el("button",{type:"button",class:"btn primary",id:"ben-salvar",onclick:() => mandar({
           requisitos: Object.fromEntries([...form.querySelectorAll("[data-requisito]")].map(x => [x.dataset.requisito, x.checked])), responsavel: $("ben-resp").value, registro: $("ben-crc").value, inicio: $("ben-de").value, fim: $("ben-ate").value })}, "Gravar declaração"))));
     form.open = !b.atual; form.hidden = b.naoMapeado;
-    const linhas = (b.historico||[]).map(l => el("li",{}, `${l.n}. ${new Date(l.em).toLocaleString("pt-BR")}, por ${l.por}: ` + (l.declaracao ? `declarado por ${l.declaracao.responsavel} (${l.declaracao.registro}), de ${dataPt(l.declaracao.inicio)} a ${dataPt(l.declaracao.fim)}` : "declaração retirada")));
+    const linhas = (b.historico||[]).map(l => el("li",{}, `${l.n}. ${new Date(l.em).toLocaleString("pt-BR")}, por ${l.por}: ` + (l.declaracao ? `declarado por ${l.declaracao.responsavel} (${l.declaracao.registro}), de ${dataPt(l.declaracao.inicio)} a ${dataPt(l.declaracao.fim)}` : "declaração revogada")));
     corpo.replaceChildren(...[
       f.url && f.pagina ? el("a",{href:linkLei(f), target:"_blank", rel:"noopener"}, `Ver na lei: ${f.lc214}`) : null,
       el("span",{class:"hint"}, `O cClassTrib ${b.cClassTrib} dá redução de alíquota (${b.fundamento}). O CNAE, o NBS e o cClassTrib não provam o direito: quem confirma é o contador.`
         + (b.exige ? " Sem declaração válida, a nota com redução não sai." : " Hoje esta empresa não usa redução (o IBS e a CBS seguem o DAS), então a declaração não é exigida.")),
-      b.atual ? el("div",{class:"result ok","data-declaracao":""}, `Declarado por ${b.atual.responsavel}${b.atual.registro ? " (" + b.atual.registro + ")" : ""}, válido de ${dataPt(b.atual.inicio)} a ${dataPt(b.atual.fim)}. Gravado por ${b.atual.por}.`,
-        el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",id:"ben-retirar",onclick:() => mandar({ remover: true })},"Retirar declaração"))) : null,
+      b.atual ? el("div",{class:"result " + (b.atual.problema ? "err" : "ok"),"data-declaracao":""}, b.atual.problema ? el("strong",{}, b.atual.problema) : null, `Declarado por ${b.atual.responsavel}${b.atual.registro ? " (" + b.atual.registro + ")" : ""}, válido de ${dataPt(b.atual.inicio)} a ${dataPt(b.atual.vence)}. Gravado por ${b.atual.por}.`,
+        el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",id:"ben-retirar",onclick:() => mandar({ remover: true })},"Revogar declaração"))) : null,
       b.erro ? el("div",{class:"result err"}, b.erro) : null,
       b.naoMapeado ? el("div",{class:"result err"}, `Este código não pode ser declarado nem usado fora do DAS: ${b.motivo}`) : null,
-      !b.naoMapeado ? el("span",{class:"hint"}, "Requisito sobre o cliente, o produto ou a operação precisa ser conferido em cada nota: a declaração vale para a empresa toda."
+      !b.naoMapeado ? el("span",{class:"hint"}, "Requisito sobre o cliente, o produto ou a operação é confirmado de novo em cada nota, na hora de emitir."
         + (f.nfe ? " O EmiteJá ainda não monta o IBS/CBS na NF-e; para produtos, a declaração só fica pronta no cadastro." : "") + (!f.nfse && !f.nfe ? " Pela tabela oficial, este código não vai em NFS-e nem em NF-e." : "")) : null,
       form, linhas.length ? el("details",{"data-historico":""}, el("summary",{}, `Histórico das declarações (${linhas.length})`), el("ul",{class:"hint"}, ...linhas)) : null, msg].filter(Boolean));
+  }
+
+  // ---------- exceção de NBS (servidor: src/excecao-nbs.js) ----------
+  function excecaoVer(){
+    const x = estado.excecaoNbs, corpo = $("e-exc-corpo");
+    const msg = el("span",{class:"hint", id:"exc-msg"}), campo = (rot, id, ent) => el("label",{}, el("b",{}, rot), Object.assign(ent || el("input",{}), { id }));
+    const mandar = async (extra) => { try { estado = await api("/api/empresa/excecao-nbs", { empresa: estado.ativa, ...extra }); await carregar(); } catch(e){ msg.textContent = e.message; } };
+    const chk = el("input",{type:"checkbox",id:"exc-ok",style:"width:auto;flex:none"});
+    const linhas = x.historico.map(l => el("li",{}, `${l.n}. ${new Date(l.em).toLocaleString("pt-BR")}, por ${l.por}: serviço ${l.par.replace("-", " com NBS ")}, ` + (l.acao==="recusar" ? "encerrada pela recusa do governo: " + l.declaracao.recusa.erros.join(" | ") : l.declaracao ? `exceção de ${l.declaracao.responsavel} (${l.declaracao.registro}): "${l.declaracao.justificativa}"` : "exceção revogada")));
+    corpo.replaceChildren(...[
+      x.erro ? el("div",{class:"result err"}, x.erro) : null,
+      ...x.lista.map(d => el("div",{class:"result " + (d.problema ? "err" : "wait"),"data-excecao":`${d.cTribNac}-${d.nbs}`}, el("span",{}, d.divergencia), d.problema ? el("strong",{}, d.problema) : null,
+        el("span",{}, `Exceção de ${d.responsavel} (${d.registro}): "${d.justificativa}". Gravada por ${d.por} em ${new Date(d.em).toLocaleString("pt-BR")}.`),
+        el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger","data-revogar-excecao":"",onclick:() => mandar({ cTribNac:d.cTribNac, nbs:d.nbs, revogar:true })},"Revogar exceção")))),
+      el("details",{"data-nova-excecao":""}, el("summary",{}, "Registrar uma exceção"), el("div",{style:"display:grid;gap:10px;margin-top:10px"},
+        x.divergencia ? el("span",{}, "Na Configuração: " + x.divergencia) : null,
+        el("div",{class:"grid"}, campo("Código do serviço (6 dígitos)","exc-serv",el("input",{class:"num",value:x.divergencia ? x.cTribNac : ""})), campo("NBS (9 dígitos)","exc-nbs",el("input",{class:"num",value:x.divergencia ? x.nbs : ""}))),
+        campo("Justificativa do contador (pelo menos 30 caracteres)", "exc-just", el("textarea",{})),
+        el("div",{class:"grid"}, campo("Contador responsável (nome completo)","exc-resp"), campo("CRC","exc-crc",el("input",{placeholder:"CRC-PA 012345/O-7"}))),
+        el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, chk, "Li a divergência entre este NBS e este serviço. A exceção é responsabilidade do contador indicado."),
+        el("div",{class:"row"}, el("button",{type:"button",class:"btn",id:"exc-salvar",onclick:() => mandar({ cTribNac:$("exc-serv").value, nbs:$("exc-nbs").value, justificativa:$("exc-just").value, responsavel:$("exc-resp").value, registro:$("exc-crc").value, confirmar:chk.checked })},"Registrar exceção")))),
+      linhas.length ? el("details",{"data-historico-excecao":""}, el("summary",{}, `Histórico das exceções (${linhas.length})`), el("ul",{class:"hint"}, ...linhas)) : null, msg].filter(Boolean));
   }
 
   // ---------- imposto previsto ----------
@@ -1061,7 +1090,7 @@ a{color:var(--accent)}
   const fundBuscado = {};
   function buscarFundamento(c){
     if(!c || fundBuscado[c]) return; fundBuscado[c] = true;
-    api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) : "")).then(f => {
+    api("/api/lc214/fundamento?c=" + encodeURIComponent(c) + (dig((estado&&estado.empresa||{}).cNBS).length===9 ? "&nbs=" + dig(estado.empresa.cNBS) + "&serv=" + dig(estado.empresa.cTribNac) : "")).then(f => {
       const pct = Number(f.pRedCBS ?? f.pRedIBS); if(!(pct > 0) || !f.url) return;
       REDUCOES[c] = { pct, motivo: String(f.descricao || f.motivo || "").replace(/\.+$/, "") || (REDUCOES[c] && REDUCOES[c].motivo) || "Redução prevista na LC 214/2025", art: String(f.artigo || "").replace(/^Art/, "art"), url: f.url };
       mostrarPrev("s"); if(!$("p-preco").hidden) calcPreco();
@@ -1573,14 +1602,14 @@ a{color:var(--accent)}
     if(!c.cClassTrib) return box("Sem redução de IBS/CBS", dica("A nota vai sem CST e cClassTrib, e é o cClassTrib que define a redução."));
     if(!R) return box("Redução de IBS/CBS não identificada", dica(`O cClassTrib ${c.cClassTrib} não está na tabela oficial.`));
     const lei = c.url ? el("a",{href:linkLei({url:c.url}), target:"_blank", rel:"noopener", title:"Abre a LC 214/2025 com o trecho grifado"}, c.artigo) : c.artigo;
-    if(p.direito && p.direito.exige && !p.direito.ok) return box("Redução de IBS/CBS sem direito declarado", el("span",{}, p.direito.motivo), motivo);
     const tem = (!hib && R.cbs) || R.ibsUf || R.ibsMun, igual = R.ibsUf===R.ibsMun && (hib || R.cbs===R.ibsUf);
     const motivo = dica(`Motivo: ${c.descricao.replace(/\.+$/, "")} (cClassTrib ${c.cClassTrib}). Base legal: `, lei, ".");
+    if(p.direito && p.direito.exige && !p.direito.ok) return box("Redução de IBS/CBS sem direito declarado", el("span",{}, p.direito.motivo), motivo);
     if(!tem) return box("Sem redução de IBS/CBS", motivo);
     const A = p.aliquotas, cheio = A && r2(p.base.bc*A.ibsUf.cheia/100) + r2(p.base.bc*A.ibsMun.cheia/100) + (A.cbs ? r2(p.base.bc*A.cbs.cheia/100) : 0);
     return box(igual ? `Redução de ${pctR(R.ibsUf)} no IBS` + (hib ? " (a CBS fica no DAS)" : " e na CBS") : `Redução de ${pctR(R.cbs)} na CBS, ${pctR(R.ibsUf)} no IBS estadual e ${pctR(R.ibsMun)} no IBS municipal`, motivo,
       el("span",{}, A ? `${hib ? "IBS" : "IBS/CBS"} previsto: ${brl(cheio)} sem a redução, ${brl(p.valores.total)} com ela (menos ${brl(cheio - p.valores.total)}).` : "O valor em reais não é calculado neste caso; o percentual vale do mesmo jeito."),
-      dica((c.admitidaPeloNbs===true ? "Conferido: este cClassTrib é aceito para o NBS da nota. " : c.admitidaPeloNbs===false ? "Atenção: este cClassTrib não é aceito para o NBS da nota. " : "Não deu para conferir o cClassTrib com o NBS da nota. ") + (p.direito && p.direito.ok ? `Requisitos declarados por ${p.direito.declaracao.responsavel}, até ${dataPt(p.direito.declaracao.fim)}.` : "")));
+      dica((c.admitidaPeloNbs===true ? "Conferido: este cClassTrib é aceito para o NBS da nota. " : c.admitidaPeloNbs===false ? "Atenção: este cClassTrib não é aceito para o NBS da nota. " : "Não deu para conferir o cClassTrib com o NBS da nota. ") + (p.direito && p.direito.ok ? `Requisitos declarados por ${p.direito.declaracao.responsavel}, até ${dataPt(p.direito.declaracao.vence)}.` : "")));
   }
   // A nota desenhada como vai sair, com avisos e redução. O servidor só monta e devolve a folha: nada é enviado nem numerado.
   async function previaDaNota(tipo, dados, substituir){
@@ -1596,15 +1625,18 @@ a{color:var(--accent)}
   // Prévia dentro do quadro "Revisar e emitir". O botão de emitir só libera com a prévia pronta, a nota não barrada e,
   // em produção, a caixa "Conferi os dados" marcada. Na NFS-e, também com o serviço confirmado (nos dois ambientes).
   // A chave da prévia vai na emissão: o servidor recusa se a nota montada não for a mesma que apareceu aqui.
-  const textoServico = (s) => `Confirmo o serviço prestado: ${s.texto}.` + (s.reducao ? " Ele cumpre os requisitos da redução declarados em Configuração." : "");
+  const textoServico = (s) => `Confirmo o serviço prestado: ${s.texto}.` + (s.reducao ? " A empresa cumpre os requisitos da redução declarados em Configuração." : "");
+  // Requisitos da redução que dependem do cliente, do produto ou da operação: um a um, em cada nota (vão em requisitosNota).
+  const caixasRequisitos = (s) => (s.requisitos||[]).map(r => el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, el("input",{type:"checkbox","data-requisito-nota":r.id,style:"width:auto;flex:none"}), "Nesta nota: " + r.texto));
+  const requisitosMarcados = (caixas) => Object.fromEntries(caixas.map(c => c.querySelector("input")).map(x => [x.dataset.requisitoNota, x.checked]));
   function previaNaRevisao(tipo, dados, substituir, go, chk){
     const box = el("div",{style:"display:grid;gap:10px","data-previa-nota":""}, el("span",{class:"hint"}, "Montando a prévia da nota…"));
-    let pronta = false;
+    let pronta = false, reqs = [];
     const srv = el("input",{type:"checkbox","data-servico":""});
-    const prod = tpAmb===1, liberar = () => { go.disabled = !pronta || (prod && !chk.checked) || (tipo==="nfse" && !srv.checked); };
+    const prod = tpAmb===1, liberar = () => { go.disabled = !pronta || (prod && !chk.checked) || (tipo==="nfse" && !srv.checked) || Object.values(requisitosMarcados(reqs)).includes(false); };
     chk.onchange = srv.onchange = liberar; liberar();
     previaDaNota(tipo, dados, substituir).then(p => { box.replaceChildren(...p.nos); go.dataset.previa = p.chave; pronta = !p.barrada;
-        if(tipo==="nfse" && pronta) box.append(el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, srv, textoServico(p.servico))); liberar(); })
+        if(tipo==="nfse" && pronta){ reqs = caixasRequisitos(p.servico); reqs.forEach(c => c.onchange = liberar); box.append(el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, srv, textoServico(p.servico)), ...reqs); } liberar(); })
       .catch(e => box.replaceChildren(el("div",{class:"result err"}, e.message)));
     return box;
   }
@@ -1636,13 +1668,13 @@ a{color:var(--accent)}
     const go = el("button",{type:"button",class:"btn primary"+(prod?" prod":"")}, prod ? "Emitir NFS-e real" : "Emitir em teste (produção restrita)");
     const enviar = async (extra = {}) => {
       go.disabled = true; go.classList.add("enviando"); go.textContent = "Enviando ao Emissor Nacional…";
-      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, previa: go.dataset.previa, confirmarServico: true, ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}), ...extra }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
+      try { const r = await api("/api/nfse/emitir", { empresa: estado.ativa, tpAmb, confirmarProducao: prod, dados: d, substituir, previa: go.dataset.previa, confirmarServico: true, requisitosNota: requisitosMarcados([...box.querySelectorAll("[data-requisito-nota]")].map(x => x.parentNode)), ...(copiandoDe && !substituir ? { origem: copiandoDe.chave, ...(copiandoDe.confirmarNovaCopia ? { confirmarNovaCopia: true } : {}) } : {}), ...extra }); box.replaceChildren(); mostrarEm($("s-result"), r); if(substituir && r.status==="autorizada") pararSubst(); if(r.status==="autorizada") pararCopia(); carregar(); }
       catch(e){
         go.disabled=false; go.classList.remove("enviando"); go.textContent="Tentar de novo";
         if(e.codigo==="confirmar-sem-ibscbs"){ // IBS/CBS ainda não obrigatório: só segue com confirmação explícita desta nota
           const ok = el("input",{type:"checkbox"}), b2 = el("button",{type:"button",class:"btn"+(prod?" prod":""),disabled:true,"data-sem-ibscbs":""}, (e.pendencias||[]).includes("sem-ibscbs") ? "Emitir sem IBS/CBS" : "Emitir assim mesmo");
           ok.onchange = () => b2.disabled = !ok.checked; b2.onclick = () => { $("s-result").replaceChildren(); enviar({ confirmarSemIbsCbs: e.confirmacao }); };
-          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, (e.pendencias||[]).includes("sem-ibscbs") ? "Nota sem IBS/CBS" : (e.pendencias||[]).includes("cindop-divergente") ? "Indicador da operação (cIndOp) com tabelas oficiais divergentes" : (e.pendencias||[]).includes("sem-reducao") ? "Tributação sem redução, fora do Anexo VIII" : (e.pendencias||[]).includes("sem-imovel") ? "Indicador da operação de serviço sobre imóvel" : "IBS/CBS sem indicador da operação"), el("span",{}, e.message),
+          $("s-result").replaceChildren(el("div",{class:"confirm"}, el("strong",{}, (e.pendencias||[]).includes("excecao-nbs") ? "NBS fora do serviço, por exceção do contador" : (e.pendencias||[]).includes("sem-ibscbs") ? "Nota sem IBS/CBS" : (e.pendencias||[]).includes("cindop-divergente") ? "Indicador da operação (cIndOp) com tabelas oficiais divergentes" : (e.pendencias||[]).includes("sem-reducao") ? "Tributação sem redução, fora do Anexo VIII" : (e.pendencias||[]).includes("sem-imovel") ? "Indicador da operação de serviço sobre imóvel" : "IBS/CBS sem indicador da operação"), el("span",{}, e.message),
             el("label",{style:"display:flex;gap:8px;align-items:center;color:var(--fg)"}, ok, "Entendo e confirmo para esta nota, com estes dados. Fica registrado nela."), el("div",{class:"row"}, b2)));
           return;
         }
@@ -2309,13 +2341,13 @@ a{color:var(--accent)}
       const nome = (i) => `${i.o.numero || "Nota"} · ${(i.d.toma && i.d.toma.nome) || "sem tomador"}`;
       const confirmar = [], barradas = [];
       nfses.forEach((i, k) => { const r = regras[k] || {}; if(r.situacao==="confirmar") confirmar.push({ i, r, chk: el("input",{type:"checkbox","data-lote-sem-ibscbs":String(k)}) }); else if(r.situacao==="bloquear") barradas.push({ i, r }); });
-      const servicos = nfses.map((i, k) => ({ i, r: regras[k] || {}, chk: el("input",{type:"checkbox","data-lote-servico":String(k)}) })).filter(s => s.r.servico);
+      const servicos = nfses.map((i, k) => ({ i, r: regras[k] || {}, chk: el("input",{type:"checkbox","data-lote-servico":String(k)}) })).filter(s => s.r.servico).map(s => ({ ...s, reqs: caixasRequisitos(s.r.servico) }));
       const chaves = new Map(servicos.map(s => [s.i, s.r.previa]));
       for(const i of sel.filter(i => i.o.tipo!=="nfse")){
         try { const r = await api("/api/nfe/visualizar", { empresa: estado.ativa, tpAmb, dados: dadosLote(i) }); if(r.situacao==="bloquear") barradas.push({ i, r }); else chaves.set(i, r.chave); }
         catch(e){ barradas.push({ i, r: { mensagens: [e.message] } }); }
       }
-      ok.onclick = () => emitirLote(sel, prod, new Map(sel.map(i => [i, { previa: chaves.get(i), confirmarServico: servicos.some(s => s.i===i && s.chk.checked),
+      ok.onclick = () => emitirLote(sel, prod, new Map(sel.map(i => [i, { previa: chaves.get(i), confirmarServico: servicos.some(s => s.i===i && s.chk.checked), requisitosNota: requisitosMarcados(servicos.filter(s => s.i===i).flatMap(s => s.reqs)),
         ...(c => c ? { confirmarSemIbsCbs: c.r.confirmacao } : {})(confirmar.find(c => c.i===i && c.chk.checked)) }])));
       box.replaceChildren(el("div",{class:"confirm"+(prod?" isprod":"")},
         el("strong",{}, prod ? "Lote em PRODUÇÃO" : "Lote em teste (sem valor fiscal)"),
@@ -2326,8 +2358,8 @@ a{color:var(--accent)}
           ...confirmar.map(({i, r, chk}) => el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, chk, `${nome(i)}: ${r.mensagens.join(" ")}`)),
           el("span",{class:"hint"}, "A marcação vale só para aquela nota, com os dados de agora. Se algo mudar, ela para e pede de novo. Desmarcada, a nota não sai e as outras seguem.")) : null,
         servicos.length ? el("div",{"data-lote-servicos":""}, el("b",{}, `Confirme o serviço de cada NFS-e (${servicos.length}). Sem a marca, a nota não sai:`),
-          ...servicos.map(({i, r, chk}) => el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, chk, `${nome(i)}: ${textoServico(r.servico)}`)),
-          el("button",{type:"button",class:"btn small","data-lote-servico-todas":"",onclick:() => servicos.forEach(s => s.chk.checked = true)},"Li e confirmo todas")) : null,
+          ...servicos.flatMap(({i, r, chk, reqs}) => [el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, chk, `${nome(i)}: ${textoServico(r.servico)}`), ...reqs]),
+          el("button",{type:"button",class:"btn small","data-lote-servico-todas":"",onclick:() => servicos.forEach(s => s.chk.checked = true)},"Li e confirmo todos os serviços")) : null,
         el("div",{class:"row"}, ok, el("button",{type:"button",class:"btn",onclick:rodapeLote},"Voltar e editar"))));
     };
     box.append(el("div",{class:"row"}, go, el("span",{class:"total"}, brl(total))));

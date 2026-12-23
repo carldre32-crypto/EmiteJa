@@ -101,6 +101,7 @@ export async function validarNfse(reg, loja, opts = {}) {
   if (guardada && guardada.exata !== null) add("DPS guardada é a autorizada", guardada.exata && intacta, "dados", !intacta ? `O arquivo ${guardada.nome} foi alterado depois de gravado (o SHA-256 não confere).` : guardada.exata
     ? `O arquivo ${guardada.nome} tem a mesma assinatura da DPS que está dentro da NFS-e.`
     : "Nenhuma DPS guardada tem a assinatura da DPS que está dentro da NFS-e: ela foi enviada por outro sistema ou o arquivo se perdeu. Vale o XML da NFS-e.");
+  if (!guardada) add("DPS guardada é a autorizada", false, "dados", "A DPS transmitida não está guardada na pasta da nota: não dá para comparar o que foi enviado com a NFS-e. Vale o XML da NFS-e.");
   if (enviada && /infDPS/.test(enviada)) {
     const env = grupo(enviada, "infDPS");
     for (const t of ["vServ", "pAliq", "tpRetISSQN", "tribISSQN", "vDescIncond", "vDescCond", "pTotTribSN", "CST", "cClassTrib"]) {
@@ -109,7 +110,7 @@ export async function validarNfse(reg, loja, opts = {}) {
     }
   }
   const vLiq = num(tag(grupo(nf, "valores"), "vLiq"));
-  add("Valores tributários", !difs.length, "dados", difs.length ? difs.join("; ") + "." : `Serviço ${vServ !== null ? brl(vServ) : "?"}${vLiq !== null ? `, líquido ${brl(vLiq)}` : ""}: conferem entre DPS enviada, NFS-e e índice.`);
+  add("Valores tributários", !difs.length, "dados", difs.length ? difs.join("; ") + "." : `Serviço ${vServ !== null ? brl(vServ) : "?"}${vLiq !== null ? `, líquido ${brl(vLiq)}` : ""}: conferem entre ${guardada ? "DPS enviada, " : ""}NFS-e e índice.`);
 
   // 5b. Reforma tributária: cClassTrib, redução de IBS/CBS e base legal na LC 214/2025 (com link para o PDF grifado).
   conferirIbsCbs(dps, nf, add, opts.token);
@@ -137,7 +138,7 @@ export function conferirIbsCbs(dps, nf, add, token) {
   const g = grupo(grupo(dIbs, "valores"), "trib");
   const cClass = tag(g, "cClassTrib"), cst = tag(g, "CST");
   const cNBS = tag(grupo(dps, "cServ"), "cNBS");
-  const possiveis = cNBS ? lc214.possiveisPorNbs(cNBS, { token }) || [] : [];
+  const possiveis = cNBS ? lc214.possiveisPorNbs(cNBS, { token, cTribNac: tag(grupo(dps, "cServ"), "cTribNac") }) || [] : [];
   // Simples puro e MEI: o cClassTrib só identifica o serviço; a redução não muda o imposto, que é o do DAS.
   const reg = grupo(grupo(dps, "prest"), "regTrib"), op = tag(reg, "opSimpNac");
   const texto = textoNoDas(op === "2" ? "mei" : op === "3" ? Number(tag(reg, "regApIBSCBSSN") || 1) : null, Number(tag(dps, "dCompet").slice(0, 4)));

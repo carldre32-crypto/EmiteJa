@@ -27,7 +27,8 @@ const NORMAL = { ...BASE, crt: 3 }, MEI = { ...BASE, crt: 4 }, SUBLIMITE = { ...
 const TOMA = { doc: "44641193000135", nome: "TOMADOR", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO", cMun: "1501402" };
 const nota = (competencia, mais = {}) => ({ competencia, valor: 1000, descricao: "SERVICOS CONTABEIS", retencao: 1, toma: TOMA, ...mais });
 const REQ = { profissaoListada: true, sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true };
-const declarar = (mais = {}) => R.montarDeclaracao({ cClassTrib: "200052", requisitos: REQ, responsavel: "Contador Xavier", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: "2027-12-31", ...mais }, "u em pc");
+const HOJE = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), FIM = `${Number(HOJE.slice(0, 4)) + 1}${HOJE.slice(4)}`.replace("-02-29", "-03-01"); // 12 meses, o máximo
+const declarar = (mais = {}) => R.montarDeclaracao({ cClassTrib: "200052", requisitos: REQ, responsavel: "Contador Xavier", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: FIM, ...mais }, "u em pc");
 const comDireito = (emp, mais) => ({ ...emp, beneficios: [declarar(mais)] });
 const dps = (emp, d, extra = {}) => R.montarDps(emp, d, { tpAmb: 2, serie: 1, nDPS: 1, ...extra }).xml;
 const previa = (emp, d) => { const reg = R.regimeDaEmpresa(emp, d.competencia), classificacao = R.classificacaoDaNota(emp, d);
@@ -114,11 +115,11 @@ test("Declaração: cada requisito do art. 127 é obrigatório; educação físi
 });
 
 test("7. Benefício fora da vigência: antes do início e depois do fim a nota não sai", () => {
-  const emp = comDireito(NORMAL, { inicio: "2026-11-01", fim: "2026-12-15" });
-  assert.equal(R.decidirIbsCbs(emp, nota("2026-12-15"), 1).situacao, "ok");
-  for (const c of ["2026-10-31", "2026-12-16"]) {
+  const emp = comDireito(NORMAL, { inicio: "2026-11-01" }), dia = (n) => new Date(Date.parse(FIM + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  assert.equal(R.decidirIbsCbs(emp, nota(FIM), 1).situacao, "ok");
+  for (const c of ["2026-10-31", dia(1)]) {
     const d = R.decidirIbsCbs(emp, nota(c), 1);
-    assert.equal(d.situacao, "bloquear", c); assert.match(d.mensagens.join(" "), /vale de 01\/11\/2026 a 15\/12\/2026/);
+    assert.equal(d.situacao, "bloquear", c); assert.match(d.mensagens.join(" "), new RegExp(`vale de 01/11/2026 a ${FIM.split("-").reverse().join("/")}`));
     assert.equal(previa(emp, nota(c)).valores, null, c);
   }
 });
@@ -324,7 +325,7 @@ test("Cada redução da NFS-e tem requisitos próprios do seu artigo; sem requis
   assert.equal(conjuntos.size, doAnexo.length);                                       // nenhum conjunto repetido
   // redução fora do mapa: não declara e a nota não sai fora do DAS; a confirmação genérica antiga não existe mais
   assert.throws(() => declarar({ cClassTrib: "200055", requisitos: { requisitosLegais: true } }), /não pode ser declarado.*autônomo/);
-  assert.match(R.direitoReducao({ beneficios: [{ cClassTrib: "200055", inicio: "2020-01-01", fim: "2030-01-01" }] }, "200055", "2026-12-01", R.regimeDaEmpresa(NORMAL, "2026-12")).motivo, /não pode ser declarado.*autônomo/);
+  assert.match(R.direitoReducao({ beneficios: [{ cClassTrib: "200055", inicio: "2020-01-01", fim: "2030-01-01", em: "2026-12-01T12:00:00Z" }] }, "200055", "2026-12-01", R.regimeDaEmpresa(NORMAL, "2026-12")).motivo, /não pode ser declarado.*autônomo/);
 });
 
 test("Todas as reduções da tabela oficial: requisitos do próprio artigo ou o motivo de não ter; declarar uma não libera outra", () => {

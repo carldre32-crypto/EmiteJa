@@ -28,8 +28,8 @@ test("Resultado indeterminado fica registrado na tentativa, com o XML assinado, 
   const r = await envio.enviarComTentativas({
     opc: { versao: "1.02", leiaute: "20261124" }, tpAmb: 2, emp: {}, dados: {},
     montar: () => ({ xml: "<DPS/>" }),
-    enviar: async () => { envios++; throw Object.assign(new Error("HTTP 502"), { indeterminado: true, http: 502, assinado: "<DPS assinada/>" }); },
-    guardar: (n) => `dps-tentativa-${n}.xml`,
+    enviar: async (xml, antes) => { antes("<DPS assinada/>"); envios++; throw Object.assign(new Error("HTTP 502"), { indeterminado: true, http: 502 }); },
+    guardar: (n) => `dps-tentativa-${n}.xml`, registrar() {},
   });
   assert.equal(envios, 1);
   assert.equal(r.tentativas[0].resultado, "indeterminado"); assert.equal(r.tentativas[0].http, 502);

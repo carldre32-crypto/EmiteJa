@@ -51,7 +51,7 @@ export function textoNoDas(regime, ano) {
 /**
  * Prévia do IBS/CBS.
  * entrada: { competencia (AAAA-MM ou AAAA-MM-DD), valor, descIncond?, classificacao {cst, cClassTrib, cIndOp, origem},
- *            nbs?, regime (1 Simples puro, 2 híbrido, 3 regular no Simples, "normal", "mei"), simples (true se optante ME/EPP/MEI), tpAmb,
+ *            nbs?, cTribNac? (com ele, a conferência é pelo par serviço x NBS), regime (1 Simples puro, 2 híbrido, 3 regular no Simples, "normal", "mei"), simples (true se optante ME/EPP/MEI), tpAmb,
  *            direito (o de direitoReducao: sem declaração válida, a prévia não calcula a redução),
  *            comoGoverno (só na conferência da nota autorizada: refaz a conta do regime regular que o Sistema Nacional põe na nota) }
  * Devolve { informativa: true, situacao: "completa"|"incompleta"|"sem-calculo"|"no-das", noDas: texto|null, ... } — nada daqui
@@ -94,14 +94,14 @@ export function previaIbsCbs(entrada = {}) {
   // NBS: só conferência (a tabela lista os cClassTrib admitidos para o serviço). Nunca escolhe pelo NBS.
   const nbs = dig(entrada.nbs);
   if (nbs.length === 9 && cClassTrib.length === 6) {
-    const corr = nbsNoAnexoB(nbs) ? classTribDoNbs(nbs) : null;
+    const corr = nbsNoAnexoB(nbs) ? classTribDoNbs(nbs, dig(entrada.cTribNac)) : null;
     if (!nbsNoAnexoB(nbs)) avisos.push({ campo: "nbs", tipo: "divergente", texto: `O NBS ${nbs} não existe na lista NBS do Anexo B da NFS-e: o Emissor Nacional recusa (E0316).` });
     else if (!corr) incerto("nbs", `O NBS ${nbs} não está no Anexo VIII nem na tabela da Calculadora; não dá para conferir a combinação.`);
     else {
       classificacao.admitidaPeloNbs = corr.lista.includes(cClassTrib);
       classificacao.fonteNbs = corr.fonte;
       if (!classificacao.admitidaPeloNbs) avisos.push({ campo: "nbs", tipo: "divergente", texto: corr.fonte === "anexo-viii"
-        ? `Pela correlação oficial (Anexo VIII v1.02), o NBS ${nbs} só admite cClassTrib ${corr.lista.join(", ")}; a nota está com ${cClassTrib}. Confira com o contador; nada foi trocado.`
+        ? `Pela correlação oficial (Anexo VIII v1.02), o NBS ${nbs} só admite cClassTrib ${corr.lista.join(", ") || "(nenhum)"}; a nota está com ${cClassTrib}. Confira com o contador; nada foi trocado.`
         : `O validador da Calculadora não admite o cClassTrib ${cClassTrib} para o NBS ${nbs}. Confira com o contador; nada foi trocado.` });
       else if (corr.fonte === "calculadora") incerto("nbs", `O NBS ${nbs} não tem correlação no Anexo VIII v1.02; a combinação foi conferida só no validador da Calculadora, que não confirma a correlação.`);
       if (cIndOp.length === 6 && corr.indop.length && !corr.indop.includes(cIndOp))
@@ -219,7 +219,7 @@ export function entradaDaNfse(nfseXml) {
   return {
     competencia: t(dps, "dCompet"), valor: t(g(dps, "vServPrest"), "vServ"), descIncond: t(g(dps, "vDescCondIncond"), "vDescIncond"),
     classificacao: { cst: t(trib, "CST"), cClassTrib: t(trib, "cClassTrib"), cIndOp: t(ib, "cIndOp"), origem: "dps" },
-    nbs: t(g(dps, "cServ"), "cNBS"), regime, simples: op === "2" || op === "3", tpAmb: Number(t(dps, "tpAmb")) || undefined,
+    nbs: t(g(dps, "cServ"), "cNBS"), cTribNac: t(g(dps, "cServ"), "cTribNac"), regime, simples: op === "2" || op === "3", tpAmb: Number(t(dps, "tpAmb")) || undefined,
   };
 }
 

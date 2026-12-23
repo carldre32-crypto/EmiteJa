@@ -52,11 +52,13 @@ export function avisosDeEnvio(tentativas, tpAmb, cTribMun) {
 /**
  * Executa as tentativas. Funções injetadas (para testar sem rede):
  * - montar(opc) -> { xml }
- * - enviar(xml) -> resultado de nfse.emitir (pode lançar erro; e.assinado traz o XML assinado se chegou a assinar)
+ * - enviar(xml, antes) -> resultado de nfse.emitir; chama antes(xmlAssinado) logo antes de transmitir e, se ela falhar, não transmite
  * - guardar(n, xmlAssinado) -> nome do arquivo gravado (nunca regrava tentativas anteriores)
+ * - registrar(tentativas) -> anota na nota que a tentativa n está saindo, com o arquivo dela
+ * O XML e a anotação vão para o disco ANTES da transmissão: se o programa cair ou o disco falhar depois, o que saiu está guardado.
  * Devolve { r, opc, tentativas, parar?, erro? }.
  */
-export async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, enviar, guardar, max = 5, agora = () => new Date() }) {
+export async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, enviar, guardar, registrar, max = 5, agora = () => new Date() }) {
   const tentativas = [];
   let motivo = opc.semCTribMun && opc.confirmacao ? "Reenvio sem o código municipal confirmado pelo usuário." : null;
   let retirado = opc.semCTribMun && opc.confirmacao ? "cTribMun" : null;
@@ -66,15 +68,13 @@ export async function enviarComTentativas({ opc, tpAmb, emp, dados, montar, envi
     tentativas.push(t);
     let r;
     try {
-      r = await enviar(dps.xml);
+      r = await enviar(dps.xml, (assinado) => { t.arquivo = guardar(n, assinado); t.resultado = "enviando"; registrar(tentativas); });
     } catch (e) {
-      t.arquivo = e.assinado ? guardar(n, e.assinado) : undefined;
       t.resultado = e.naoEnviado ? "nao_enviada" : e.indeterminado ? "indeterminado" : "sem_resposta";
       if (e.http) t.http = e.http;
       t.erro = String(e.message || e).slice(0, 500);
       return { opc, tentativas, erro: e, dps };
     }
-    t.arquivo = r.assinado ? guardar(n, r.assinado) : undefined;
     if (r.autorizada) { t.resultado = "autorizada"; return { r, opc, tentativas, dps }; }
     t.resultado = "rejeitada";
     t.http = r.status;

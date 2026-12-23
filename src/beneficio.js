@@ -2,6 +2,7 @@
 // declara é o contador, com responsável, período e os requisitos legais DAQUELA redução marcados um a um. CNAE, NBS e cClassTrib nunca bastam.
 // Só vale para quem apura fora do DAS: no Simples puro e no MEI nenhuma redução é aplicada (LC 214/2025, art. 41, § 2º).
 import DADOS from "./lc214-dados.json";
+import { agoraBelem } from "./nfe.js";
 
 const dataOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) && !isNaN(new Date(s + "T12:00:00Z")) && new Date(s + "T12:00:00Z").toISOString().slice(0, 10) === s;
 const br = (s) => s.split("-").reverse().join("/");
@@ -256,6 +257,16 @@ export function requisitosDe(c) {
   const r = REQUISITOS[c], art = DADOS.classTrib[c].lc214;
   return r ? { alternativa: null, naoMapeado: false, ...r } : { fundamento: art && art !== "LC 214/2025" ? `LC 214/2025, ${art}` : "LC 214/2025", itens: [], alternativa: null, naoMapeado: true, motivo: SEM_REQUISITOS[c] || "falta analisar esta classificação na lei." };
 }
+// Requisitos que são da empresa e não mudam de uma nota para outra. Todos os outros dependem do cliente, do produto ou da operação e
+// são confirmados em cada nota: um requisito novo sem classificação cai no lado seguro (por nota).
+const DA_EMPRESA = new Set(["ictOuFundacao", "objetoSocial", "condicoesImunidade", "instituicaoSuperior", "associacaoClube", "filiacaoDesporto", "socioBrasileiro", "sociosHabilitados", "semSocioPj",
+  "naoSociaDePj", "semOutraAtividade", "operadoraPlano", "regimeEspecifico", "agenteOperador", "cooperativaOptante"]);
+/** O que falta confirmar em cada nota que usa a redução desta declaração: [{ id, texto }], com o texto atual da lei. */
+export function requisitosDaNota(d) {
+  const { itens, alternativa } = requisitosDe(d.cClassTrib);
+  const usados = alternativa && d.requisitos.some((r) => r.id === alternativa.id) ? [alternativa] : itens;
+  return usados.filter((i) => !DA_EMPRESA.has(i.id)).map(({ id, texto }) => ({ id, texto }));
+}
 const msgNaoMapeado = (c) => `O direito ao cClassTrib ${c} (${requisitosDe(c).fundamento}) não pode ser declarado, e a nota com ele não sai fora do DAS. Motivo: ${requisitosDe(c).motivo}`;
 /** Todos os cClassTrib com redução, na ordem da tabela oficial. */
 export const comReducao = () => Object.keys(DADOS.classTrib).filter(temReducao).sort();
@@ -267,6 +278,22 @@ export function crcFormatado(s) {
   return m && Number(m[2]) ? `CRC-${m[1]} ${m[2].padStart(6, "0")}${m[3] ? "/" + m[3] : ""}${m[4] ? "-" + m[4] : ""}` : "";
 }
 
+/** Último dia possível de uma declaração emitida em `em`: 12 meses depois (decisão do escritório, 23/12/2026; a lei não fixa prazo). */
+export function limiteDaDeclaracao(em) {
+  const d = new Date(agoraBelem(new Date(em)).data + "T12:00:00Z"); d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d.toISOString().slice(0, 10);
+}
+/** Vencimento de uma declaração gravada: o informado, nunca além dos 12 meses (as antigas podiam ter prazo maior; nada é regravado). */
+export const vencimentoDe = (d) => (isNaN(Date.parse(d.em)) ? "" : [d.fim, limiteDaDeclaracao(d.em)].sort()[0]); // "" = sem data de emissão, não vale
+
+/** Quem assina a declaração: nome completo e CRC, ou erro. */
+export function contadorResponsavel(b) {
+  const responsavel = String(b.responsavel || "").replace(/\s+/g, " ").trim().slice(0, 120), registro = crcFormatado(b.registro);
+  if (responsavel.split(" ").filter((p) => /^\p{L}{2,}/u.test(p)).length < 2) throw erro("Informe o nome completo do contador responsável pela declaração (nome e sobrenome).");
+  if (!registro) throw erro("Informe o CRC do contador responsável, com a UF e o número (ex.: CRC-PA 012345/O-7).");
+  return { responsavel, registro };
+}
+
 /** Confere e monta a declaração a gravar. b: { cClassTrib, requisitos: {id: true}, responsavel, registro, inicio, fim }; por: usuário do computador. */
 export function montarDeclaracao(b, por, agora = new Date()) {
   const c = String(b.cClassTrib || ""), req = requisitosDe(c);
@@ -274,29 +301,36 @@ export function montarDeclaracao(b, por, agora = new Date()) {
   if (req.naoMapeado) throw erro(msgNaoMapeado(c));
   const m = b.requisitos || {}, falta = req.itens.filter((i) => m[i.id] !== true), alt = !!req.alternativa && m[req.alternativa.id] === true;
   if (falta.length && !alt) throw erro(`A redução não pode ser usada: falta confirmar ${falta.length} requisito(s) de ${req.fundamento}: ${falta.map((i) => i.texto).join(" ")}`);
-  const responsavel = String(b.responsavel || "").replace(/\s+/g, " ").trim().slice(0, 120), registro = crcFormatado(b.registro);
-  if (responsavel.split(" ").filter((p) => /^\p{L}{2,}/u.test(p)).length < 2) throw erro("Informe o nome completo do contador responsável pela declaração (nome e sobrenome).");
-  if (!registro) throw erro("Informe o CRC do contador responsável, com a UF e o número (ex.: CRC-PA 012345/O-7).");
+  const contador = contadorResponsavel(b);
   if (!dataOk(b.inicio) || !dataOk(b.fim)) throw erro("Informe o início e o fim da validade da declaração.");
   if (b.fim < b.inicio) throw erro("O fim da validade da declaração é antes do início.");
+  const limite = limiteDaDeclaracao(agora), hoje = agoraBelem(agora).data;
+  if (b.fim > limite) throw erro(`A declaração vale no máximo 12 meses a partir da emissão: o vencimento pode ser até ${br(limite)}.`);
+  if (b.fim < hoje) throw erro("O vencimento informado já passou: uma declaração vencida não fundamenta nenhuma redução.");
   // O texto de cada requisito vai junto: a declaração mostra o que foi confirmado mesmo se o programa mudar a redação depois.
-  return { cClassTrib: c, fundamento: req.fundamento, requisitos: (alt ? [req.alternativa] : req.itens).map(({ id, texto }) => ({ id, texto })), responsavel, registro, inicio: b.inicio, fim: b.fim, por, em: agora.toISOString() };
+  return { cClassTrib: c, fundamento: req.fundamento, requisitos: (alt ? [req.alternativa] : req.itens).map(({ id, texto }) => ({ id, texto })), ...contador, inicio: b.inicio, fim: b.fim, por, em: agora.toISOString() };
 }
 
 /** Declaração gravada na empresa para o cClassTrib (emp.beneficios é uma lista, um registro por cClassTrib) ou null. */
 export const declaracaoDe = (emp, c) => (emp?.beneficios || []).find((d) => d.cClassTrib === c) || null;
 
 /**
- * A empresa pode usar a redução deste cClassTrib na data? regime: o de regimeDaEmpresa.
+ * A empresa pode usar a redução deste cClassTrib na data (competência)? regime: o de regimeDaEmpresa. A declaração precisa cobrir a
+ * competência E não ter vencido hoje: declaração vencida não fundamenta nota nova, nem de competência antiga.
  * { exige: false } = nada a declarar (sem redução, ou tributo todo no DAS). Senão { exige: true, ok, motivo, declaracao }.
  */
-export function direitoReducao(emp, c, data, regime) {
+export function direitoReducao(emp, c, data, regime, hoje = agoraBelem().data) {
   if (!regime.ibsFora || !temReducao(c)) return { exige: false };
   if (requisitosDe(c).naoMapeado) return { exige: true, ok: false, motivo: msgNaoMapeado(c) };
   if (emp.beneficiosErro) return { exige: true, ok: false, motivo: emp.beneficiosErro };
   const d = declaracaoDe(emp, c), dia = String(data || "").slice(0, 10), nao = (motivo) => ({ exige: true, ok: false, motivo });
   const fund = requisitosDe(c).fundamento;
   if (!d) return nao(`O cClassTrib ${c} dá redução de alíquota, e não há declaração de que a empresa cumpre os requisitos (${fund}). O contador precisa declarar em Configuração, "Direito à redução". Sem o direito, use a classificação sem redução.`);
-  if (!dataOk(dia) || dia < d.inicio || dia > d.fim) return nao(`A declaração do direito à redução do cClassTrib ${c} vale de ${br(d.inicio)} a ${br(d.fim)}, e a competência da nota está fora desse período. O contador precisa renovar a declaração em Configuração.`);
-  return { exige: true, ok: true, motivo: "", declaracao: d };
+  const vence = vencimentoDe(d), renovar = "O contador precisa fazer uma nova declaração em Configuração; ela não é renovada sozinha.";
+  if (!vence) return nao(`A declaração do direito à redução do cClassTrib ${c} não tem data de emissão e não vale. ${renovar}`);
+  if (hoje > vence) return nao(`A declaração do direito à redução do cClassTrib ${c} venceu em ${br(vence)} e não fundamenta novas reduções. ${renovar}`);
+  if (!dataOk(dia) || dia < d.inicio || dia > vence) return nao(`A declaração do direito à redução do cClassTrib ${c} vale de ${br(d.inicio)} a ${br(vence)}, e a competência da nota está fora desse período. ${renovar}`);
+  const { itens, alternativa } = requisitosDe(c), tem = (i) => (d.requisitos || []).some((r) => r.id === i.id), faltam = itens.filter((i) => !tem(i));
+  if (faltam.length && !(alternativa && tem(alternativa))) return nao(`A declaração do cClassTrib ${c} não confirma tudo o que a lei exige (${fund}). Falta: ${faltam.map((i) => i.texto).join(" ")} ${renovar}`);
+  return { exige: true, ok: true, motivo: "", declaracao: { ...d, vence } };
 }
