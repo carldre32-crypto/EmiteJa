@@ -33,7 +33,7 @@ import * as copia from "./copia.js";
 import { decidirIbsCbs, avisosConfiguracao, chaveConfirmacao, origemDosCampos, origemConformeDps } from "./ibscbs-regra.js";
 import { regimeDaEmpresa, faltaIbsCbsNaNfe, avisoIbsCbsNaNfe } from "./regime.js";
 import { faltasNfe, textoFaltas } from "./faltas.js";
-import { declaracaoDe, direitoReducao, montarDeclaracao, requisitosDe } from "./beneficio.js";
+import { comReducao, declaracaoDe, direitoReducao, montarDeclaracao, requisitosDe } from "./beneficio.js";
 
 function ehSea() { try { return sea.isSea(); } catch { return false; } }
 // Pasta onde fica "dados": a do EmiteJa.exe (versão antiga) ou, aberta pelo EmiteJa.bat, a pasta acima de "programa".
@@ -162,9 +162,9 @@ function avisosNfe(emp) {
   return [...new Set([reg.pendencia, falta.length ? `Falta preencher para a NF-e: ${textoFaltas(falta)}.` : "", faltaIbsCbsNaNfe(emp, hoje)])].filter(Boolean);
 }
 
-// Direito à redução do cClassTrib da Configuração, para a tela: o que o contador precisa declarar e a declaração atual.
-function beneficioParaTela(emp) {
-  const c = dig(emp.cClassTrib), req = requisitosDe(c), hoje = agoraBelem().data;
+// Direito à redução de um cClassTrib (sem código: o da Configuração), para a tela: o que o contador precisa declarar e a declaração atual.
+function beneficioParaTela(emp, c = dig(emp.cClassTrib)) {
+  const req = requisitosDe(c), hoje = agoraBelem().data;
   return req && { cClassTrib: c, ...req, exige: direitoReducao(emp, c, hoje, regimeDaEmpresa(emp, hoje)).exige, atual: declaracaoDe(emp, c), erro: emp.beneficiosErro,
     historico: store.historicoBeneficios().filter((l) => l.cClassTrib === c).map(({ n, acao, por, em, declaracao }) => ({ n, acao, por, em, declaracao })) };
 }
@@ -1212,6 +1212,11 @@ const server = http.createServer(async (req, res) => {
       const q = url.searchParams;
       return json(res, 200, { fonte: lc214.FONTE, itens: lc214.pesquisar(q.get("q") || "", { token: TOKEN, soNfse: q.get("nfse") === "1" }) || [] });
     }
+    if (req.method === "GET" && url.pathname === "/api/lc214/reducoes") {
+      const doNbs = (lc214.possiveisPorNbs(store.config().empresa.cNBS) || []).map((f) => f.cClassTrib);
+      return json(res, 200, { itens: comReducao().map((c) => ({ ...lc214.fundamento(c, { token: TOKEN }), doNbs: doNbs.includes(c) })) });
+    }
+    if (req.method === "GET" && url.pathname === "/api/empresa/beneficio") return json(res, 200, { beneficio: beneficioParaTela(store.config().empresa, dig(url.searchParams.get("c"))) });
     if (req.method === "GET" && url.pathname === "/api/lc214/trechos") return json(res, 200, lc214.trechos({ token: TOKEN }));
     if (req.method === "GET" && url.pathname === "/api/lc214/pdf") {
       const q = url.searchParams;

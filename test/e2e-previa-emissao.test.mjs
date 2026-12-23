@@ -68,7 +68,7 @@ test("Declaração: só pelo endereço próprio, com histórico; regime regular 
   await salvar({ crt: 3, beneficios: [{ cClassTrib: "200052", inicio: "2020-01-01", fim: "2030-12-31" }] });
   assert.equal(cfg().beneficios, undefined); assert.equal((await api("/api/estado")).empresa.beneficios.length, 0);
   const falta = await declararReducao(api, ativa, { requisitos: { sociosHabilitados: true } });
-  assert.equal(falta.ok, false); assert.match(falta.erro, /falta confirmar 4 requisito/);
+  assert.equal(falta.ok, false); assert.match(falta.erro, /falta confirmar 5 requisito/);
   assert.equal((await declararReducao(api, "outra")).ok, false);
   const ok = await declararReducao(api, ativa); assert.ok(ok.ok, ok.erro);
   assert.equal(ok.beneficio.atual.responsavel, "Contador de Teste"); assert.ok(!ok.avisosConfig.some((a) => a.campo === "beneficio"));
@@ -78,7 +78,7 @@ test("Declaração: só pelo endereço próprio, com histórico; regime regular 
   const r = await emitir({ previa: v.chave, confirmarServico: true });
   assert.equal(r.status, "autorizada", r.erro || r.motivo); assert.equal(gov.recebidos.length, antes + 1);
   const reg = Object.values(await api("/api/notas")).find((n) => n.chave === r.chave);
-  assert.deepEqual([reg.reducaoAplicada.cClassTrib, reg.reducaoAplicada.reducao.cbs, reg.reducaoAplicada.responsavel, reg.reducaoAplicada.requisitos.length], ["200052", 30, "Contador de Teste", 5]);
+  assert.deepEqual([reg.reducaoAplicada.cClassTrib, reg.reducaoAplicada.reducao.cbs, reg.reducaoAplicada.responsavel, reg.reducaoAplicada.requisitos.length], ["200052", 30, "Contador de Teste", 6]);
   // renovar guarda a anterior; retirar volta a bloquear; a chave da prévia antiga não vale mais
   assert.ok((await declararReducao(api, ativa, { fim: "2027-06-30" })).ok);
   assert.equal((await emitir({ previa: v.chave, confirmarServico: true })).codigo, "previa-mudou");
@@ -121,17 +121,29 @@ test("Tela: declaração em Configuração, regime do servidor na página e impo
   assert.match(await pg.locator("#s-prev").evaluate((e) => e.textContent), /estão em transição/);
   await pg.click('nav.menu button[data-p="p-cfg"]');
   const b = pg.locator("#e-ben"); await b.locator("#ben-salvar").waitFor();
-  assert.equal(await b.locator("[data-requisito]").count(), 6);
+  assert.equal(await b.locator("[data-requisito]").count(), 7);
   await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", "2027-12-31");
   await pg.click("#ben-salvar");
-  await b.getByText("falta confirmar 5 requisito").waitFor();
-  for (const id of ["sociosHabilitados", "semSocioPj", "naoSociaDePj", "semOutraAtividade", "prestadoPelosSocios"]) await b.locator(`[data-requisito="${id}"]`).check();
+  await b.getByText("falta confirmar 6 requisito").waitFor();
+  for (const id of ["profissaoListada", "sociosHabilitados", "semSocioPj", "naoSociaDePj", "semOutraAtividade", "prestadoPelosSocios"]) await b.locator(`[data-requisito="${id}"]`).check();
   if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await b.screenshot({ path: path.join(PRINTS, "declaracao.png") }); }
   await pg.click("#ben-salvar");
   await b.locator("[data-declaracao]").waitFor();
   assert.match(await b.innerText(), /Declarado por Contadora Fulana de Tal \(CRC-PA 012345\/O-7\), válido de 01\/01\/2026 a 31\/12\/2027/);
   t = await previsto();
   assert.match(t, /Redução de 30%/); assert.match(t, /CBS 7,28%/);
+  // qualquer redução da lei: requisitos próprios, declaração em separado e a Configuração sem mudança
+  await pg.click('nav.menu button[data-p="p-cfg"]');
+  assert.match(await pg.locator("#ben-sel optgroup").first().getAttribute("label"), /Do NBS/);
+  await pg.selectOption("#ben-sel", "200029"); await b.locator('[data-requisito="servicoAnexoIII"]').waitFor();
+  assert.equal(await b.locator("[data-requisito]").count(), 1); assert.match(await b.innerText(), /Ver na lei: LC 214\/2025, Art\. 130/);
+  if (PRINTS) await b.screenshot({ path: path.join(PRINTS, "reducao-escolhida.png") });
+  await b.locator('[data-requisito="servicoAnexoIII"]').check();
+  await pg.fill("#ben-resp", "Contadora Fulana de Tal"); await pg.fill("#ben-crc", "CRC-PA 012345/O-7"); await pg.fill("#ben-de", "2026-01-01"); await pg.fill("#ben-ate", "2026-12-31");
+  await pg.click("#ben-salvar"); await b.getByText("Declaradas nesta empresa: 200029 (de 01/01/2026 a 31/12/2026); 200052").waitFor();
+  assert.equal(await pg.inputValue("#ben-sel"), "200029"); assert.equal(cfg().cClassTrib, "200052"); assert.equal(await pg.inputValue("#e-cClassTrib"), "200052");
+  await pg.selectOption("#ben-sel", "410030"); await b.getByText("não pode ser declarado nem usado fora do DAS").waitFor();
+  assert.equal(await pg.locator("#ben-salvar").isVisible(), false);
   // campos do sublimite: só para o CRT 2
   await pg.click('nav.menu button[data-p="p-cfg"]');
   assert.equal(await pg.locator("#e-sublimiteDesde").isVisible(), false);

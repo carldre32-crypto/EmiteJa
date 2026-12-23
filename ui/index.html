@@ -602,8 +602,11 @@ a{color:var(--accent)}
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-plataformaDigital"> Plataforma digital (LC 214/2025, art. 22, § 1º)<span class="hint">Muda a data em que o IBS/CBS passa a ser obrigatório na NFS-e (01/03/2027).</span></label>
       </div>
     </fieldset>
-    <fieldset id="e-ben" hidden>
+    <fieldset id="e-ben">
       <legend>Direito à redução do IBS/CBS (declaração do contador)</legend>
+      <span class="hint">Cada redução da LC 214/2025 tem os seus próprios requisitos. Escolha uma para ver o que a lei exige desta empresa. Escolher aqui não muda o cClassTrib da Configuração.</span>
+      <label><b>Redução</b><select id="ben-sel"></select></label>
+      <div id="ben-declaradas" class="hint"></div>
       <div id="e-ben-corpo" style="display:grid;gap:10px"></div>
     </fieldset>
     <fieldset>
@@ -1000,27 +1003,48 @@ a{color:var(--accent)}
 
   // ---------- direito à redução (servidor: src/beneficio.js) ----------
   const dataPt = (s) => String(s||"").split("-").reverse().join("/");
-  const temDireito = (cct, dia) => { const b = estado && estado.beneficio, a = b && b.cClassTrib===cct && b.atual; return !!a && dia>=a.inicio && dia<=a.fim; };
-  function beneficioVer(){
-    const b = estado.beneficio, corpo = $("e-ben-corpo"); $("e-ben").hidden = !b; if(!b) return;
+  const temDireito = (cct, dia) => { const a = ((estado && estado.empresa || {}).beneficios||[]).find(d => d.cClassTrib===cct); return !!a && dia>=a.inicio && dia<=a.fim; };
+  let benEmp = "", benSel = "";
+  const redPct = (f) => f.pRedCBS===f.pRedIBS ? `${f.pRedCBS}%` : `CBS ${f.pRedCBS}%, IBS ${f.pRedIBS}%`;
+  async function beneficioVer(){
+    const dona = estado.ativa, daConfig = estado.beneficio ? estado.beneficio.cClassTrib : "";
+    if(benEmp!==dona){ benEmp = dona; benSel = ""; }
+    const c = benSel || daConfig, corpo = $("e-ben-corpo"), sel = $("ben-sel"); let itens, b;
+    try {
+      itens = (await api("/api/lc214/reducoes")).itens;
+      b = !c || c===daConfig ? estado.beneficio : (await api("/api/empresa/beneficio?c=" + encodeURIComponent(c))).beneficio;
+    } catch(e){ corpo.replaceChildren(el("div",{class:"result err"}, e.message)); return; }
+    if(estado.ativa!==dona || (benSel || daConfig)!==c) return;                     // trocou de empresa ou de redução enquanto carregava
+    const grupos = [["Do NBS da Configuração (Anexo VIII)", f => f.doNbs], ["Serviços (NFS-e)", f => f.nfse && !f.nfe], ["Serviços e produtos (NFS-e e NF-e)", f => f.nfse && f.nfe], ["Produtos (NF-e)", f => f.nfe], ["Em outro documento", () => true]], resto = [...itens];
+    sel.replaceChildren(el("option",{value:""},"Escolha uma redução"), ...grupos.map(([nome, serve]) => {
+      const deste = resto.filter(serve); deste.forEach(f => resto.splice(resto.indexOf(f), 1));
+      return deste.length ? el("optgroup",{label:nome}, ...deste.map(f => el("option",{value:f.cClassTrib}, `${f.cClassTrib} (${redPct(f)}): ${f.nome}`.slice(0,150)))) : null; }).filter(Boolean));
+    sel.value = c; sel.onchange = () => { benSel = sel.value; beneficioVer(); };
+    const decl = (estado.empresa||{}).beneficios || [];
+    $("ben-declaradas").textContent = decl.length ? "Declaradas nesta empresa: " + decl.map(d => `${d.cClassTrib} (de ${dataPt(d.inicio)} a ${dataPt(d.fim)})`).join("; ") + "." : "Nenhuma redução declarada nesta empresa.";
+    corpo.replaceChildren(); if(!b) return;
+    const f = itens.find(i => i.cClassTrib===b.cClassTrib) || {};
     const caixa = (i) => el("label",{style:"display:flex;gap:8px;align-items:flex-start;color:var(--fg)"}, el("input",{type:"checkbox","data-requisito":i.id,style:"width:auto;flex:none"}), i.texto);
     const campo = (rot, id, attrs) => el("label",{}, el("b",{}, rot), el("input", Object.assign({id}, attrs||{})));
     const msg = el("span",{class:"hint", id:"ben-msg"});
     const mandar = async (extra) => { try { estado = await api("/api/empresa/beneficio", { empresa: estado.ativa, cClassTrib: b.cClassTrib, ...extra }); await carregar(); } catch(e){ msg.textContent = e.message; } };
-    const form = el("details",{}, el("summary",{}, b.atual ? "Renovar ou corrigir a declaração" : "Declarar que a empresa cumpre os requisitos"),
+    const form = el("details",{}, el("summary",{}, b.atual ? "Renovar ou corrigir a declaração" : "O que a lei exige: marque o que a empresa cumpre e grave a declaração"),
       el("div",{style:"display:grid;gap:10px;margin-top:10px"}, ...b.itens.map(caixa), b.alternativa ? el("b",{},"Ou, no lugar de todos os itens acima:") : null, b.alternativa ? caixa(b.alternativa) : null,
         el("div",{class:"grid"}, campo("Contador responsável (nome completo)","ben-resp"), campo("CRC","ben-crc",{placeholder:"CRC-PA 012345/O-7"}), campo("Vale de","ben-de",{type:"date"}), campo("Até","ben-ate",{type:"date"})),
         el("div",{class:"row"}, el("button",{type:"button",class:"btn primary",id:"ben-salvar",onclick:() => mandar({
           requisitos: Object.fromEntries([...form.querySelectorAll("[data-requisito]")].map(x => [x.dataset.requisito, x.checked])), responsavel: $("ben-resp").value, registro: $("ben-crc").value, inicio: $("ben-de").value, fim: $("ben-ate").value })}, "Gravar declaração"))));
-    form.open = b.exige && !b.atual; form.hidden = b.naoMapeado;
+    form.open = !b.atual; form.hidden = b.naoMapeado;
     const linhas = (b.historico||[]).map(l => el("li",{}, `${l.n}. ${new Date(l.em).toLocaleString("pt-BR")}, por ${l.por}: ` + (l.declaracao ? `declarado por ${l.declaracao.responsavel} (${l.declaracao.registro}), de ${dataPt(l.declaracao.inicio)} a ${dataPt(l.declaracao.fim)}` : "declaração retirada")));
     corpo.replaceChildren(...[
+      f.url && f.pagina ? el("a",{href:linkLei(f), target:"_blank", rel:"noopener"}, `Ver na lei: ${f.lc214}`) : null,
       el("span",{class:"hint"}, `O cClassTrib ${b.cClassTrib} dá redução de alíquota (${b.fundamento}). O CNAE, o NBS e o cClassTrib não provam o direito: quem confirma é o contador.`
         + (b.exige ? " Sem declaração válida, a nota com redução não sai." : " Hoje esta empresa não usa redução (o IBS e a CBS seguem o DAS), então a declaração não é exigida.")),
       b.atual ? el("div",{class:"result ok","data-declaracao":""}, `Declarado por ${b.atual.responsavel}${b.atual.registro ? " (" + b.atual.registro + ")" : ""}, válido de ${dataPt(b.atual.inicio)} a ${dataPt(b.atual.fim)}. Gravado por ${b.atual.por}.`,
         el("div",{class:"row"}, el("button",{type:"button",class:"btn small danger",id:"ben-retirar",onclick:() => mandar({ remover: true })},"Retirar declaração"))) : null,
       b.erro ? el("div",{class:"result err"}, b.erro) : null,
-      b.naoMapeado ? el("div",{class:"result err"}, "O EmiteJá ainda não tem os requisitos legais desta redução, então ela não pode ser declarada nem usada fora do DAS.") : null,
+      b.naoMapeado ? el("div",{class:"result err"}, `Este código não pode ser declarado nem usado fora do DAS: ${b.motivo}`) : null,
+      !b.naoMapeado ? el("span",{class:"hint"}, "Requisito sobre o cliente, o produto ou a operação precisa ser conferido em cada nota: a declaração vale para a empresa toda."
+        + (f.nfe ? " O EmiteJá ainda não monta o IBS/CBS na NF-e; para produtos, a declaração só fica pronta no cadastro." : "") + (!f.nfse && !f.nfe ? " Pela tabela oficial, este código não vai em NFS-e nem em NF-e." : "")) : null,
       form, linhas.length ? el("details",{"data-historico":""}, el("summary",{}, `Histórico das declarações (${linhas.length})`), el("ul",{class:"hint"}, ...linhas)) : null, msg].filter(Boolean));
   }
 

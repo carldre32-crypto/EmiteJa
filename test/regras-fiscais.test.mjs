@@ -26,7 +26,7 @@ const PURO = { ...BASE, crt: 1, regIbsCbs: "1" }, HIBRIDO = { ...PURO, regIbsCbs
 const NORMAL = { ...BASE, crt: 3 }, MEI = { ...BASE, crt: 4 }, SUBLIMITE = { ...BASE, crt: 2, regIbsCbs: "1", sublimiteDesde: "2026-07" };
 const TOMA = { doc: "44641193000135", nome: "TOMADOR", cep: "66010000", logradouro: "RUA A", numero: "1", bairro: "CENTRO", cMun: "1501402" };
 const nota = (competencia, mais = {}) => ({ competencia, valor: 1000, descricao: "SERVICOS CONTABEIS", retencao: 1, toma: TOMA, ...mais });
-const REQ = { sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true };
+const REQ = { profissaoListada: true, sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true };
 const declarar = (mais = {}) => R.montarDeclaracao({ cClassTrib: "200052", requisitos: REQ, responsavel: "Contador Xavier", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: "2027-12-31", ...mais }, "u em pc");
 const comDireito = (emp, mais) => ({ ...emp, beneficios: [declarar(mais)] });
 const dps = (emp, d, extra = {}) => R.montarDps(emp, d, { tpAmb: 2, serie: 1, nDPS: 1, ...extra }).xml;
@@ -89,7 +89,7 @@ test("3 e 5. Regime regular com o direito declarado: redução de 30% na conta e
 test("6. Regime regular sem o direito: a redução não é calculada e a nota não sai; CNAE, NBS e cClassTrib não bastam", () => {
   for (const tpAmb of [1, 2]) {
     const d = R.decidirIbsCbs(NORMAL, nota("2026-12-01"), tpAmb);
-    assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não há declaração.*art\. 127, § 1º, II/);
+    assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /não há declaração.*art\. 127, caput e § 1º, II/);
   }
   const p = previa(NORMAL, nota("2026-12-01"));
   assert.equal(p.valores, null); assert.equal(p.situacao, "sem-calculo"); assert.ok(p.avisos.some((a) => a.campo === "direito"));
@@ -323,8 +323,27 @@ test("Cada redução da NFS-e tem requisitos próprios do seu artigo; sem requis
   }
   assert.equal(conjuntos.size, doAnexo.length);                                       // nenhum conjunto repetido
   // redução fora do mapa: não declara e a nota não sai fora do DAS; a confirmação genérica antiga não existe mais
-  assert.throws(() => declarar({ cClassTrib: "200004", requisitos: { requisitosLegais: true } }), /ainda não tem os requisitos legais/);
-  assert.match(R.direitoReducao({ beneficios: [{ cClassTrib: "200004", inicio: "2020-01-01", fim: "2030-01-01" }] }, "200004", "2026-12-01", R.regimeDaEmpresa(NORMAL, "2026-12")).motivo, /ainda não tem os requisitos/);
+  assert.throws(() => declarar({ cClassTrib: "200055", requisitos: { requisitosLegais: true } }), /não pode ser declarado.*autônomo/);
+  assert.match(R.direitoReducao({ beneficios: [{ cClassTrib: "200055", inicio: "2020-01-01", fim: "2030-01-01" }] }, "200055", "2026-12-01", R.regimeDaEmpresa(NORMAL, "2026-12")).motivo, /não pode ser declarado.*autônomo/);
+});
+
+test("Todas as reduções da tabela oficial: requisitos do próprio artigo ou o motivo de não ter; declarar uma não libera outra", () => {
+  const tab = require(path.join(RAIZ, "src/lc214-dados.json")).classTrib, todas = R.comReducao(), sem = todas.filter((c) => R.requisitosDe(c).naoMapeado);
+  assert.equal(todas.length, 66); assert.deepEqual(sem, ["200055", "200056", "410028", "410029", "410030", "410031"]);
+  for (const c of sem) { assert.ok(!R.requisitosDe(c).itens.length); assert.doesNotMatch(R.requisitosDe(c).motivo, /falta analisar/, c); }
+  const vistos = new Set();
+  for (const c of todas.filter((x) => !sem.includes(x))) {
+    const q = R.requisitosDe(c), artigo = tab[c].lc214.match(/\d+/)[0], itens = [...q.itens, ...(q.alternativa ? [q.alternativa] : [])];
+    assert.match(q.fundamento + " " + itens.map((i) => i.texto).join(" "), new RegExp(`\\b${artigo}\\b`), c);
+    assert.equal(new Set(itens.map((i) => i.id)).size, itens.length, c);
+    if (tab[c].anexo && !/§ [34]º/.test(tab[c].lc214)) assert.match(itens.map((i) => i.texto).join(" "), new RegExp(`Anexo ${tab[c].anexo}\\b`), `${c}: anexo ${tab[c].anexo}`);
+    vistos.add(q.itens.map((i) => i.texto).join("|"));
+  }
+  assert.equal(vistos.size, todas.length - sem.length);
+  // a declaração de uma redução de produto não dá direito ao 200052, e não faz o NBS da contabilidade aceitar outro código
+  const q = R.requisitosDe("200034"), d = declarar({ cClassTrib: "200034", requisitos: Object.fromEntries(q.itens.map((i) => [i.id, true])) });
+  assert.match(R.decidirIbsCbs({ ...NORMAL, beneficios: [d] }, nota("2026-12-01"), 1).mensagens.join(" "), /200052.*não há declaração/);
+  assert.equal(R.decidirIbsCbs({ ...NORMAL, cClassTrib: "200034", beneficios: [d] }, nota("2026-12-01"), 2).situacao, "bloquear");
 });
 
 test("Responsável pela declaração: nome completo e CRC com UF e número", () => {

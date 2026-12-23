@@ -103,7 +103,7 @@ export async function abrirPrograma(srv, { base, env = {} } = {}) {
 
 // Declaração do contador de que a empresa tem direito à redução do cClassTrib 200052 (LC 214/2025, art. 127).
 export const declararReducao = (api, empresa, extra = {}) => api("/api/empresa/beneficio", { empresa, cClassTrib: "200052", responsavel: "Contador de Teste", registro: "CRC-PA 012345/O-7", inicio: "2026-01-01", fim: "2028-12-31",
-  requisitos: { sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true }, ...extra });
+  requisitos: { profissaoListada: true, sociosHabilitados: true, semSocioPj: true, naoSociaDePj: true, semOutraAtividade: true, prestadoPelosSocios: true }, ...extra });
 
 // Etapa 7: a emissão de NFS-e fica em cinco seções que abrem e fecham (só a 1ª começa aberta).
 // Abre a seção pelo título, como a pessoa faz, antes de mexer nos campos dela.

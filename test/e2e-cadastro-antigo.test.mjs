@@ -128,7 +128,7 @@ test("Histórico das declarações: só acrescenta; linha mudada, retirada ou ar
   const f = path.join(PASTA, "declaracoes-beneficio.jsonl"), linhas = () => fs.readFileSync(f, "utf8").trim().split("\n");
   assert.ok((await declararReducao(api, CNPJ)).ok); const l1 = linhas()[0];
   assert.ok((await declararReducao(api, CNPJ, { responsavel: "Outra Contadora" })).ok); assert.equal(linhas()[0], l1); assert.equal(linhas().length, 2);
-  const [a, b] = linhas().map((x) => JSON.parse(x)); assert.equal(b.anterior, a.hash); assert.deepEqual([a.declaracao.responsavel, a.declaracao.registro, a.declaracao.requisitos.length], ["Contador de Teste", "CRC-PA 012345/O-7", 5]);
+  const [a, b] = linhas().map((x) => JSON.parse(x)); assert.equal(b.anterior, a.hash); assert.deepEqual([a.declaracao.responsavel, a.declaracao.registro, a.declaracao.requisitos.length], ["Contador de Teste", "CRC-PA 012345/O-7", 6]);
   assert.equal(cfg().empresa.beneficios, undefined); assert.equal((await ver()).situacao, "ok");
   const bom = fs.readFileSync(f, "utf8");
   for (const [nome, ruim] of [["mudada", bom.replace("Contador de Teste", "Contador Trocado")], ["última retirada", l1 + "\n"], ["primeira retirada", linhas()[1] + "\n"], ["apagado", null]]) {
