@@ -33,6 +33,8 @@ export function emissorFalso() {
           gov.modo = "normal";
           return gov.aoReceber(() => { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ erros: [{ Codigo: "E0001", Descricao: "Recusa de teste" }] })); });
         }
+        // recusas programadas pelo teste (uma por envio), antes de responder como sempre
+        if (gov.recusas?.length) { gov.aoRecusar?.(); res.writeHead(400, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ erros: [{ Codigo: gov.recusas.shift(), Descricao: "Recusa programada do teste" }] })); }
         if (/<cTribMun>/.test(xml)) {
           res.writeHead(400, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ erros: [{ Codigo: "E0314", Descricao: "Código de tributação municipal não cadastrado para o município" }] }));
@@ -47,6 +49,11 @@ export function emissorFalso() {
           : `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><nNFSe>${n}</nNFSe><dhProc>${gov.dhProc || new Date().toISOString()}</dhProc><cStat>100</cStat>${gov.emit ? emitFalso(gov.emit) : ""}</infNFSe></NFSe>`;
         res.writeHead(201, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ chaveAcesso: chave, nfseXmlGZipB64: zlib.gzipSync(nfse).toString("base64"), alertas: [] }));
+      }
+      // gov.consulta { chave, nfse }: a NFS-e que as consultas (por DPS e por chave) devolvem
+      if (req.method === "GET" && gov.consulta && /\/(dps|nfse)\/\w+$/.test(req.url)) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ chaveAcesso: gov.consulta.chave, nfseXmlGZipB64: zlib.gzipSync(gov.consulta.nfse).toString("base64") }));
       }
       res.writeHead(404); res.end("{}");
     });

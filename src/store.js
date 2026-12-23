@@ -232,7 +232,8 @@ function lojaEmpresa(pasta) {
     avancar(tipo, tpAmb, numero) {
       this.atualizarConfig((c) => { const g = tipo === "nfse" ? c.nfse : c.nfe; if (!(Number(g.proximo[tpAmb]) > numero)) g.proximo[tpAmb] = numero + 1; });
     },
-    // Documentos de cada nota: <ambiente>/<ano>/<competência AAAA-MM>/<id da nota>/ (dps.xml, nfse.xml, eventos, danfse.pdf).
+    // Documentos de cada nota: <ambiente>/<ano>/<competência AAAA-MM>/<id da nota>/ (dps-tentativa-*.xml, dps-autorizada.xml, nfse.xml,
+    // eventos, danfse.pdf). O dps.xml é das notas emitidas até 12/2026: guardava a primeira tentativa, mesmo recusada (use lerDps).
     // Cada arquivo é gravado uma única vez e tem o SHA-256 anotado em manifesto.json; o conteúdo fiscal nunca é reescrito.
     pastaNota(reg) {
       const comp = competenciaDe(reg);
@@ -247,7 +248,7 @@ function lojaEmpresa(pasta) {
         let final = nome;
         if (man[nome] && man[nome].sha256 !== hash) {
           // Já existe um documento com esse nome e conteúdo diferente: o original fica como está e o novo ganha outro nome.
-          if (Object.values(man).some((m) => m.sha256 === hash)) return path.join(dir, nome);
+          if (Object.values(man).some((m) => m.sha256 === hash)) return path.join(dir, Object.keys(man).find((k) => man[k].sha256 === hash));
           const [base, ext] = [nome.replace(/\.[^.]+$/, ""), nome.match(/\.[^.]+$/)?.[0] || ""];
           final = `${base}-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}${ext}`;
         } else if (man[nome]) return path.join(dir, nome);
@@ -267,6 +268,20 @@ function lojaEmpresa(pasta) {
     },
     manifesto(reg) { return ler(path.join(this.pastaNota(reg), "manifesto.json"), {}); },
     salvarXml(reg, tipo, xml) { return this.salvarArquivo(reg, `${tipo}.xml`, xml); },
+    /**
+     * A DPS da nota: { nome, xml, exata }. Numa nota autorizada é a transmitida que o governo autorizou, achada pela assinatura
+     * que veio dentro da NFS-e (exata: true). Vale também para notas antigas, em que o dps.xml pode ser o de uma tentativa
+     * recusada: nada é regravado. Sem essa assinatura para comparar: a definitiva, a tentativa autorizada, o dps.xml antigo ou a última tentativa.
+     */
+    lerDps(reg) {
+      const assinatura = (x) => (String(x || "").match(/<SignatureValue[^>]*>([^<]+)</) || [])[1]?.replace(/\s+/g, "") || "";
+      const daNota = assinatura((String(this.lerXml(reg, "nfse") || "").match(/<DPS[\s>][\s\S]*?<\/DPS>/) || [])[0]);
+      const t = reg.tentativas || [], nomes = [...new Set(["dps-autorizada.xml", ...t.filter((x) => x.resultado === "autorizada").map((x) => x.arquivo), "dps.xml",
+        ...t.map((x) => x.arquivo).reverse(), ...Object.keys(this.manifesto(reg)).filter((k) => /^dps.*\.xml$/.test(k))].filter(Boolean))];
+      const docs = nomes.map((nome) => ({ nome, xml: this.lerArquivo(reg, nome)?.toString("utf8") })).filter((x) => x.xml);
+      const certa = daNota && docs.find((x) => assinatura(x.xml) === daNota), doc = certa || docs[0];
+      return doc ? { ...doc, exata: daNota ? !!certa : null } : null;
+    },
     lerXml(reg, tipo) { const b = this.lerArquivo(reg, `${tipo}.xml`); return b ? b.toString("utf8") : null; },
     salvarPdf(reg, nome, buf) { return this.salvarArquivo(reg, `${nome}.pdf`, buf); },
     lerPdf(reg, nome) { return this.lerArquivo(reg, `${nome}.pdf`); },
@@ -385,7 +400,7 @@ export function criarStore(base) {
     },
   };
   // Atalhos para a empresa selecionada.
-  for (const k of ["config", "salvarConfig", "atualizarConfig", "historicoBeneficios", "declararBeneficio", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
+  for (const k of ["config", "salvarConfig", "atualizarConfig", "historicoBeneficios", "declararBeneficio", "notas", "nota", "salvarNota", "salvarXml", "lerXml", "lerDps", "salvarPdf", "lerPdf", "salvarArquivo", "lerArquivo", "manifesto", "pastaNota", "mudarConfirmacao", "tomadores", "mudarTomador", "excluirTomador", "reservar", "avancar", "minimoLivre"]) loja[k] = (...a) => atual[k](...a);
   Object.defineProperty(loja, "pfxPath", { get: () => atual.pfxPath });
   return loja;
 }

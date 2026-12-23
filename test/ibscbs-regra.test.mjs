@@ -41,11 +41,11 @@ test("Simples, serviço contábil (17.19): facultativo até 31/12/2026, obrigat�
 
 test("Simples, subitens 1.03, 1.05, 1.09 e 16.01: só a partir de 01/03/2027 (§ 1º, II)", () => {
   for (const c of ["010301", "010501", "010901", "160101"]) {
-    assert.equal(sit({ ...SIMPLES, cTribNac: c }, nota("2027-02-28")), "confirmar", c);
-    assert.equal(sit({ ...SIMPLES, cTribNac: c }, nota("2027-03-01")), "bloquear", c);
+    assert.equal(sit({ ...SIMPLES, cNBS: "", cTribNac: c }, nota("2027-02-28")), "confirmar", c);
+    assert.equal(sit({ ...SIMPLES, cNBS: "", cTribNac: c }, nota("2027-03-01")), "bloquear", c);
   }
   // o código da nota vale mais que o da Configuração
-  assert.equal(sit(SIMPLES, nota("2027-02-01", { cTribNac: "010501" })), "confirmar");
+  assert.equal(sit(SIMPLES, nota("2027-02-01", { cTribNac: "010501", cNBS: "111032100" })), "confirmar");
 });
 
 test("Simples, plataforma digital: 01/03/2027 (§ 1º, II); MEI segue o Simples", () => {
@@ -62,8 +62,8 @@ test("Fora do Simples: cada alínea do inciso III com a sua data (sem regra gen�
   assert.equal(sit(NORMAL, nota("2026-10-01")), "bloquear");
   // b) 1.03/1.05/1.09 e c) 16.01: 01/03/2027
   for (const c of ["010301", "010501", "010901", "160101"]) {
-    assert.equal(sit({ ...NORMAL, cTribNac: c }, nota("2026-12-15")), "confirmar", c);
-    assert.equal(sit({ ...NORMAL, cTribNac: c }, nota("2027-03-01")), "bloquear", c);
+    assert.equal(sit({ ...NORMAL, cNBS: "", cTribNac: c }, nota("2026-12-15")), "confirmar", c);
+    assert.equal(sit({ ...NORMAL, cNBS: "", cTribNac: c }, nota("2027-03-01")), "bloquear", c);
   }
   // a) plataforma digital: 01/03/2027
   assert.equal(sit({ ...NORMAL, plataformaDigital: true }, nota("2027-01-15")), "confirmar");
@@ -181,7 +181,7 @@ test("cIndOp: 6 dígitos (XSD 1.02); obrigatório se o cClassTrib é tributado (
   assert.equal(R.decidirIbsCbs({ ...SIMPLES, ...GRUPO }, nota("2026-12-02")).situacao, "ok");
   assert.equal(R.decidirIbsCbs({ ...SIMPLES, ...GRUPO, cIndOp: undefined }, nota("2026-12-02")).situacao, "bloquear");
   // cClassTrib sem tributação (820007, que o Anexo VIII relaciona ao NBS 109058000): cIndOp não pode ir; sem ele, passa
-  const naoTrib = { ...SIMPLES, cstIbsCbs: "820", cClassTrib: "820007", cNBS: "109058000" };
+  const naoTrib = { ...SIMPLES, cstIbsCbs: "820", cClassTrib: "820007", cNBS: "109058000", cTribNac: "172001" };
   const comInd = R.decidirIbsCbs({ ...naoTrib, cIndOp: "100301" }, nota("2026-12-02"));
   assert.equal(comInd.situacao, "bloquear"); assert.match(comInd.mensagens.join(" "), /não pode ir na nota \(regra E0859/);
   assert.equal(R.decidirIbsCbs(naoTrib, nota("2026-12-02")).situacao, "ok");
@@ -265,8 +265,8 @@ test("NBS x cClassTrib pelo Anexo VIII v1.02: só o que o anexo relaciona ao NBS
   assert.equal(sit(comNbs("113022100", "200", "200052"), nota("2026-12-02")), "ok");
   // 109058000: só 200052 e 820007 (versão 1.02); 000001, que a Calculadora aceitaria, não
   assert.deepEqual(ANEXO_VIII.nbs["109058000"].cClassTrib, ["200052", "820007"]);
-  assert.equal(sit(comNbs("109058000", "200", "200052"), nota("2026-12-02")), "ok");
-  assert.equal(sit(comNbs("109058000", "820", "820007", ""), nota("2026-12-02")), "ok");
+  assert.equal(sit({ ...comNbs("109058000", "200", "200052"), cTribNac: "172001" }, nota("2026-12-02")), "ok");
+  assert.equal(sit({ ...comNbs("109058000", "820", "820007", ""), cTribNac: "172001" }, nota("2026-12-02")), "ok");
   assert.equal(sit(comNbs("109058000", "000", "000001"), nota("2026-12-02")), "bloquear");
   assert.equal(sit(comNbs("109058000", "200", "200028"), nota("2026-12-02")), "bloquear");
   // a tabela antiga e a união com "gerais" não existem mais
@@ -385,4 +385,40 @@ test("Origem fiscal acompanha a DPS enviada: campo retirado no reenvio fica vazi
   for (const k of ["cTribNac", "cNBS", "cst", "cClassTrib", "cIndOp"]) assert.deepEqual(o[k], antes[k], k);
   // nada retirado: igual ao de antes
   assert.deepEqual(R.origemConformeDps(antes, xml.replace("<cNBS>", "<cTribMun>001</cTribMun><cNBS>"), tent), antes);
+});
+
+// ---------- NBS x serviço (Anexo VIII v1.02) ----------
+test("NBS x serviço: incompatibilidade confirmada bloqueia nos dois ambientes; a combinação certa passa", () => {
+  const emp = { ...SIMPLES, ...GRUPO };
+  assert.equal(Object.keys(ANEXO_VIII.itens).length, 208);
+  assert.deepEqual(ANEXO_VIII.itens["1719"], ["113022100", "113022200", "113022300"]);
+  for (const amb of [1, 2]) {
+    const d = R.decidirIbsCbs({ ...emp, cNBS: "109058000" }, nota("2026-12-16"), amb); // o caso achado na auditoria da NFS-e 22
+    assert.equal(d.situacao, "bloquear");
+    assert.match(d.mensagens.join(" "), /NBS 109058000 não combina com o serviço 171901: .*do item 15\.06, 17\.20, não do 17\.19\. Para o 17\.19, o anexo relaciona: 113022100, 113022200, 113022300\..*\(NBS da Configuração\.\)/);
+    for (const n of ["113022100", "113022200", "113022300"]) assert.equal(R.decidirIbsCbs({ ...emp, cNBS: n }, nota("2026-12-16"), amb).situacao, "ok", n);
+    assert.equal(R.decidirIbsCbs({ ...emp, cNBS: "109058000", cTribNac: "172001" }, nota("2026-12-16"), amb).situacao, "ok");
+  }
+});
+
+test("NBS x serviço: vale o NBS da nota (cópia certa sai com a Configuração errada, e o contrário não); nada é alterado", () => {
+  const errada = { ...SIMPLES, ...GRUPO, cNBS: "109058000" }, antes = JSON.stringify(errada);
+  assert.equal(R.decidirIbsCbs(errada, nota("2026-12-16", { cNBS: "113022100" }), 2).situacao, "ok"); // como saiu a NFS-e 22
+  const d = R.decidirIbsCbs({ ...SIMPLES, ...GRUPO }, nota("2026-12-16", { cNBS: "109058000" }), 2);
+  assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens.join(" "), /\(NBS desta nota\.\)/);
+  assert.equal(JSON.stringify(errada), antes);
+  const av = R.avisosConfiguracao(errada, "2026-12-16").find((a) => a.campo === "cNBS");
+  assert.equal(av.nivel, "bloqueio"); assert.match(av.texto, /não combina com o serviço 171901/);
+  assert.ok(!R.avisosConfiguracao({ ...errada, cNBS: "113022100" }, "2026-12-16").some((a) => a.campo === "cNBS"));
+});
+
+test("NBS x serviço: vale também sem o grupo IBS/CBS; NBS ou item fora do Anexo VIII só avisa", () => {
+  const d = R.decidirIbsCbs({ ...SIMPLES, cNBS: "109058000" }, nota("2026-12-16"), 2);
+  assert.equal(d.situacao, "bloquear"); assert.match(d.mensagens[0], /não combina/);
+  assert.equal(R.decidirIbsCbs({ ...SIMPLES, cNBS: "" }, nota("2026-12-16"), 2).situacao, "confirmar"); // sem NBS e sem grupo: segue a regra de antes
+  const nbsFora = R.nbsDoServico("102020000", "171901"), itemFora = R.nbsDoServico("113022100", "990101");
+  assert.deepEqual([nbsFora.situacao, itemFora.situacao], ["sem-correlacao", "sem-correlacao"]);
+  assert.equal(R.nbsDoServico(ANEXO_VIII.itens["990201"][0], "990201").situacao, "ok"); // itens 99 vão com 6 dígitos
+  const a = R.decidirIbsCbs({ ...SIMPLES, cNBS: "102020000" }, nota("2026-12-16"), 2);
+  assert.equal(a.situacao, "confirmar"); assert.match(a.avisos.join(" "), /não permite conferir se o NBS 102020000 combina com o serviço 171901/);
 });

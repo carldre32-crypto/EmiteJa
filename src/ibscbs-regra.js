@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import DADOS from "./lc214-dados.json";
 import ANEXO_B from "./anexo-b.json";
 import CINDOP from "./cindop.json";
-import { classTribDoNbs, nbsNoAnexoB, FONTE_ANEXO_VIII } from "./nbs-correlacao.js";
+import { classTribDoNbs, nbsDoServico, nbsNoAnexoB, FONTE_ANEXO_VIII } from "./nbs-correlacao.js";
 import { CRONOGRAMA } from "./ibscbs-cronograma.js";
 import { agoraBelem, docValido } from "./nfe.js";
 import { regimeDaEmpresa } from "./regime.js";
@@ -189,6 +189,19 @@ function faltaTomador(rt, toma) {
   return falta.length ? `Com o indicador da operação (cIndOp) ${rt.cIndOp}, o local do IBS/CBS é o endereço do tomador, e o Emissor Nacional recusa a nota sem esse endereço (regra E0239). Falta no tomador: ${falta.join(", ")}.` : "";
 }
 
+/**
+ * NBS x serviço da nota (Anexo VIII): { erro, aviso } em texto. erro = incompatibilidade confirmada (bloqueia nos dois ambientes);
+ * aviso = o anexo não tem o item ou o NBS, então não dá para afirmar. Sem NBS ou sem serviço válido, nada aqui: outras regras cuidam.
+ */
+function conferirNbsDoServico(cNBS, cTribNac) {
+  const nbs = dig(cNBS), serv = dig(cTribNac);
+  if (nbs.length !== 9 || serv.length !== 6) return {};
+  const r = nbsDoServico(nbs, serv);
+  if (r.situacao === "incompativel") return { erro: `O NBS ${nbs} não combina com o serviço ${serv}: pelo Anexo VIII v1.02 da NFS-e, ele é do item ${r.itensDoNbs.slice(0, 6).join(", ")}${r.itensDoNbs.length > 6 ? " e outros" : ""}, não do ${r.item}. Para o ${r.item}, o anexo relaciona: ${r.admitidos.slice(0, 8).join(", ")}${r.admitidos.length > 8 ? ` e mais ${r.admitidos.length - 8}` : ""}. Confira com o contador e corrija o NBS ou o código do serviço; o EmiteJá não troca sozinho.` };
+  if (r.situacao === "sem-correlacao") return { aviso: `O Anexo VIII v1.02 não permite conferir se o NBS ${nbs} combina com o serviço ${serv} (${r.item ? "o NBS" : "o item do serviço"} não está no anexo). Confira com o contador.` };
+  return {};
+}
+
 const msgNbsForaDoAnexoB = (nbs) => `O NBS ${nbs} não existe na lista NBS do Anexo B v1.01 da NFS-e: o Emissor Nacional recusa (regra E0316). Use um NBS da lista oficial.`;
 
 /**
@@ -244,6 +257,9 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
   const nbs = dig(d.cNBS || emp.cNBS), regime = regimeDaEmpresa(emp, comp);
   if (regime.pendencia) return { ...base, situacao: "bloquear", mensagens: [regime.pendencia] };
   if (nbs.length === 9 && !nbsNoAnexoB(nbs)) return { ...base, situacao: "bloquear", mensagens: [msgNbsForaDoAnexoB(nbs)] };
+  const nbsServ = conferirNbsDoServico(nbs, d.cTribNac || emp.cTribNac);
+  if (nbsServ.erro) nbsServ.erro += dig(d.cNBS) ? " (NBS desta nota.)" : " (NBS da Configuração.)";
+  if (nbsServ.aviso) base.avisos.push(nbsServ.aviso);
   if (sujos.length)
     return { ...base, situacao: "bloquear", mensagens: [`IBS/CBS com caracteres que não são números ${origem === "nota" ? "nesta nota" : "na Configuração"}: ${sujos.join(", ")}. Corrija antes de emitir.`] };
   if (preenchidoPelaMetade(emp, d))
@@ -254,6 +270,7 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
     const direito = direitoReducao(emp, rt.cClassTrib, comp, regime), semToma = faltaTomador(imovelNaContabilidade(rt.cIndOp, nbs, d.cTribNac || emp.cTribNac) ? { ...rt, cIndOp: "100301" } : rt, d.toma);
     if (direito.exige && !direito.ok) p.push(direito.motivo);
     if (semToma) p.push(semToma);
+    if (nbsServ.erro) p.push(nbsServ.erro);
     if (p.length) return { ...base, situacao: "bloquear", mensagens: p };
     const ind = conferirIndOp(rt.cIndOp, tpAmb), corr = classTribDoNbs(nbs);
     base.avisos.push(...ind.avisos);
@@ -270,6 +287,7 @@ export function decidirIbsCbs(emp = {}, d = {}, tpAmb) {
     return { ...base, situacao: "ok", mensagens: [] };
   }
   if (indeterminado) return { ...base, situacao: "bloquear", mensagens: [indeterminado] };
+  if (nbsServ.erro) return { ...base, situacao: "bloquear", mensagens: [nbsServ.erro] };
   if (origem === "nota" && (daEmpresa.cst || daEmpresa.cClassTrib))
     return { ...base, situacao: "bloquear", mensagens: ["Esta nota está sem classificação IBS/CBS, mas a Configuração tem uma. O EmiteJá não escolhe entre as duas: preencha a classificação na nota ou emita sem ela por uma nota nova."] };
   if (comp >= desde)
@@ -303,6 +321,9 @@ export function avisosConfiguracao(emp = {}, hoje = agoraBelem().data) {
   if (!dig(emp.cTribMun)) av("cTribMun", "Sem código municipal: a nota mostra o nome nacional do serviço, e não o usado pela prefeitura (se a nota copiada não trouxer o código).");
   const categoria = categoriaDaEmpresa(emp), regime = regimeDaEmpresa(emp, hoje);
   if (regime.pendencia) a.push({ campo: "crt", nivel: "bloqueio", texto: regime.pendencia });
+  const nbsServ = conferirNbsDoServico(emp.cNBS, emp.cTribNac);
+  if (nbsServ.erro) a.push({ campo: "cNBS", nivel: "bloqueio", texto: nbsServ.erro });
+  if (nbsServ.aviso) av("cNBS", nbsServ.aviso);
   for (const f of faltasNfse(emp, hoje)) a.push({ campo: f.campo, nivel: "bloqueio", texto: `Falta preencher: ${f.nome}.` });
   const { desde, regra, indeterminado } = inicioObrigatoriedade({ categoria, cTribNac: emp.cTribNac, plataformaDigital: emp.plataformaDigital === true });
   if (preenchidoPelaMetade(emp, {})) a.push({ campo: "ibsCbs", nivel: "bloqueio", texto: "IBS/CBS preenchido pela metade: CST (3 dígitos) e cClassTrib (6 dígitos) vão juntos. Enquanto estiver assim, nenhuma NFS-e sai." });

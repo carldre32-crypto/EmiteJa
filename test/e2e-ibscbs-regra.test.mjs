@@ -58,7 +58,7 @@ test("2027, sem classificação: bloqueado mesmo confirmando (serviço contábil
   assert.equal(r.ok, false); assert.match(r.erro, /Nenhuma nota foi enviada. A partir de 01\/01\/2027 o grupo IBS\/CBS é obrigatório/);
   assert.equal(gov.recebidos.length, antes);
   // subitem 1.05 (licenciamento de programa) no Simples só a partir de 01/03/2027: ainda pede confirmação
-  const sw = await emitir({ ...DADOS, cTribNac: "010501", competencia: "2027-01-05" });
+  const sw = await emitir({ ...DADOS, cTribNac: "010501", cNBS: "111032100", competencia: "2027-01-05" });
   assert.equal(sw.codigo, "confirmar-sem-ibscbs");
 });
 

@@ -588,7 +588,6 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
   }
   const r = res.r;
   if (!r.autorizada && numeroDpsUsado(r.erros)) {
-    store.salvarXml(reg, "dps", r.assinado);
     // E0014: a DPS com este número já existe no governo. Se o próprio EmiteJá já transmitiu este número antes, aquele
     // envio pode ter gerado a NFS-e: não pula para o número seguinte. A nota fica pendente (precisa consultar).
     const antes = envioAnteriorDoNumero(reg);
@@ -605,7 +604,8 @@ async function emitirNFSeUmaVez(b, { tpAmb, emp, cert, procuracao, subst, origin
     if (opc.semIm && !(r.erros || []).some((m) => /E0120/.test(m))) c2.empresa.imNaDps = false;
   });
   reg.enviandoDesde = undefined;
-  store.salvarXml(reg, "dps", r.assinado);
+  // Definitiva: só a DPS autorizada, igual à transmitida. As recusadas ficam nos arquivos das tentativas.
+  if (r.autorizada) store.salvarXml(reg, "dps-autorizada", r.assinado);
   // O registro fica igual à DPS enviada por último (a autorizada), não à primeira tentativa.
   reg.origemFiscal = origemConformeDps(reg.origemFiscal, r.assinado, reg.tentativas);
   if (r.autorizada) {
@@ -704,7 +704,11 @@ async function consultarNFSe(reg) {
   conferirIbsCbsDaNota(reg, r.nfseXml);
   sugerirCadastroDaNota(reg, r.nfseXml);
   if (!["cancelada", "substituida"].includes(reg.status)) Object.assign(reg, { status: "autorizada", enviandoDesde: undefined, nNFSe: sefaz.campo(r.nfseXml, "nNFSe"), motivo: "NFS-e gerada" });
-  if (eraPendente) reg.resolvidaEm = new Date().toISOString();
+  if (eraPendente) {
+    reg.resolvidaEm = new Date().toISOString();
+    const d = store.lerDps(reg);
+    if (d?.exata) store.salvarXml(reg, "dps-autorizada", d.xml); // qual das transmitidas o governo autorizou
+  }
   avancarDps(reg);
   store.salvarNota(reg);
   // A situação (cancelada, substituída) vem só dos eventos oficiais vinculados à nota.
@@ -768,7 +772,7 @@ async function cancelarNFSe(reg, b) {
 // Dados da nota no formato do formulário: os guardados na emissão ou, nas notas antigas, lidos do XML.
 function dadosDaNota(reg) {
   if (reg.dados) return { dados: reg.dados };
-  const xml = reg.tipo === "nfse" ? store.lerXml(reg, "dps") || store.lerXml(reg, "nfse") : store.lerXml(reg, "nfe") || store.lerXml(reg, "assinada");
+  const xml = reg.tipo === "nfse" ? store.lerDps(reg)?.xml || store.lerXml(reg, "nfse") : store.lerXml(reg, "nfe") || store.lerXml(reg, "assinada");
   if (!xml) return { erro: "Não achei o XML desta nota na pasta dados." };
   try { const l = lerXmlNota(xml); return { dados: l.dados, aviso: l.aviso }; } catch (e) { return { erro: e.message }; }
 }

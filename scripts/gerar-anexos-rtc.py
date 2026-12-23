@@ -1,6 +1,6 @@
 # Gera, a partir das planilhas oficiais da NFS-e Nacional (gov.br/nfse), com o SHA-256 de cada arquivo:
 #  - src/anexo-viii.json: correlação oficial Item LC 116 x NBS x INDOP x cClassTrib (Anexo VIII v1.02, 26/10/2026),
-#    resumida por NBS: os cClassTrib e os INDOP que o anexo relaciona a cada NBS.
+#    resumida por NBS (os cClassTrib e os INDOP que o anexo relaciona a cada NBS) e por item da LC 116 (os NBS de cada item).
 #  - src/cindop.json: códigos indicadores da operação (cIndOp) e vigência pelo Anexo I v1.02 (10/12/2026, aba
 #    CÓDIGO_INDICADOR_OPERAÇÃO_IBS), mais as listas do Anexo VII v1.03 (coluna indNFSe) e do Anexo C v1.01 para
 #    registrar onde as três fontes divergem.
@@ -31,20 +31,24 @@ def cabecalho(ls, rotulo):
 # ---------- Anexo VIII: NBS -> cClassTrib e INDOP ----------
 ls = linhas(A8, "tabela geral")
 i, cab = cabecalho(ls, "NBS")
-cN, cC, cI = cab["NBS"], cab["cClassTrib"], cab["INDOP"]
-nbs = {}
+cT, cN, cC, cI = cab["Item LC 116"], cab["NBS"], cab["cClassTrib"], cab["INDOP"]
+nbs, itens, item = {}, {}, ""
 for l in ls[i + 1:]:
     n, c, op = digitos(l.get(cN)), digitos(l.get(cC)), digitos(l.get(cI))
+    item = digitos(l.get(cT)) or item  # célula mesclada: o item vale até o próximo
+    if len(n) == 9: itens.setdefault(item, set()).add(n)
     if len(n) != 9 or not c: continue
     e = nbs.setdefault(n, {"cClassTrib": set(), "indop": set()})
     e["cClassTrib"].add(c.zfill(6))
     if op: e["indop"].add(op.zfill(6))
 assert len(nbs) > 700 and nbs["113022100"]["cClassTrib"] == {"200052"}, nbs.get("113022100")
+assert len(itens) > 200 and itens["1719"] == {"113022100", "113022200", "113022300"}, itens.get("1719")
 anexo8 = {
     "fonte": {"documento": "Anexo VIII v1.02 da NFS-e Nacional (RTC): tabela de correlação Item LC 116 x NBS x INDOP x cClassTrib, aba \"tabela geral\"",
               "publicadoEm": "2026-10-26", "pagina": PAG_RTC, "arquivo": "anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx",
               "sha256": sha256(A8), "obtidoEm": hoje},
     "nbs": {k: {"cClassTrib": sorted(v["cClassTrib"]), "indop": sorted(v["indop"])} for k, v in sorted(nbs.items())},
+    "itens": {k: sorted(v) for k, v in sorted(itens.items())},
 }
 
 # ---------- Anexo I v1.02: cIndOp e vigência ----------

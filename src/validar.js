@@ -96,7 +96,11 @@ export async function validarNfse(reg, loja, opts = {}) {
   const vServ = num(tag(grupo(dps, "vServPrest"), "vServ"));
   const difs = [];
   if (vServ !== null && reg.total != null && num(reg.total) !== vServ) difs.push(`valor do serviço no índice ${brl(reg.total)} × XML ${brl(vServ)}`);
-  const enviada = loja.lerXml(reg, "dps");
+  const guardada = loja.lerDps(reg), enviada = guardada?.xml, manDps = guardada && loja.manifesto(reg)[guardada.nome];
+  const intacta = !manDps || sha256(loja.lerArquivo(reg, guardada.nome)) === manDps.sha256;
+  if (guardada && guardada.exata !== null) add("DPS guardada é a autorizada", guardada.exata && intacta, "dados", !intacta ? `O arquivo ${guardada.nome} foi alterado depois de gravado (o SHA-256 não confere).` : guardada.exata
+    ? `O arquivo ${guardada.nome} tem a mesma assinatura da DPS que está dentro da NFS-e.`
+    : "Nenhuma DPS guardada tem a assinatura da DPS que está dentro da NFS-e: ela foi enviada por outro sistema ou o arquivo se perdeu. Vale o XML da NFS-e.");
   if (enviada && /infDPS/.test(enviada)) {
     const env = grupo(enviada, "infDPS");
     for (const t of ["vServ", "pAliq", "tpRetISSQN", "tribISSQN", "vDescIncond", "vDescCond", "pTotTribSN", "CST", "cClassTrib"]) {
